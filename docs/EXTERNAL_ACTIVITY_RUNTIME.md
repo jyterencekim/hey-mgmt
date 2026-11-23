@@ -16,30 +16,52 @@ External ingestion always respects this contract:
 - Ephemeral runtime state, watermarks, and lock files live under `.runtime/` and `.hey/`
 - Source references use `x_external_refs`
 
-## Two Supported Execution Topologies
+---
 
-### Mode A — Agent-Managed Cron (Default for Personal & Team Desks)
+## Three Supported Operating Topologies (With or Without a Dedicated Host)
 
-No OS `launchd`, `crontab`, `pm2`, or dedicated server is required. Each member registers stateless scheduled turns inside **their own AI agent's native scheduler** (Antigravity Automations, Claude Scheduled Tasks, Codex Automations, etc.):
+You do **not** need a dedicated Mac Mini or always-on server to use external ingestion. Choose the topology that fits your team:
 
-1. Render schedules & prompts: `./hey cron render --job all --member $MEMBER --json`
+### Topology 1 — Zero-Scheduler / Session-Start Auto Catch-Up (No Cron, No Server)
+
+Best for solo desks or lightweight teams that do not want background schedules:
+
+1. Configure your connectors (`agent-mcp` or `api-token`) once via `./hey connector configure`.
+2. Whenever a member opens their work desk (`desk-daily` `open` mode, e.g., *"Let's start the day"*), the agent runs `./hey connector status --json`.
+3. Any enabled connector with `"stale": true` (default threshold: `> 120` minutes since `last_polled_at`) triggers a one-shot catch-up pass (`FISHER_ACTIVITY_BATCH_NO_GIT_SYNC=1 ./hey activity poll <source>` or MCP fetch + `./hey activity push-events --stdin`) before compiling today's morning brief.
+
+### Topology 2 — Laptop AI Agent-Managed Cron (Default Without Dedicated Host)
+
+No OS `launchd`, `crontab`, `pm2`, or dedicated server is required. Each member registers stateless scheduled turns inside **their own AI agent's native scheduler** (Antigravity `/automation`, Claude Scheduled Tasks/`CronCreate`, Codex Automations):
+
+1. Render schedules & prompts:
+   ```bash
+   ./hey cron render --job all --member $MEMBER --json
+   ```
 2. Each scheduled turn executes:
-   - `./hey cron preflight --job activity-sync --pull --json` (exits early with `"should_run": false` on cooldown/lock)
+   - `./hey cron preflight --job activity-sync --pull --json` (exits early with `"should_run": false` on cooldown or active PID lock)
    - For `api-token` sources: `FISHER_ACTIVITY_BATCH_NO_GIT_SYNC=1 ./hey activity poll <source>`
-   - For `agent-mcp` sources: host agent reads via its connected MCP/plugin tools and pipes normalized JSON into `./hey activity push-events --stdin`
+   - For `agent-mcp` sources: host agent reads via its connected MCP/plugin tools and pipes normalized JSON into `./hey activity push-events --stdin --owner $MEMBER`
    - `./hey activity prepare-candidates` → LLM classification & reflection → `./hey activity finalize-reflections --data '{...}'`
    - `./hey cron complete --job activity-sync --status ok` → `./hey validate` → scoped git commit & push
-3. When a laptop sleeps past a scheduled window, opening the desk (`desk-daily` `open` mode / `./hey connector status --json` / `./hey loop digest`) flags stale watermarks (`> 120m`) and triggers a one-shot catch-up automatically.
+3. If a laptop sleeps past a scheduled window, opening the desk (`./hey connector status --json` / `./hey loop digest`) flags stale watermarks (`> 120m`) and catches up automatically.
 
-### Mode B — Dedicated Always-On Host (Hermes)
+#### Multi-Member Team Coordination Without a Dedicated Host
 
-For teams running an always-on host (e.g., an office Mac Mini), Hermes owns Socket Mode Slack conversation plus scheduled `hey activity` turns:
+If multiple team members work on laptops without a shared 24/7 host, avoid having everyone poll the same shared Slack channels or Confluence spaces in `api-token` mode simultaneously (which causes unnecessary Git push races):
+
+- **Option A (Recommended for mixed teams):** Each member enables `--mode agent-mcp` for their own relevant feeds and pushes to their own `workspace/$MEMBER/`.
+- **Option B (Single designated poller):** Designate **one** member's desk to run `activity-sync` in `api-token` mode for shared channels/spaces and push to `main`; teammates receive updates via `git pull --rebase`.
+
+### Topology 3 — Dedicated 24/7 Shared Host (`Fisher` via Hermes, Optional)
+
+For teams running an always-on host (e.g., an office Mac Mini or Linux VM), Hermes owns Socket Mode Slack conversation plus scheduled `hey activity` turns:
 
 | Responsibility | Owner |
 | --- | --- |
-| Slack DM + allowlisted mentions | Hermes native Slack |
+| Slack DM + allowlisted mentions (`@Fisher`) | Hermes native Slack |
 | Scheduled polling / classification / finalize / notify | Hermes cron |
-| Moderation buttons and fallback commands | Hermes native Slack |
+| Moderation buttons (`Reject` / `Revoke` / `Delete`) and inbox `Ack` / `Discard` | Hermes native Slack |
 | Canonical mutations | `node scripts/hey.mjs activity *` |
 
 #### Scheduled maintenance (shared host)
@@ -49,14 +71,122 @@ For teams running an always-on host (e.g., an office Mac Mini), Hermes owns Sock
 
 #### Required Hermes Configuration Example
 
-- Set Slack `groupPolicy` to `allowlist` with your team channel IDs (e.g. `C0123456789`).
+- Set Slack `groupPolicy` to `allowlist` with your team channel IDs (e.g., `C0123456789`).
 - Set the repo-scoped agent id to `hey-mgmt` and workspace to `/path/to/hey-mgmt`.
 - Bind Slack allowlisted channels and DMs to the `hey-mgmt` agent.
 - Store runtime secrets in `~/.hermes/.env` (or repo-local `.env` for dry-runs via `./hey connector configure`).
 
-## Verification Commands
+### Laptop-Only (Topology 1 & 2) vs. Dedicated 24/7 Host (Topology 3)
+
+| Capability | Topology 1 & 2 (No Dedicated Host) | Topology 3 (Always-On Hermes Host) |
+| --- | --- | --- |
+| **Offline / Sleep Recovery** | **No data loss within 7 days.** Collectors use a 7-day lookback window (`initial_lookback_hours: 168` for Slack/Confluence; `lookback_days: 7` for Drive/GitHub) plus saved cursors, catching up when the laptop wakes. | Continuous near-real-time polling even when all member laptops are closed. |
+| **Inbox Notifications** | Delivered via Git in `workspace/<member>/inbox/open/` (surfaced on `git pull` via `.githooks/post-merge` and at session start). | Also pushed every 2h to Slack `#<team>-internal` with interactive `Ack`/`Discard` buttons. |
+| **Knowledge Search & Q&A** | Local AI agent + `./hey search "<query>" --include-knowledge`. | Same CLI search, plus interactive `@Fisher` Q&A directly inside Slack threads and DMs. |
+| **Slack Image Attachment OCR** | macOS runs Swift Vision OCR automatically; Linux gracefully skips image OCR and keeps text/file attachments and message metadata. | Same (macOS host runs Swift Vision OCR; Linux VM skips image OCR). |
+
+---
+
+## Step-by-Step Connector Setup (`agent-mcp` vs. `api-token`)
+
+### Track A — Host-Agent MCP / Plugin Bridge (`--mode agent-mcp`, Zero New Tokens)
+
+Use this when your AI agent (Claude Code, Antigravity, Codex, Cursor, OpenCode) already has authenticated Slack, Google Drive, Gmail, Notion, or Atlassian/Confluence MCP plugins:
 
 ```bash
+# 1. Register non-secret target metadata
+./hey connector configure slack --mode agent-mcp --channels "C0123456789" --json
+./hey connector configure confluence --mode agent-mcp --spaces "ENG,PROD" --json
+
+# 2. Verify bridge readiness
+./hey connector test slack --json
+./hey connector test confluence --json
+
+# 3. Smoke-test pushing normalized events from your agent MCP tool
+echo '[{"source":"slack","object_id":"slack-msg-1","changed_at":"2026-11-16T01:00:00Z","title":"Thread in #eng","actor":"alice","summary":"Short grounded summary","url":"https://your-workspace.slack.com/archives/C0123456789/p1"}]' \
+  | ./hey activity push-events --stdin --owner "$MEMBER" --prepare --json
+```
+
+### Track B — API Token / CLI Polling (`--mode api-token`)
+
+Use this for unattended polling (`./hey activity poll <source>`) or headless cron runs.
+
+#### 1. Slack (`SLACK_BOT_TOKEN`)
+
+1. **Generate the Slack App manifest:**
+   ```bash
+   ./hey connector manifest slack --bot-name "hey-desk" --json
+   ```
+   Open the `create_app_url` (`https://api.slack.com/apps?new_app=1`), choose **"From an app manifest"**, paste the `manifest` JSON, install the app to your workspace, and copy the Bot User OAuth Token (`xoxb-...`).
+2. **Invite the bot** to every channel you want to monitor (`/invite @hey-desk`).
+3. **Store the token safely and discover channels & members:**
+   ```bash
+   ./hey connector configure slack --mode api-token --set-env SLACK_BOT_TOKEN=xoxb-...
+   ./hey connector discover slack --json
+   ```
+   `discover` returns invited channel IDs and `suggested_member_mappings` matching `content/vocab/members.yml`.
+4. **Set target channels and run a smoke test:**
+   ```bash
+   ./hey connector configure slack --mode api-token --channels "C0123456789,C0987654321"
+   ./hey connector test slack --json
+   ```
+5. **Attribution mapping (if needed):** If a member's Slack username/email prefix differs from their slug in `content/vocab/members.yml`, set `members.<id>.slack_user_id` in [`workspace/fisher/config/external-activity.yml`](../workspace/fisher/config/external-activity.yml).
+
+#### 2. Confluence (`ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN`, `ATLASSIAN_BASE_URL`)
+
+1. Create an API token at <https://id.atlassian.com/manage-profile/security/api-tokens>.
+2. **Configure spaces and credentials via CLI:**
+   ```bash
+   ./hey connector configure confluence --mode api-token \
+     --spaces "ENG,PROD" \
+     --set-env ATLASSIAN_EMAIL=you@company.com \
+     --set-env ATLASSIAN_API_TOKEN=your-atlassian-api-token \
+     --set-env ATLASSIAN_BASE_URL=https://your-domain.atlassian.net
+   ./hey connector test confluence --json
+   ```
+   > **Important:** Always set `--spaces` via `./hey connector configure` rather than hand-writing `spaces: ["ENG", "PROD"]` in `workspace/fisher/config/external-activity.yml`. `ConfluenceCollector` requires space objects (`{ key: "ENG", include_recent_pages: 25 }`) to search recently modified pages; bare strings cause it to poll 0 pages (`no_pages`).
+3. **Attribution mapping:** Add each member's Confluence display name (including localized full names) to `members.<id>.confluence_names` in [`workspace/fisher/config/external-activity.yml`](../workspace/fisher/config/external-activity.yml).
+
+#### 3. GitHub, Google Drive, Notion & Gmail
+
+- **GitHub:** Reuses `gh auth status` (or `GITHUB_TOKEN`):
+  ```bash
+  ./hey connector discover github --org your-org --json
+  ./hey connector configure github --mode api-token --repos "your-org/core-service,your-org/app-frontend"
+  ./hey connector test github --json
+  ```
+- **Google Drive:** Create a GCP Service Account JSON key (Drive API enabled), share target folders with `client_email` as **Viewer** (no Workspace domain-wide delegation required for shared folders), and configure:
+  ```bash
+  ./hey connector configure drive --mode api-token \
+    --folders "https://drive.google.com/drive/folders/1AbCdEf..." \
+    --set-env GOOGLE_SERVICE_ACCOUNT_JSON_PATH=/absolute/path/to/service-account.json
+  ./hey connector discover drive --json
+  ./hey connector test drive --json
+  ```
+- **Notion & Gmail (Meeting Imports):**
+  ```bash
+  ./hey connector configure notion --mode api-token --set-env NOTION_TOKEN=ntn_...
+  ./hey connector discover notion --json
+  ./hey connector configure notion --mode api-token --databases "<32-char-db-id>"
+  ./hey connector test notion --json
+  ```
+  For Gmail + Google Docs meeting imports, configure `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, and `GMAIL_REFRESH_TOKEN` via `--set-env` and run `./hey connector test gmail --json`.
+
+---
+
+## Manual Polling & Verification Commands
+
+`<source>` is a **positional argument** (do not pass `--source`):
+
+```bash
+# Poll individual sources manually
+./hey activity poll slack
+./hey activity poll confluence
+./hey activity poll drive
+./hey activity poll github
+./hey activity poll meeting
+
+# Check connector health, cron schedules, and repo integrity
 ./hey connector status --json
 ./hey cron list --json
 ./hey validate

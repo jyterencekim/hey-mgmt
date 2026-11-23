@@ -1,12 +1,8 @@
 # Ceremony Crons
 
-Registration prep for the D2 pilot (charlie). Design:
-`content/notes/2026/08/note_automated-initiative-task-hygiene-strategy.md` (P3).
-Implemented 2026-08-14 in `scripts/hey.mjs` (`loop digest`, `log scaffold`,
-`iteration prepackage`). Declared in
-`workspace/fisher/config/external-activity.yml` under `hermes.cron_jobs`.
-Hermes registration completed on the Mac Mini on 2026-08-18. This file is the
-operator runbook.
+> **Optional Shared Host (Topology 3):** This runbook is only for teams running a dedicated Hermes host. For laptop-only setups without Fisher, use `./hey cron render --job all --json` (see [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](../../docs/EXTERNAL_ACTIVITY_RUNTIME.md)).
+
+Reference runbook for running ceremony cron jobs (`loop digest`, `log scaffold`, `iteration prepackage`, `initiative alert`) on a shared Hermes host.
 
 ## Boundary
 

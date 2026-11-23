@@ -15,7 +15,7 @@
 
 set -euo pipefail
 
-MAC_MINI_HOST="${MAC_MINI_HOST:-10.167.225.62}"
+MAC_MINI_HOST="${MAC_MINI_HOST:-fisher.example.internal}"
 MAC_MINI_USER="${MAC_MINI_USER:-team}"
 MAC_MINI_SSH_PORT="${MAC_MINI_SSH_PORT:-22}"
 GATEWAY_PORT="${GATEWAY_PORT:-18789}"
@@ -123,7 +123,7 @@ cat > "${TUNNEL_SCRIPT}" << 'SCRIPTEOF'
 # Run this before using Hermes remotely.
 # It stays in the foreground — Ctrl+C to stop.
 
-MAC_MINI_HOST="${MAC_MINI_HOST:-10.167.225.62}"
+MAC_MINI_HOST="${MAC_MINI_HOST:-fisher.example.internal}"
 MAC_MINI_USER="${MAC_MINI_USER:-team}"
 MAC_MINI_SSH_PORT="${MAC_MINI_SSH_PORT:-22}"
 GATEWAY_PORT="${GATEWAY_PORT:-18789}"

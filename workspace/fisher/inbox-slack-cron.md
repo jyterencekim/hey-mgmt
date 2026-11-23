@@ -1,12 +1,14 @@
 # Fisher Member Inbox Slack Cron
 
+> **Optional Shared Host (Topology 3):** This runbook applies only when running an always-on Hermes host with Socket Mode Slack buttons. Without a dedicated host, inbox items are delivered directly via Git under `workspace/<member>/inbox/open/` (and surfaced on `git pull` via `.githooks/post-merge`).
+
 ## Contract
 
 - Owner: Fisher through the Hermes `hey-mgmt` repo-scoped agent.
-- Destination: `#hey-mgmt-internal` (`C0A8A1ELH9A`).
+- Destination: `#<team>-internal` (`C0123456789`).
 - Schedule: `0 */2 * * *`, timezone `Asia/Seoul`.
 - Command: `node workspace/fisher/external-activity-runtime/inbox-slack.mjs notify`.
-- The turn MUST run in `/Users/hey-mgmt/workspace/hey-mgmt` and pull the
+- The turn MUST run in `/path/to/hey-mgmt` and pull the
   latest `main` before invoking the command.
 - The turn MUST NOT commit runtime delivery state; `.runtime/` remains local.
 - A failed member delivery MUST remain unnotified so a later run can retry it.
@@ -21,15 +23,13 @@ register itself in live Hermes.
 On the office Mac Mini:
 
 ```bash
-cd /Users/hey-mgmt/workspace/hey-mgmt
+cd /path/to/hey-mgmt
 git pull --rebase origin main
 node workspace/fisher/external-activity-runtime/inbox-slack.mjs notify --dry-run
-node workspace/fisher/scripts/audit-hermes-crons.mjs
 ```
 
-Confirm the dry-run contains only `alice`, `charlie`, `bob`, and `dana`, every
-delivery targets `C0A8A1ELH9A`, no message exceeds 50 Block Kit blocks, and the
-cron audit remains within `max_agent_turns_per_day`.
+Confirm the dry-run targets only internal team members, every
+delivery targets your configured channel ID, and no message exceeds 50 Block Kit blocks.
 
 ## Cron Registration Instruction
 
@@ -38,7 +38,7 @@ Give the following instruction to the Hermes operator on the office Mac Mini:
 > Register one enabled Hermes cron job named `hey-mgmt-member-inbox-notify`
 > for the repo-scoped `hey-mgmt` agent. Use cron expression
 > `0 */2 * * *` with timezone `Asia/Seoul`, delivery mode `local`, and workdir
-> `/Users/hey-mgmt/workspace/hey-mgmt`. On every run: execute
+> `/path/to/hey-mgmt`. On every run: execute
 > `git pull --rebase origin main`; if it succeeds, execute
 > `node workspace/fisher/external-activity-runtime/inbox-slack.mjs notify`. Do not commit `.runtime/` state.
 > Keep the job failed if pull or notify fails, and include stderr in the local

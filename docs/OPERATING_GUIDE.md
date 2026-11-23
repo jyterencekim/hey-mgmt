@@ -12,10 +12,13 @@ Use this repo as a shared markdown system, not an app platform.
 
 ## Daily Loop
 
+> **Tip:** In any AI agent, `.agents/skills/desk-daily/SKILL.md` automates this loop via natural language (no slash commands required), including checking `./hey connector status --json` and catching up stale connectors automatically.
+
 ### 1) Start day
 
 ```bash
 git pull --rebase origin main
+./hey connector status --json                 # Catch up any stale connectors if needed
 ./hey index build
 ./hey search "" --type task --status ready     # Ready tasks
 ```
@@ -55,7 +58,7 @@ type: task
 title: <short action title>
 created_at: <ISO8601>
 updated_at: <ISO8601>
-project: <name|null>
+area: <name|null>
 status: ready                # Ready to claim, not in progress (see decision_adr-task-status-ready-doing)
 priority: plan               # do | plan | routine | drop — see decision_adr-replace-p0-p3-priority-wit for rationale
 owner: <name|null>
@@ -92,13 +95,13 @@ This writes `x_acknowledged.by`, `x_acknowledged.at`, and optional `x_acknowledg
 Ready tasks:
 
 ```bash
-./hey search "" --type task --status ready --project Core
+./hey search "" --type task --status ready --area Core
 ```
 
 Doing tasks:
 
 ```bash
-./hey search "" --type task --status doing --project Core
+./hey search "" --type task --status doing --area Core
 ```
 
 Include external knowledge (Slack, Confluence, Drive, GitHub context):
@@ -160,7 +163,7 @@ Blocked tasks:
 Decision prep pack:
 
 ```bash
-./hey context compile --mode decide --intent "Decide sprint priorities" --project Core
+./hey context compile --mode decide --intent "Decide sprint priorities" --area Core
 ```
 
 ## Iteration Lifecycle
@@ -291,6 +294,6 @@ When a workspace artifact becomes team-relevant:
 ./hey index watch
 ./hey db build
 ./hey db query "SELECT COUNT(*) FROM items;"
-./hey search "oracle" --project Core --mode decide
-./hey context compile --mode decide --intent "Update roadmap" --project Core
+./hey search "oracle" --area Core --mode decide
+./hey context compile --mode decide --intent "Update roadmap" --area Core
 ```

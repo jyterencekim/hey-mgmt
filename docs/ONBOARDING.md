@@ -19,7 +19,7 @@ pnpm install
 
 ---
 
-## 2. Run the Agent-Agnostic Bootstrap Wizard
+## 2. Run the Agent-Agnostic Bootstrap Wizard (`init` vs. `join`)
 
 Open your AI agent in the repository root and paste (or simply say *"set up my desk"*):
 
@@ -28,38 +28,68 @@ Open your AI agent in the repository root and paste (or simply say *"set up my d
 
 Or drive the same deterministic CLI directly:
 
-```bash
-./hey setup status --json
-./hey setup apply --member <you> --lang en --tone balanced [--prune-starters] --json
-```
+- **Starting a brand-new team or personal desk (`init`):** Use `--prune-starters` to reassign starter artifacts and remove `alice`/`bob` sample workspaces:
+  ```bash
+  ./hey setup status --json
+  ./hey setup apply --mode init --member <you> --lang en --tone balanced --areas "Product,Core,App,Infra,Team" --prune-starters --json
+  ```
+- **Joining an existing team repository (`join`):**
+  ```bash
+  ./hey setup status --json
+  ./hey setup apply --mode join --member <you> --lang en --tone balanced --json
+  ```
 
 This safely updates `.env` (preserving existing secrets), registers your member entry in `content/vocab/members.yml`, scaffolds `workspace/$MEMBER/`, scans sibling git clones for `workspace/$MEMBER/repos.yml`, configures `.githooks/` (`pre-commit` validation), builds indexes + SQLite catalog + Knowledge Graph, and runs `./hey validate`.
+
+Afterward, customize [`content/vocab/repos.yml`](../content/vocab/repos.yml) (`orgs`, `repos`, `situations`) so `./hey repos resolve` and GitHub collection target your team's real repositories.
 
 ---
 
 ## 3. Connect External Ingestion (Optional)
 
-Link **GitHub**, **Slack**, **Google Drive**, **Notion**, **Gmail**, or **Confluence** via your host agent's existing MCP/plugins (`--mode agent-mcp`) or API tokens (`--mode api-token`):
+Link **GitHub**, **Slack**, **Google Drive**, **Notion**, **Gmail**, or **Confluence** via either:
+- **Track A (`--mode agent-mcp`, zero new tokens):** Reuse MCP/plugins already authenticated in your AI agent.
+- **Track B (`--mode api-token`):** Direct CLI polling (`./hey activity poll <source>`).
 
 ```bash
+# Inspect current state
 ./hey connector status --json
+
+# Example A: Agent MCP bridge (no API tokens needed)
+./hey connector configure slack --mode agent-mcp --channels "C0123456789" --json
+./hey connector configure confluence --mode agent-mcp --spaces "ENG,PROD" --json
+
+# Example B1: Slack via Bot Token
 ./hey connector manifest slack --json         # Prints Slack App Manifest + setup URL
-./hey connector discover <source> --json      # Discovers channels, repos, Drive folders, or Notion DBs
-./hey connector configure <source> ... --json
-./hey connector test <source> --json
+./hey connector configure slack --mode api-token --set-env SLACK_BOT_TOKEN=xoxb-...
+./hey connector discover slack --json         # Lists channels & member ID suggestions
+./hey connector configure slack --mode api-token --channels "C0123456789"
+./hey connector test slack --json
+
+# Example B2: Confluence via Atlassian API Token (always pass --spaces via CLI)
+./hey connector configure confluence --mode api-token \
+  --spaces "ENG,PROD" \
+  --set-env ATLASSIAN_EMAIL=you@company.com \
+  --set-env ATLASSIAN_API_TOKEN=your-token \
+  --set-env ATLASSIAN_BASE_URL=https://your-domain.atlassian.net
+./hey connector test confluence --json
 ```
+
+If a member's Slack user ID or Confluence display name differs from their `members.yml` slug, add `slack_user_id` or `confluence_names` under `members.<id>` in [`workspace/fisher/config/external-activity.yml`](../workspace/fisher/config/external-activity.yml). Full details for all 6 sources live in [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md).
 
 ---
 
-## 4. Register Agent-Managed Cron (No OS `launchd` / `crontab`)
+## 4. Choose Your Scheduling Topology (No Dedicated Machine Required)
 
-Instead of configuring OS-level background daemons, render stateless schedules and prompts for your AI agent's built-in scheduler (`automation`, Claude Scheduled Tasks, Codex Automations, Hermes):
+You do **not** need a Mac Mini or 24/7 server (`Fisher`):
 
-```bash
-./hey cron render --job all --member $MEMBER --json
-```
-
-If your laptop sleeps during a scheduled window, `./hey cron preflight` prevents duplicate runs and opening your desk automatically catches up stale connectors.
+1. **Zero-Scheduler (Session-Start Catch-Up):** Do nothing extra. Opening your desk (`desk-daily` `open` mode) checks `./hey connector status --json` and automatically catches up any `stale: true` connector (up to 7 days of missed activity).
+2. **Laptop AI Agent-Managed Cron (Recommended without a server):** Render stateless schedules and prompts for your AI agent's built-in scheduler (`automation`, Claude Scheduled Tasks, Codex Automations) — never OS `launchd` or `crontab`:
+   ```bash
+   ./hey cron render --job all --member $MEMBER --json
+   ```
+   `./hey cron preflight` prevents duplicate runs across laptop sleep. For multi-member teams without a shared host, either have each member use `agent-mcp` mode or designate **one** member's desk to run `api-token` polling for shared channels/spaces.
+3. **Dedicated 24/7 Host (Optional):** Teams that want live `@Fisher` Slack Q&A and 2-hour interactive Slack inbox notifications can run Hermes on a shared Mac Mini or Linux VM. See [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md).
 
 ---
 
@@ -83,9 +113,14 @@ Talk naturally to your agent — `.agents/skills/desk-daily/SKILL.md` handles th
 
 ---
 
-## 7. Optional Guides & Remote Shared Host
+## 7. Optional Web Board & Reference Guides
 
+- **Optional Web Board (`apps/board` + `apps/api`):** Install app dependencies once before running `pnpm dev`:
+  ```bash
+  pnpm --dir apps/api install && pnpm --dir apps/board install
+  pnpm dev
+  ```
 - [`docs/OPERATING_GUIDE.md`](OPERATING_GUIDE.md) — daily workflow and workspace governance
 - [`docs/WORKFLOW_GUIDE.md`](WORKFLOW_GUIDE.md) — ceremonies (weekly sync, standups, retros)
-- [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md) — agent-managed cron vs shared Hermes host topology
+- [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md) — Slack/Confluence setup, laptop-only topologies, and optional shared Hermes host
 - [`docs/REMOTE_ACCESS.md`](REMOTE_ACCESS.md) — optional shared Mac Mini SSH / Hermes remote access (`bash scripts/remote-access-setup.sh`)

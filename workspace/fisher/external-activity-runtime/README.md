@@ -1,9 +1,10 @@
 # External Activity Runtime
 
+> **Note:** Collector libraries in this directory power both **laptop-only execution** (`./hey activity poll <source>`, `./hey cron render`) and an **optional always-on Hermes host**. See [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](../../../docs/EXTERNAL_ACTIVITY_RUNTIME.md) for both topologies.
+
 Collector libraries used by the `hey activity poll <source>` CLI command.
 
-Nothing in this directory runs as a standalone process. All scheduling is
-handled by Hermes on the office Mac Mini where Fisher runs.
+Nothing in this directory runs as a standalone daemon. Scheduling is handled either by each member's AI agent scheduler (`./hey cron render`) or, optionally, by Hermes on a shared host.
 
 ## Collectors
 
@@ -12,27 +13,11 @@ handled by Hermes on the office Mac Mini where Fisher runs.
 - `drive-collector.mjs` — polls Google Drive changes
 - `github-collector.mjs` — polls GitHub activity
 
-Hermes drives them through `node scripts/hey.mjs activity poll <source>`.
+Drive them through `node scripts/hey.mjs activity poll <source>` (or `FISHER_ACTIVITY_BATCH_NO_GIT_SYNC=1 ./hey activity poll <source>` inside agent-managed cron turns).
 
-Normal production flow:
+## Conversational Ownership (Optional Shared Host)
 
-1. Hermes starts one isolated repo-scoped turn every 30 minutes
-2. the turn uses [`hey-mgmt-activity`](../skills/hey-mgmt-activity/SKILL.md)
-3. the turn polls Slack, Confluence, Drive, and GitHub in sequence
-4. the deployment-share gateway runs mechanically after Slack polling
-5. candidate preparation is bounded before model context; classification and
-   finalization happen in the same Hermes/Fisher flow
-
-Separate per-source agent crons MUST NOT be registered. The checked-in
-`hey-mgmt-activity-ingestion-pipeline` declaration is the canonical scheduled owner.
-
-## Conversational Ownership
-
-Free-form Slack conversation belongs to:
-
-- Hermes Slack gateway
-- the repo-scoped `hey-mgmt` agent
-- [`hey-mgmt-slack-agent`](../skills/hey-mgmt-slack-agent/SKILL.md)
+When running Hermes on a shared host, free-form Slack conversation belongs to the Hermes Slack gateway and the repo-scoped `hey-mgmt` agent.
 
 ## Member Inbox Notifications
 
@@ -76,42 +61,6 @@ operation. The bot needs Slack `reactions:write` permission to add the emoji.
 Return the command's `text` as an ephemeral Slack response. The checked-in
 schedule and operator prompt are in
 [`../inbox-slack-cron.md`](../inbox-slack-cron.md).
-
-## Auditor Publication Summaries
-
-`auditor-trace-summary.mjs` is the Fisher-side trace consumer for Auditor
-publication receipts. It fetches:
-
-```text
-GET /api/auditor/traces/{operationId}
-```
-
-and renders the structured `publicationReceipts[]` records before any legacy
-publication evidence fact. When no receipt exists, the output says the durable
-publication receipt is missing and only lists evidence-fact permalinks as
-fallback context.
-
-```bash
-node workspace/fisher/external-activity-runtime/auditor-trace-summary.mjs --operation-id op_...
-node workspace/fisher/external-activity-runtime/auditor-trace-summary.mjs --operation-id op_... --channel CDEPLOY
-node workspace/fisher/external-activity-runtime/auditor-trace-summary.mjs --check-hermes-contract
-```
-
-Live setup happens on the Mac Mini after Auditor/Observatory deployment. Add
-`AUDITOR_API_URL`, `AUDITOR_READ_TOKEN`, `AUDITOR_COLLECT_URL`, and
-`AUDITOR_COLLECT_TOKEN` to Hermes runtime env at `~/.hermes/.env`; use
-`workspace/fisher/external-activity-runtime/.env` only for direct shell
-dry-runs. Then run a trace-summary dry run before enabling Slack posting.
-The static `--check-hermes-contract` check verifies the checked-in Fisher/Hermes
-contract: trace read env names, repo-scoped agent binding, Slack allowlist
-policy, and expected source cron declarations. Live gateway state still must be
-verified on the Mac Mini.
-
-When `auditor-trace-summary.mjs` posts to Slack with `--channel`, it also writes
-a `publication_receipt` entry to the Auditor collect gateway. The command should
-print `auditor_receipt_entry=...` after a successful post. Use
-`--skip-auditor-receipt` only for emergency Slack-only posting; normal trace
-summary posts MUST keep the Auditor receipt write enabled.
 
 ## Local Testing
 

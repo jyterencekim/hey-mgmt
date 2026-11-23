@@ -49,6 +49,12 @@ The agent will run `./hey setup status --json` and guide you step by step:
 ./hey validate
 ```
 
+### 4. Operating With or Without a Dedicated Machine (`Fisher`)
+`hey-mgmt` works **without** an always-on server or Mac Mini:
+- **Zero-Scheduler (Session-Start Catch-Up):** Opening your daily desk automatically checks `./hey connector status --json` and catches up any stale connector (within the 7-day lookback window).
+- **Laptop Agent-Managed Cron:** Register `./hey cron render --job all --json` inside your AI agent's native scheduler (Antigravity, Claude, Codex) — no OS `launchd`/`crontab` required. For multi-member teams without a shared host, either use per-member `agent-mcp` mode or designate one member's desk for shared `api-token` polling.
+- **Dedicated 24/7 Host (Optional):** Add an always-on Hermes host (`Fisher`) only if you want live `@Fisher` Slack Q&A, twice-daily Slack digests, and 2-hour Slack inbox buttons. See [`docs/ONBOARDING.md`](docs/ONBOARDING.md) and [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](docs/EXTERNAL_ACTIVITY_RUNTIME.md).
+
 ---
 
 ## Core CLI (`./hey`)
@@ -92,9 +98,9 @@ The agent will run `./hey setup status --json` and guide you step by step:
 `hey-mgmt` ships with an optional local web UI (Astro + React + Tailwind) and a local mutation API for inline task updates, workspace views, roadmap tracking, and interactive graph exploration:
 
 ```bash
-# Start both the local API (port 4317) and Board UI (port 4321)
-pnpm --dir apps/api dev &
-pnpm board:dev
+# Install app dependencies once, then start both the local API (port 4317) and Board UI (port 4321)
+pnpm --dir apps/api install && pnpm --dir apps/board install
+pnpm dev
 ```
 
 Or use `/launch-frontend` in Claude Code. See [`content/playbooks/playbook_launch-management-frontend.md`](content/playbooks/playbook_launch-management-frontend.md) for details.

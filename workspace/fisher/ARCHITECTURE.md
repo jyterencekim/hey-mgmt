@@ -1,6 +1,8 @@
 # Fisher Machine Architecture
 
-This document describes the **current intended production topology** for Fisher on Hermes on the office Mac Mini.
+> **Optional Topology 3 (Always-On Host):** This document describes the optional shared-host topology (Hermes on a Mac Mini or VM). Teams operating without a dedicated machine use Topology 1 or 2 in [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](../../docs/EXTERNAL_ACTIVITY_RUNTIME.md).
+
+This document describes the **intended shared-host production topology** for Fisher on Hermes.
 
 ## Summary
 
@@ -119,14 +121,14 @@ The Slack-exposed agent must be isolated from any general-purpose agent workspac
 Required boundary:
 
 - agent id: `hey-mgmt`
-- workspace: `/Users/hey-mgmt/workspace/hey-mgmt`
+- workspace: `/path/to/hey-mgmt`
 - Slack channel binding: `slack`
 - Slack group policy: `allowlist`
 - allowlisted team channels only:
-  - `C0AC9CBPPJS` — `hey-mgmt-daily-weekly-sync`
-  - `C0A8A1ELH9A` — `hey-mgmt-internal`
-  - `C08RB11D5PE` — `hey-mgmt_dev`
-  - `C08K28MAL3C` — `hey-mgmt_general`
+  - `C0123456789` — `<team>-daily-weekly-sync`
+  - `C0234567890` — `<team>-internal`
+  - `C0345678901` — `<team>-dev`
+  - `C0456789012` — `<team>-general`
 
 DMs remain valid; non-allowlisted group/channel traffic must not reach the repo agent.
 
@@ -178,13 +180,6 @@ workspace/fisher/
     YYYY-MM-DD.md          # daily observation staging files (git-tracked)
   knowledge/
     YYYY-MM.jsonl          # durable knowledge pointer entries (git-tracked)
-  skills/
-    hey-mgmt-activity/
-      SKILL.md
-    hey-mgmt-slack-agent/
-      SKILL.md
-    hey-mgmt-design-system/
-      SKILL.md          # shared PDF/HTML/Excel design-system entrypoint
   external-activity-runtime/
     README.md
     lib/

@@ -1,6 +1,8 @@
 # Talking to Fisher
 
-Fisher is the team's AI operations agent, running on the Mac Mini via Hermes. It lives in Slack and has full access to the `hey-mgmt` repo, knowledge base, and activity pipeline.
+> **Optional Mode B (Always-On Host):** `@Fisher` in Slack is only available if your team runs an optional always-on Hermes host (Topology 3). **Without Fisher**, every team member has the same search and pipeline commands locally through their own AI agent (`./hey search "..." --include-knowledge`, `./hey activity status`, `./hey validate`) — see [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md).
+
+Fisher is an optional AI operations agent running on a shared Hermes host. When enabled, it lives in Slack and has access to the `hey-mgmt` repo, knowledge base, and activity pipeline.
 
 ## Where Fisher listens
 
@@ -32,8 +34,8 @@ Fisher reacts to your messages with:
 
 ```
 @Fisher what tasks are active this iteration?
-@Fisher summarize the Morpho custom strategy work
-@Fisher what's in the Unifi due diligence report?
+@Fisher summarize the billing webhook retry work
+@Fisher what's in the partner API integration note?
 ```
 
 ### Search the knowledge base
@@ -41,9 +43,9 @@ Fisher reacts to your messages with:
 Fisher indexes Slack discussions, Confluence pages, Drive documents, and GitHub activity.
 
 ```
-@Fisher what did the team discuss about vault rebalancing last week?
+@Fisher what did the team discuss about webhook retries last week?
 @Fisher any recent Confluence updates on the QA test matrix?
-@Fisher search knowledge for "keeper bot"
+@Fisher search knowledge for "retry worker"
 ```
 
 ### Check status
@@ -71,7 +73,7 @@ Manual CLI commands still exist as operator fallback, but buttons are the primar
 Fisher can execute any `./hey` command in the repo workspace:
 
 ```
-@Fisher run ./hey search "strategy config" --include-knowledge
+@Fisher run ./hey search "webhook retry" --include-knowledge
 @Fisher run ./hey db query "SELECT title FROM knowledge WHERE source='slack' ORDER BY date DESC LIMIT 5"
 ```
 
@@ -108,7 +110,7 @@ Each digest item SHOULD include action buttons for `Reject`, `Revoke`, or `Delet
 
 ## Tips
 
-- **Be specific.** "What's the status of the Morpho task?" works better than "what's happening?"
+- **Be specific.** "What's the status of the webhook retry task?" works better than "what's happening?"
 - **Use threads.** Start with an @mention, then continue naturally in the thread.
 - **Korean works.** Fisher understands and responds in Korean when you write in Korean.
 - **Commands in DMs.** For quick status checks, DM Fisher directly — no channel noise.

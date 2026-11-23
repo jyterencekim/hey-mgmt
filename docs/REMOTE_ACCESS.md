@@ -1,16 +1,18 @@
-# Remote Access — Mac Mini Hermes Gateway
+# Remote Access — Shared Hermes Host (Optional)
 
-Team members can access the shared Mac Mini's Hermes gateway remotely via SSH tunnels.
-This gives you full access to the `hey-mgmt` agent, cron pipelines, and all CLI tools.
+> **Optional Mode B:** This guide is only for teams running an optional dedicated Mac Mini / Linux host for Fisher. Teams running laptop-only setups (`agent-mcp` or `api-token` + `./hey cron render`) do **not** need SSH tunnels or Hermes remote access.
+
+Team members can access a shared host's Hermes gateway remotely via SSH tunnels.
+This gives you access to the `hey-mgmt` agent, cron pipelines, and CLI tools.
 
 ## Architecture
 
 ```
-Your machine                          Mac Mini (10.167.225.62)
+Your machine                          Shared Host (fisher.example.internal)
 ┌──────────────────┐     SSH tunnel   ┌──────────────────────────┐
 │ Hermes CLI     │ ──────────────── │ Hermes Gateway :18789  │
 │ (remote mode)    │   port 18789     │  ├── agent: hey-mgmt│
-│                  │                  │  ├── cron jobs (5)        │
+│                  │                  │  ├── cron jobs           │
 └──────────────────┘                  │  ├── Slack channel bind   │
                                       │  └── knowledge base       │
                                       └──────────────────────────┘
@@ -122,8 +124,8 @@ Team members can override defaults via environment variables:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `MAC_MINI_HOST` | `10.167.225.62` | Mac Mini IP address |
-| `MAC_MINI_USER` | `hey-mgmt` | SSH username |
+| `MAC_MINI_HOST` | `fisher.example.internal` | Shared host IP or hostname |
+| `MAC_MINI_USER` | `team` | SSH username |
 | `MAC_MINI_SSH_PORT` | `22` | SSH port |
 | `GATEWAY_PORT` | `18789` | Hermes gateway port |
 
@@ -161,7 +163,7 @@ consider using `autossh` for automatic reconnection:
 
 ```bash
 brew install autossh
-autossh -M 0 -N -L 18789:127.0.0.1:18789 hey-mgmt@10.167.225.62
+autossh -M 0 -N -L 18789:127.0.0.1:18789 team@fisher.example.internal
 ```
 
 ## Future: Tailscale Migration

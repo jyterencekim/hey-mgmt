@@ -1,6 +1,7 @@
-# Fisher External Activity Runtime Configuration
+# External Activity Runtime Configuration
 # Consumed by `workspace/fisher/external-activity-runtime/lib/config.mjs`
-# Used by `./hey activity poll --source <slack|confluence|drive|github|meeting>`
+# Used by `./hey activity poll <slack|confluence|drive|github|meeting>`
+# Recommended: manage via `./hey connector configure <source> ...` rather than hand-editing.
 
 bot:
   name: fisher
@@ -41,15 +42,17 @@ members:
 confluence:
   enabled: false
   poll_interval_seconds: 1800
-  # Confluence space keys to poll (e.g. ["ENG", "PROD"])
+  # Confluence space objects (set via `./hey connector configure confluence --spaces "ENG,PROD"`):
+  #   - key: ENG
+  #     include_recent_pages: 25
   spaces: []
-  max_pages_per_Space: 50
+  max_pages_per_poll: 25
 
 approval:
   default_approver: alice
   require_approval_for_kb_writes: true
   auto_ingest_workspace_logs: true
-  max_Notifications_per_cycle: 5
+  max_notifications_per_cycle: 5
   coalesce_window_seconds: 600
   min_confidence: 0.75
 
@@ -83,7 +86,7 @@ chat:
   max_context_artifacts: 8
   max_history_messages: 10
   max_tokens: 1500
-  Write_commands_enabled: true
+  write_commands_enabled: true
 
 reflection:
   enabled: true

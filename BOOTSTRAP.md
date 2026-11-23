@@ -33,9 +33,10 @@ Run `./hey connector status --json` and inspect what MCP/plugins are already act
 1. Prefer **Track A (`--mode agent-mcp`)** whenever the host AI agent already has an authenticated MCP/plugin for that service — zero extra tokens needed (`./hey connector configure <source> --mode agent-mcp` + test via `./hey activity push-events --stdin --prepare`).
 2. Otherwise guide **Track B (`--mode api-token`)**:
    - **GitHub:** reuse `gh auth status` → `./hey connector discover github --json` → `configure github` → `test github`.
-   - **Slack:** `./hey connector manifest slack --json` → user creates app & pastes `xoxb-...` token → `./hey connector configure slack --set-env SLACK_BOT_TOKEN=...` → `./hey connector discover slack --json` to auto-match channels & member IDs → `test slack`.
+   - **Slack:** `./hey connector manifest slack --json` → user creates app, installs, and `/invite`s the bot → `./hey connector configure slack --mode api-token --set-env SLACK_BOT_TOKEN=...` → `./hey connector discover slack --json` to list channels & member IDs → `./hey connector configure slack --mode api-token --channels "<csv>"` → `test slack` (map any mismatched `slack_user_id` in `workspace/fisher/config/external-activity.yml`).
    - **Google Drive:** create GCP service account JSON, share target Drive folders with `client_email` as Viewer (no Workspace Admin DWD required), paste folder URL(s) + JSON path → `./hey connector configure drive ...` → `discover drive` → `test drive`.
-   - **Notion / Gmail / Confluence:** configure credentials via `--set-env`, select targets (`--databases` / `--spaces`), and run `./hey connector test <source>`.
+   - **Confluence:** create Atlassian API token → `./hey connector configure confluence --mode api-token --spaces "<KEY1,KEY2>" --set-env ATLASSIAN_EMAIL=... --set-env ATLASSIAN_API_TOKEN=... --set-env ATLASSIAN_BASE_URL=https://<domain>.atlassian.net` → `./hey connector test confluence --json` (never hand-write bare string arrays into `confluence.spaces`; add display names to `members.<id>.confluence_names` in `workspace/fisher/config/external-activity.yml` if needed).
+   - **Notion / Gmail:** configure credentials via `--set-env` (`NOTION_TOKEN` or `GMAIL_*`), select targets (`--databases` / `--query`), and run `./hey connector test <source>`.
 
 ### Step 4 — Register Agent-Managed Cron (No OS `launchd` / `crontab`)
 Run `./hey cron render --job all --member $MEMBER --json`.
