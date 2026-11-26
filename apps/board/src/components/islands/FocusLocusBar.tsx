@@ -87,34 +87,34 @@ export default function FocusLocusBar({ member, initialData }: Props) {
   return (
     <div
       data-focus-locus-bar
-      class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/60 px-3 py-2 text-xs"
+      className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/60 px-3 py-2 text-xs"
     >
-      <div class="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <a
           href={`/me/${member}/?view=${plane === "inbox" ? "inbox" : "tasks"}`}
-          class="shrink-0 rounded border border-border bg-muted px-2 py-0.5 font-mono font-semibold uppercase text-foreground hover:bg-accent"
+          className="shrink-0 rounded border border-border bg-muted px-2 py-0.5 font-mono font-semibold uppercase text-foreground hover:bg-accent"
         >
           {plane} {view.active_slots.length}/{view.breadth_limit}
         </a>
-        <span class={`shrink-0 rounded border px-1.5 py-0.5 font-mono ${driftBadge}`}>
+        <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono ${driftBadge}`}>
           {view.drift.status === "detour"
             ? `detour d${view.depth}`
             : view.drift.status === "aligned"
               ? `aligned d${view.depth}`
               : "root"}
         </span>
-        <span class="truncate text-muted-foreground" title={mapSummary}>
+        <span className="truncate text-muted-foreground" title={mapSummary}>
           {mapSummary}
         </span>
       </div>
 
-      <div class="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         {view.depth > 0 && (
           <button
             type="button"
             disabled={busy}
             onClick={handleAscend}
-            class="rounded border border-border bg-background px-2 py-0.5 text-foreground hover:bg-muted disabled:opacity-50"
+            className="rounded border border-border bg-background px-2 py-0.5 text-foreground hover:bg-muted disabled:opacity-50"
           >
             ↑ Ascend
           </button>
@@ -122,7 +122,7 @@ export default function FocusLocusBar({ member, initialData }: Props) {
         {otherView && (
           <a
             href={`/me/${member}/?view=${otherPlane === "inbox" ? "inbox" : "tasks"}`}
-            class="text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground"
           >
             {otherPlane.toUpperCase()} {otherView.active_slots.length}/{otherView.breadth_limit}
             {otherView.folded_shelf.count > 0 ? ` (${otherView.folded_shelf.count} folded)` : ""}
