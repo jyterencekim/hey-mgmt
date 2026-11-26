@@ -3,7 +3,9 @@ import Layout from "@/layouts/main.astro"
 import InboxItem from "@/components/InboxItem.astro"
 import InboxActions from "@/components/islands/InboxActions"
 import InboxMemberChips from "@/components/InboxMemberChips.astro"
+import FocusPlaneView from "@/components/islands/FocusPlaneView"
 import { getCurrentMember, listMembers, loadInboxFor } from "@/lib/workspace"
+import { loadFocusForMember } from "@/lib/focus"
 
 export async function getStaticPaths() {
   const members = listMembers()
@@ -16,6 +18,7 @@ const open = items.filter((i) => i.status === "open")
 const read = items.filter((i) => i.status === "read")
 const discarded = items.filter((i) => i.status === "discarded")
 const isOwn = member === getCurrentMember()
+const memberFocus = loadFocusForMember(member)
 ---
 
 <Layout title={`Inbox — ${member}`}>
@@ -32,6 +35,15 @@ const isOwn = member === getCurrentMember()
 
   <InboxMemberChips active={member} />
 
+  <FocusPlaneView
+    client:load
+    member={member}
+    plane="inbox"
+    initialView={memberFocus.planes.inbox}
+    listContainerSelector="[data-focus-all-list='inbox']"
+  />
+
+  <div data-focus-all-list="inbox">
   {
     items.length === 0 ? (
       <p class="text-sm text-muted-foreground">No inbox items.</p>
@@ -50,6 +62,7 @@ const isOwn = member === getCurrentMember()
       </div>
     )
   }
+  </div>
 
   <script>
     window.addEventListener("board:action-complete", () => {

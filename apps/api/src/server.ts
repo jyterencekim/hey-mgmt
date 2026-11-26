@@ -1,5 +1,7 @@
 import { getRequestListener } from "@hono/node-server"
+import { execFile } from "node:child_process"
 import { createServer } from "node:http"
+import { promisify } from "node:util"
 import { Hono } from "hono"
 import { streamSSE } from "hono/streaming"
 import { HOST, PORT, loadDotenv, repoRoot } from "./env.js"
@@ -40,6 +42,25 @@ app.get("/search", (c) => {
 })
 
 // Repo actions — POST /api/<action>.
+const execFileAsync = promisify(execFile)
+app.get("/api/focus/:member", async (c) => {
+  const member = c.req.param("member")
+  const breadth = c.req.query("breadth")
+  try {
+    const args = ["where", "--member", member, "--both-planes", "--json"]
+    if (breadth) args.push("--breadth", breadth)
+    const { stdout } = await execFileAsync("./hey", args, {
+      cwd: repoRoot,
+      env: process.env,
+      maxBuffer: 8 * 1024 * 1024,
+    })
+    return c.json({ ok: true, ...JSON.parse(stdout) })
+  } catch (err) {
+    const e = err as { stderr?: string; message?: string }
+    return c.json({ ok: false, error: (e.stderr || e.message || "focus query failed").trim() }, 500)
+  }
+})
+
 app.post("/api/*", async (c) => {
   const url = new URL(c.req.url)
   const action = url.pathname.slice("/api/".length).split("?")[0] ?? ""

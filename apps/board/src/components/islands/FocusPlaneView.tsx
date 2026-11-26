@@ -1,0 +1,491 @@
+import { useEffect, useState } from "react"
+import type { BothPlanesFocusView, FocusCandidate, FocusPlaneView } from "@/lib/focus"
+
+interface Props {
+  member: string
+  plane: "work" | "inbox"
+  initialView: FocusPlaneView
+  listContainerSelector?: string
+}
+
+function itemHref(item: FocusCandidate, member: string): string | null {
+  if (item.kind === "task") return `/tasks/${item.id}/`
+  if (item.kind === "inbox") return `/inbox/${member}/${item.id}/`
+  if (item.kind === "initiative" || item.kind === "goal") return `/artifacts/${item.id}/`
+  return null
+}
+
+function BubbleBadges({ item }: { item: FocusCandidate }) {
+  const b = item.bubble_up
+  if (!b) return null
+  return (
+    <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+      {item.is_fold && (
+        <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">
+          {b.count} items
+        </span>
+      )}
+      {item.status && (
+        <span class="rounded border border-border px-1.5 py-0.5 font-mono">
+          {item.status}
+        </span>
+      )}
+      {b.max_priority && (
+        <span class="rounded border border-border px-1.5 py-0.5 font-mono uppercase">
+          {b.max_priority}
+        </span>
+      )}
+      {b.min_due_date && (
+        <span
+          class={`rounded border px-1.5 py-0.5 font-mono ${
+            b.overdue_count > 0
+              ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
+              : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+          }`}
+        >
+          due {b.min_due_date}
+        </span>
+      )}
+      {b.teammate_waiting && (
+        <span class="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-sky-300">
+          teammate waiting
+        </span>
+      )}
+      {item.external_owner && (
+        <span class="rounded border border-border px-1.5 py-0.5 font-mono">
+          @{item.external_owner}
+        </span>
+      )}
+    </div>
+  )
+}
+
+export default function FocusPlaneView({
+  member,
+  plane,
+  initialView,
+  listContainerSelector,
+}: Props) {
+  const storageKey = `hey-focus-mode:${member}:${plane}`
+  const [mode, setMode] = useState<"focus" | "all">("focus")
+  const [view, setView] = useState<FocusPlaneView>(initialView)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [foldTitle, setFoldTitle] = useState("")
+  const [intoTarget, setIntoTarget] = useState("")
+  const [shelfOpen, setShelfOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(storageKey)
+      if (saved === "all" || saved === "focus") setMode(saved)
+    } catch {
+      // ignore storage errors
+    }
+  }, [storageKey])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, mode)
+    } catch {
+      // ignore
+    }
+    if (listContainerSelector) {
+      const el = document.querySelector<HTMLElement>(listContainerSelector)
+      if (el) el.hidden = mode === "focus"
+    }
+  }, [mode, listContainerSelector, storageKey])
+
+  useEffect(() => {
+    const refresh = () => {
+      fetch(`/api/focus/${encodeURIComponent(member)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((res) => {
+          if (res?.ok && res.planes?.[plane]) {
+            setView(res.planes[plane] as FocusPlaneView)
+          }
+        })
+        .catch(() => undefined)
+    }
+    window.addEventListener("board:action-complete", refresh)
+    return () => window.removeEventListener("board:action-complete", refresh)
+  }, [member, plane])
+
+  async function postFocusAction(action: string, payload: Record<string, unknown>) {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/focus/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ member, plane, ...payload }),
+      })
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean
+        error?: string
+        stdout?: string
+      }
+      if (!res.ok || !json.ok) {
+        setError(json.error ?? `Action focus/${action} failed`)
+        return
+      }
+      if (json.stdout) {
+        try {
+          const parsed = JSON.parse(json.stdout) as { view?: FocusPlaneView }
+          if (parsed.view) {
+            setView(parsed.view)
+          }
+        } catch {
+          // ignore parse error
+        }
+      }
+      setSelectedIds([])
+      setFoldTitle("")
+      setIntoTarget("")
+      window.dispatchEvent(new CustomEvent("board:focus-changed"))
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function toggleSelect(id: string) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    )
+  }
+
+  const allManualOrInitTargets = [
+    ...view.active_slots,
+    ...view.folded_shelf.items,
+  ].filter((c) => c.is_fold || c.kind === "initiative")
+
+  return (
+    <div data-focus-plane-view={plane} class="mb-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs text-muted-foreground">
+          <span class="font-mono font-semibold text-foreground">
+            {plane.toUpperCase()} {view.active_slots.length}/{view.breadth_limit}
+          </span>
+          <span>·</span>
+          <span>
+            {view.folded_shelf.count} folded ({view.folded_shelf.leaf_count} items)
+          </span>
+        </div>
+
+        <div class="inline-flex rounded-full border border-border bg-card p-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setMode("focus")}
+            class={`rounded-full px-3 py-1 font-medium transition-colors ${
+              mode === "focus"
+                ? "bg-foreground text-background"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Focus (Width {view.breadth_limit})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("all")}
+            class={`rounded-full px-3 py-1 font-medium transition-colors ${
+              mode === "all"
+                ? "bg-foreground text-background"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            All List
+          </button>
+        </div>
+      </div>
+
+      {mode === "focus" && (
+        <div class="space-y-4">
+          {error && (
+            <div class="rounded-md border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              {error}
+            </div>
+          )}
+
+          {view.preemption_alerts.length > 0 && (
+            <div class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+              <span class="font-semibold">Urgent in Folded Shelf: </span>
+              {view.preemption_alerts.map((a) => `${a.title} (${a.reason})`).join(" · ")}
+            </div>
+          )}
+
+          {view.depth > 0 && (
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-xs">
+              <div class="space-y-0.5">
+                <div class="font-mono text-foreground">
+                  PATH:{" "}
+                  {view.traversal_spine
+                    .map((f) => `${f.title} [${f.entered_via?.rel ?? "dive"}]`)
+                    .join(" → ")}
+                </div>
+                <div class="text-muted-foreground">
+                  MAP: {view.structural_lineage.map((n) => n.title).join(" → ")}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => postFocusAction("ascend", {})}
+                class="rounded border border-border bg-background px-2.5 py-1 font-medium text-foreground hover:bg-muted disabled:opacity-50"
+              >
+                ↑ Ascend
+              </button>
+            </div>
+          )}
+
+          {selectedIds.length > 0 && (
+            <div class="flex flex-wrap items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs">
+              <span class="font-medium text-sky-200">
+                {selectedIds.length} selected
+              </span>
+              <input
+                type="text"
+                value={foldTitle}
+                onChange={(e) => setFoldTitle((e.target as HTMLInputElement).value)}
+                placeholder="New fold title..."
+                class="rounded border border-border bg-background px-2 py-1 text-foreground"
+              />
+              {allManualOrInitTargets.length > 0 && (
+                <select
+                  value={intoTarget}
+                  onChange={(e) => setIntoTarget((e.target as HTMLSelectElement).value)}
+                  class="rounded border border-border bg-background px-2 py-1 text-foreground"
+                >
+                  <option value="">Or fold into existing...</option>
+                  {allManualOrInitTargets.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  postFocusAction("fold", {
+                    items: selectedIds.join(","),
+                    ...(intoTarget ? { into: intoTarget } : { title: foldTitle || `Fold (${selectedIds.length})` }),
+                  })
+                }
+                class="rounded bg-foreground px-2.5 py-1 font-medium text-background disabled:opacity-50"
+              >
+                Fold Selected
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                class="text-muted-foreground hover:text-foreground"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+
+          {view.active_slots.length === 0 ? (
+            <p class="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
+              No active items on {plane} plane.
+            </p>
+          ) : (
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {view.active_slots.map((slotItem) => {
+                const href = itemHref(slotItem, member)
+                const canDive =
+                  slotItem.is_fold ||
+                  slotItem.kind === "initiative" ||
+                  slotItem.kind === "goal" ||
+                  slotItem.kind === "task"
+                return (
+                  <div
+                    key={slotItem.id}
+                    class="flex flex-col justify-between rounded-lg border border-border bg-card p-4 shadow-xs"
+                  >
+                    <div class="space-y-2">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(slotItem.id)}
+                            onChange={() => toggleSelect(slotItem.id)}
+                            aria-label={`Select ${slotItem.title}`}
+                          />
+                          <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
+                            Slot {slotItem.slot}
+                          </span>
+                          <span class="font-mono text-[11px] text-muted-foreground">
+                            {slotItem.kind}
+                          </span>
+                          {slotItem.pinned && (
+                            <span class="text-[11px] text-emerald-400">pinned</span>
+                          )}
+                        </div>
+                        <span class="font-mono text-[11px] text-muted-foreground">
+                          {slotItem.id}
+                        </span>
+                      </div>
+
+                      {href ? (
+                        <a
+                          href={href}
+                          class="block text-sm font-semibold text-foreground hover:underline"
+                        >
+                          {slotItem.title}
+                        </a>
+                      ) : (
+                        <div class="text-sm font-semibold text-foreground">
+                          {slotItem.title}
+                        </div>
+                      )}
+
+                      <BubbleBadges item={slotItem} />
+
+                      {slotItem.resume_hint && (
+                        <div class="rounded border border-border bg-muted/40 px-2 py-1 text-xs text-muted-foreground">
+                          hint: {slotItem.resume_hint}
+                        </div>
+                      )}
+
+                      {slotItem.is_fold && Array.isArray(slotItem.children) && slotItem.children.length > 0 && (
+                        <ul class="space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
+                          {slotItem.children.slice(0, 3).map((c) => (
+                            <li key={c.id} class="truncate">
+                              • {c.title}
+                            </li>
+                          ))}
+                          {slotItem.children.length > 3 && (
+                            <li class="font-mono text-[11px]">
+                              +{slotItem.children.length - 3} more
+                            </li>
+                          )}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3 text-xs">
+                      {canDive && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => postFocusAction("dive", { target: slotItem.id })}
+                          class="rounded border border-border bg-foreground px-2.5 py-1 font-medium text-background hover:opacity-90 disabled:opacity-50"
+                        >
+                          Dive ↘
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => postFocusAction("park", { target: slotItem.id })}
+                        class="rounded border border-border bg-background px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                      >
+                        Park
+                      </button>
+                      {slotItem.kind === "manual" && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => postFocusAction("unfold", { fold: slotItem.id })}
+                          class="rounded border border-border bg-background px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                        >
+                          Unfold
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {view.folded_shelf.items.length > 0 && (
+            <div class="rounded-lg border border-border bg-card/50">
+              <button
+                type="button"
+                onClick={() => setShelfOpen((o) => !o)}
+                class="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                <span>
+                  {shelfOpen ? "▾" : "▸"} Folded Shelf ({view.folded_shelf.count} groups /{" "}
+                  {view.folded_shelf.leaf_count} items)
+                  {view.folded_shelf.bubble_up.min_due_date
+                    ? ` · min due ${view.folded_shelf.bubble_up.min_due_date}`
+                    : ""}
+                </span>
+                <span class="font-mono text-[11px]">click to {shelfOpen ? "collapse" : "expand"}</span>
+              </button>
+
+              {shelfOpen && (
+                <ul class="divide-y divide-border border-t border-border">
+                  {view.folded_shelf.items.map((item) => (
+                    <li
+                      key={item.id}
+                      class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                    >
+                      <div class="flex min-w-0 flex-1 items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(item.id)}
+                          onChange={() => toggleSelect(item.id)}
+                          aria-label={`Select ${item.title}`}
+                        />
+                        <div class="min-w-0">
+                          <div class="truncate font-medium text-foreground">
+                            {item.title}
+                            {item.parked && (
+                              <span class="ml-1.5 font-mono text-[11px] text-muted-foreground">
+                                (parked)
+                              </span>
+                            )}
+                          </div>
+                          <BubbleBadges item={item} />
+                        </div>
+                      </div>
+
+                      <div class="flex shrink-0 items-center gap-1.5">
+                        {Array.from({ length: view.breadth_limit }, (_, idx) => idx + 1).map(
+                          (slotNum) => (
+                            <button
+                              key={slotNum}
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                postFocusAction("swap", {
+                                  slot: String(slotNum),
+                                  target: item.id,
+                                })
+                              }
+                              class="rounded border border-border bg-background px-2 py-0.5 font-mono text-[11px] text-foreground hover:bg-muted disabled:opacity-50"
+                            >
+                              → Slot {slotNum}
+                            </button>
+                          )
+                        )}
+                        {item.kind === "manual" && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => postFocusAction("unfold", { fold: item.id })}
+                            class="rounded border border-border bg-background px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted"
+                          >
+                            Unfold
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,6 +1,8 @@
 # Valid values for interaction_preference: concise | balanced | coaching
 # Overridden by HEY_TONE in .env when set. See playbook_interaction-tone.
 interaction_preference_default: balanced
+# Default bounded-breadth focus limit (1..8) — see decision_adr-bounded-breadth-focus-and-fold.
+focus_breadth_default: 2
 
 members:
   - name: alice

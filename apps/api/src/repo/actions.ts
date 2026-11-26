@@ -114,6 +114,92 @@ const ACTIONS: Record<string, ActionSpec> = {
     rebuildIndex: true,
     commitChanges: true,
   },
+  "focus/dive": {
+    argv: ["focus", "dive", "--json"],
+    flags: [
+      { param: "member", flag: "--member", required: true },
+      { param: "target", flag: "--target", required: true },
+      { param: "plane", flag: "--plane" },
+      { param: "hint", flag: "--hint" },
+    ],
+    rebuildIndex: false,
+    commitChanges: true,
+  },
+  "focus/ascend": {
+    argv: ["focus", "ascend", "--json"],
+    flags: [
+      { param: "member", flag: "--member", required: true },
+      { param: "plane", flag: "--plane" },
+      { param: "hint", flag: "--hint" },
+    ],
+    rebuildIndex: false,
+    commitChanges: true,
+  },
+  "focus/swap": {
+    argv: ["focus", "swap", "--json"],
+    flags: [
+      { param: "member", flag: "--member", required: true },
+      { param: "slot", flag: "--slot", required: true },
+      { param: "target", flag: "--target", required: true },
+      { param: "plane", flag: "--plane" },
+    ],
+    rebuildIndex: false,
+    commitChanges: true,
+  },
+  "focus/park": {
+    argv: ["focus", "park", "--json"],
+    flags: [
+      { param: "member", flag: "--member", required: true },
+      { param: "target", flag: "--target", required: true },
+      { param: "plane", flag: "--plane" },
+      { param: "hint", flag: "--hint" },
+    ],
+    rebuildIndex: false,
+    commitChanges: true,
+  },
+  "focus/fold": {
+    argv: ["focus", "fold", "--json"],
+    flags: [
+      { param: "member", flag: "--member", required: true },
+      { param: "items", flag: "--items", required: true },
+      { param: "title", flag: "--title" },
+      { param: "into", flag: "--into" },
+      { param: "plane", flag: "--plane" },
+    ],
+    rebuildIndex: false,
+    commitChanges: true,
+  },
+  "focus/unfold": {
+    argv: ["focus", "unfold", "--json"],
+    flags: [
+      { param: "member", flag: "--member", required: true },
+      { param: "fold", flag: "--fold", required: true },
+      { param: "item", flag: "--item" },
+      { param: "plane", flag: "--plane" },
+    ],
+    rebuildIndex: false,
+    commitChanges: true,
+  },
+  "focus/plane": {
+    argv: ["focus", "plane", "--json"],
+    flags: [
+      { param: "member", flag: "--member", required: true },
+      { param: "plane", flag: "--plane", required: true },
+    ],
+    rebuildIndex: false,
+    commitChanges: true,
+  },
+  "focus/bridge": {
+    argv: ["focus", "bridge", "--json"],
+    flags: [
+      { param: "member", flag: "--member", required: true },
+      { param: "to", flag: "--to", required: true },
+      { param: "target", flag: "--target", required: true },
+      { param: "from", flag: "--from" },
+    ],
+    rebuildIndex: false,
+    commitChanges: true,
+  },
 }
 
 export type ActionKey = keyof typeof ACTIONS

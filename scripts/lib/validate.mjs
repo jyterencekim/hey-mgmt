@@ -1,5 +1,6 @@
 import { validateFrontmatterSchema } from './frontmatter-schema.mjs';
 import { validateReposVocab } from './repos.mjs';
+import { validateMembersFocusConfig } from './members.mjs';
 import {
   buildEntityRegistry,
   buildRepoRegistry,
@@ -467,6 +468,9 @@ export function validateArtifacts(artifacts, policy = {}, vocab = {}) {
   }
 
   validateProductInitiatives(artifacts, issues);
+  for (const issue of validateMembersFocusConfig(vocab.members ?? { members: [] })) {
+    issues.push(issue);
+  }
   for (const issue of validateReposVocab(vocab.repos ?? { repos: [] }, idSet)) {
     issues.push(issue);
   }

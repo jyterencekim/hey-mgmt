@@ -33,6 +33,25 @@ import { compactLogs, listMembers, logStats } from './lib/log-compact.mjs';
 import { checkProposalFile, gateProposalFile } from './lib/procedure-gate.mjs';
 import { enrichReposVocab, formatReposList, formatSituationResolution, formatSituationsList, loadReposVocab, resolveSituations } from './lib/repos.mjs';
 import { pollSource, prepareCandidates, finalizeCandidatesFromAgent, getActivityCandidates, approveActivityCandidate, rejectActivityCandidateById } from './lib/activity-runner.mjs';
+import { loadFocusEvents, reconcileLifecycleEvent } from './lib/focus-events.mjs';
+import { reduceFoldDefinitions, suggestFolds } from './lib/focus-fold.mjs';
+import {
+  buildBothPlanesFocusView,
+  buildWhereAmI,
+  formatFocusLog,
+  formatFocusSuggest,
+  formatWhereAmI,
+  runFocusAscend,
+  runFocusBridge,
+  runFocusDive,
+  runFocusFold,
+  runFocusPark,
+  runFocusPin,
+  runFocusPlane,
+  runFocusReset,
+  runFocusSwap,
+  runFocusUnfold,
+} from './lib/focus-locus.mjs';
 
 // Load .env files for member identity and external integration credentials
 for (const envPath of [
@@ -3349,6 +3368,397 @@ cronCmd
       console.log(JSON.stringify(result, null, 2));
     } catch (error) {
       console.error(`Cron complete failed: ${error.message}`);
+      process.exitCode = 1;
+    }
+  });
+
+program
+  .command('where')
+  .description('Show bounded-breadth focus slots, structural MAP, DFS traversal PATH, and drift status')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--plane <plane>', 'Plane: work | inbox')
+  .option('--breadth <n>', 'Override bounded breadth (1..8)')
+  .option('--today <date>', 'Override today (YYYY-MM-DD)')
+  .option('--both-planes', 'Return both work and inbox planes (JSON)')
+  .option('--json', 'Output JSON')
+  .action((options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+
+      if (options.bothPlanes) {
+        const both = buildBothPlanesFocusView(repoRoot, {
+          member,
+          breadth: options.breadth ?? null,
+          today: options.today ?? null,
+        });
+        console.log(JSON.stringify(both, null, 2));
+        return;
+      }
+
+      const view = buildWhereAmI(repoRoot, {
+        member,
+        plane: options.plane ?? null,
+        breadth: options.breadth ?? null,
+        today: options.today ?? null,
+      });
+      console.log(options.json ? JSON.stringify(view, null, 2) : formatWhereAmI(view));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+const focusCmd = program.command('focus').description('Bounded-breadth DFS navigation and non-destructive fold commands');
+
+focusCmd
+  .command('status')
+  .description('Alias for ./hey where')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--plane <plane>', 'Plane: work | inbox')
+  .option('--breadth <n>', 'Override bounded breadth (1..8)')
+  .option('--today <date>', 'Override today (YYYY-MM-DD)')
+  .option('--json', 'Output JSON')
+  .action((options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+      const view = buildWhereAmI(repoRoot, {
+        member,
+        plane: options.plane ?? null,
+        breadth: options.breadth ?? null,
+        today: options.today ?? null,
+      });
+      console.log(options.json ? JSON.stringify(view, null, 2) : formatWhereAmI(view));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+focusCmd
+  .command('dive [target]')
+  .description('Dive one level deeper into a slot number (1..B) or artifact/fold ID')
+  .option('--target <id>', 'Slot number or ID (alternative to positional)')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--plane <plane>', 'Plane: work | inbox')
+  .option('--hint <text>', 'Optional resume hint left on parent frame')
+  .option('--breadth <n>', 'Override bounded breadth (1..8)')
+  .option('--json', 'Output JSON')
+  .action((targetArg, options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      const target = options.target ?? targetArg;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      if (!target) throw new Error('target slot or ID is required');
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+      const res = runFocusDive(repoRoot, {
+        member,
+        target,
+        plane: options.plane ?? null,
+        hint: options.hint ?? null,
+        breadth: options.breadth ?? null,
+      });
+      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+focusCmd
+  .command('ascend')
+  .description('Pop back up one DFS level')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--plane <plane>', 'Plane: work | inbox')
+  .option('--hint <text>', 'Optional resume hint saved on popped frame')
+  .option('--breadth <n>', 'Override bounded breadth (1..8)')
+  .option('--json', 'Output JSON')
+  .action((options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+      const res = runFocusAscend(repoRoot, {
+        member,
+        plane: options.plane ?? null,
+        hint: options.hint ?? null,
+        breadth: options.breadth ?? null,
+      });
+      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+focusCmd
+  .command('swap [slot] [target]')
+  .description('Swap a Folded Shelf candidate into an active slot (1..B)')
+  .option('--slot <n>', 'Slot number (1..B)')
+  .option('--target <id>', 'Target ID')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--plane <plane>', 'Plane: work | inbox')
+  .option('--breadth <n>', 'Override bounded breadth (1..8)')
+  .option('--json', 'Output JSON')
+  .action((slotArg, targetArg, options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      const slot = options.slot ?? slotArg;
+      const target = options.target ?? targetArg;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      if (!slot || !target) throw new Error('slot and target are required');
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+      const res = runFocusSwap(repoRoot, {
+        member,
+        slot,
+        target,
+        plane: options.plane ?? null,
+        breadth: options.breadth ?? null,
+      });
+      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+focusCmd
+  .command('pin [slot] [target]')
+  .description('Pin a candidate into an active slot (1..B)')
+  .option('--slot <n>', 'Slot number (1..B)')
+  .option('--target <id>', 'Target ID')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--plane <plane>', 'Plane: work | inbox')
+  .option('--breadth <n>', 'Override bounded breadth (1..8)')
+  .option('--json', 'Output JSON')
+  .action((slotArg, targetArg, options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      const slot = options.slot ?? slotArg;
+      const target = options.target ?? targetArg;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      if (!slot || !target) throw new Error('slot and target are required');
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+      const res = runFocusPin(repoRoot, {
+        member,
+        slot,
+        target,
+        plane: options.plane ?? null,
+        breadth: options.breadth ?? null,
+      });
+      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+focusCmd
+  .command('park [target]')
+  .description('Park a slot or candidate onto the Folded Shelf with an optional resume hint')
+  .option('--target <id>', 'Slot number or ID')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--plane <plane>', 'Plane: work | inbox')
+  .option('--hint <text>', 'Optional resume hint')
+  .option('--breadth <n>', 'Override bounded breadth (1..8)')
+  .option('--json', 'Output JSON')
+  .action((targetArg, options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      const target = options.target ?? targetArg;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      if (!target) throw new Error('target slot or ID is required');
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+      const res = runFocusPark(repoRoot, {
+        member,
+        target,
+        plane: options.plane ?? null,
+        hint: options.hint ?? null,
+        breadth: options.breadth ?? null,
+      });
+      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+focusCmd
+  .command('fold [items...]')
+  .description('Non-destructively fold items into a custom fold_<ulid> or --into an existing container')
+  .option('--items <csv>', 'Comma-separated item IDs or slot numbers')
+  .option('--title <title>', 'Custom label for new fold')
+  .option('--into <target>', 'Existing fold or initiative/task ID to overlay into')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--plane <plane>', 'Plane: work | inbox')
+  .option('--breadth <n>', 'Override bounded breadth (1..8)')
+  .option('--json', 'Output JSON')
+  .action((itemsArg, options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      const items = options.items
+        ? String(options.items).split(',').map((s) => s.trim()).filter(Boolean)
+        : (itemsArg ?? []);
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+      const res = runFocusFold(repoRoot, {
+        member,
+        items,
+        title: options.title ?? null,
+        into: options.into ?? null,
+        plane: options.plane ?? null,
+        breadth: options.breadth ?? null,
+      });
+      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+focusCmd
+  .command('unfold [foldId]')
+  .description('Dissolve a manual fold or remove one --item from it without mutating canonical files')
+  .option('--fold <id>', 'Fold ID (alternative to positional)')
+  .option('--item <id>', 'Remove only this item from the fold')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--plane <plane>', 'Plane: work | inbox')
+  .option('--breadth <n>', 'Override bounded breadth (1..8)')
+  .option('--json', 'Output JSON')
+  .action((foldArg, options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      const foldId = options.fold ?? foldArg;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      if (!foldId) throw new Error('fold ID is required');
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+      const res = runFocusUnfold(repoRoot, {
+        member,
+        foldId,
+        item: options.item ?? null,
+        plane: options.plane ?? null,
+        breadth: options.breadth ?? null,
+      });
+      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+focusCmd
+  .command('plane [plane]')
+  .description('Switch active plane (work | inbox)')
+  .option('--plane <plane>', 'Target plane: work | inbox')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--breadth <n>', 'Override bounded breadth (1..8)')
+  .option('--json', 'Output JSON')
+  .action((planeArg, options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      const plane = options.plane ?? planeArg;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      if (!plane) throw new Error('plane (work | inbox) is required');
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+      const res = runFocusPlane(repoRoot, { member, plane, breadth: options.breadth ?? null });
+      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+focusCmd
+  .command('bridge')
+  .description('Jump between work and inbox planes while preserving a bridge frame')
+  .requiredOption('--to <plane>', 'Destination plane: work | inbox')
+  .requiredOption('--target <id>', 'Target ID on destination plane')
+  .option('--from <plane>', 'Source plane: work | inbox')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--breadth <n>', 'Override bounded breadth (1..8)')
+  .option('--json', 'Output JSON')
+  .action((options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+      const res = runFocusBridge(repoRoot, {
+        member,
+        toPlane: options.to,
+        target: options.target,
+        fromPlane: options.from ?? null,
+        breadth: options.breadth ?? null,
+      });
+      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+focusCmd
+  .command('suggest')
+  .description('Show non-binding clue-based fold suggestions')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--plane <plane>', 'Plane: work | inbox', 'inbox')
+  .option('--json', 'Output JSON')
+  .action((options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+      const manifest = loadManifest(repoRoot);
+      const openInbox = listInboxItems({ repoRoot, workspace: member, status: 'open', includeAll: false, includeTaskStatus: false });
+      const foldState = reduceFoldDefinitions(loadFocusEvents(repoRoot, member));
+      const suggestions = suggestFolds({ member, plane: options.plane, manifest, openInbox, foldState });
+      console.log(options.json ? JSON.stringify(suggestions, null, 2) : formatFocusSuggest(suggestions, options.plane));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+focusCmd
+  .command('log')
+  .description('Show recent focus/fold events for a member')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--limit <n>', 'Max events to show', '25')
+  .option('--json', 'Output JSON')
+  .action((options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      const events = loadFocusEvents(repoRoot, member).slice(-Number(options.limit));
+      console.log(options.json ? JSON.stringify(events, null, 2) : formatFocusLog(events));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+focusCmd
+  .command('reset')
+  .description('Reset navigation spine and pins on a plane (preserves manual fold definitions)')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--plane <plane>', 'Plane: work | inbox', 'work')
+  .option('--breadth <n>', 'Override bounded breadth (1..8)')
+  .option('--json', 'Output JSON')
+  .action((options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+      const res = runFocusReset(repoRoot, {
+        member,
+        plane: options.plane,
+        breadth: options.breadth ?? null,
+      });
+      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
       process.exitCode = 1;
     }
   });

@@ -10,3 +10,5 @@
 # Generated index files — minimize merge noise
 index/*.json linguist-generated=true merge=ours
 index/*.jsonl linguist-generated=true merge=ours
+workspace/*/focus/*.jsonl merge=union
+workspace/*/focus/**/*.jsonl merge=union

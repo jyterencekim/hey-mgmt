@@ -17,7 +17,7 @@ content/              # Canonical markdown artifacts (7 types)
   notes/              # note_*.md (specs, findings, reports, iteration logs, change contracts)
   vocab/              # Controlled vocabularies (members, areas, repos, tags, entities)
   policies/           # Governance rules (min_refs, ingestion & activity policies)
-workspace/{member}/   # Per-member worklogs, notes, inbox, and ideas
+workspace/{member}/   # Per-member worklogs, notes, inbox, focus/events-*.jsonl, and ideas
 scripts/hey.mjs       # CLI: validate, new, search, index, db, graph, inbox, work, loop
 scripts/kg.mjs        # Knowledge Graph CLI (also integrated via ./hey graph)
 scripts/lib/          # Core library (content-io, indexer, validate, scaffold, tracker, etc.)

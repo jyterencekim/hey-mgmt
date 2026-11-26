@@ -54,9 +54,15 @@ function actionCommitSubject(
       ? params.task
       : typeof params.item === "string"
         ? params.item
-        : typeof params.workspace === "string"
-          ? params.workspace
-          : "board"
+        : typeof params.fold === "string"
+          ? params.fold
+          : typeof params.target === "string"
+            ? params.target
+            : typeof params.member === "string"
+              ? params.member
+              : typeof params.workspace === "string"
+                ? params.workspace
+                : "board"
   return `Board action ${key} ${target}`.slice(0, 72)
 }
 

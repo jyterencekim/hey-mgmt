@@ -5,7 +5,9 @@ import StatusSelect from "@/components/islands/StatusSelect"
 import InboxItem from "@/components/InboxItem.astro"
 import TaskTitleCell from "@/components/TaskTitleCell.astro"
 import InboxActions from "@/components/islands/InboxActions"
+import FocusPlaneView from "@/components/islands/FocusPlaneView"
 import { listMembers, loadInboxFor } from "@/lib/workspace"
+import { loadFocusForMember } from "@/lib/focus"
 import { loadTasks, taskInitiatives } from "@/lib/manifest"
 import { getCurrentIteration } from "@/lib/iterations"
 import { listLogs } from "@/lib/logs"
@@ -39,6 +41,7 @@ const iterTasks = allTasks.filter(
 )
 const inboxItems = loadInboxFor(member)
 const openInbox = inboxItems.filter((i) => i.status === "open")
+const memberFocus = loadFocusForMember(member)
 
 const PRIORITY_ORDER: Record<string, number> = {
   do: 0,
@@ -120,6 +123,14 @@ const inactiveNavClass =
   </nav>
 
   <section data-view-section="tasks" hidden={initialView !== "tasks"}>
+    <FocusPlaneView
+      client:load
+      member={member}
+      plane="work"
+      initialView={memberFocus.planes.work}
+      listContainerSelector="[data-focus-all-list='work']"
+    />
+    <div data-focus-all-list="work">
     {
       myTasks.length === 0 ? (
         <p class="text-sm text-muted-foreground">No open tasks.</p>
@@ -176,6 +187,7 @@ const inactiveNavClass =
         </div>
       )
     }
+    </div>
   </section>
 
   <section data-view-section="iteration" hidden={initialView !== "iteration"}>
@@ -244,7 +256,14 @@ const inactiveNavClass =
   </section>
 
   <section data-view-section="inbox" hidden={initialView !== "inbox"}>
-    <div>
+    <FocusPlaneView
+      client:load
+      member={member}
+      plane="inbox"
+      initialView={memberFocus.planes.inbox}
+      listContainerSelector="[data-focus-all-list='me-inbox']"
+    />
+    <div data-focus-all-list="me-inbox">
       <h2 class="mb-4 text-sm font-semibold text-foreground">Open inbox</h2>
       {
         openInbox.length === 0 ? (

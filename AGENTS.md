@@ -59,6 +59,8 @@ Weekly iteration logs (`note` with `tags: [IterationLog]`, `x_iteration: YYYY-WN
 ./hey index build && ./hey db build                               # rebuild indexes and SQLite DB
 ./hey graph <build|guidance|context|export>                       # knowledge graph commands
 ./hey loop <brief|board|horizon|digest>                           # loop control views
+./hey where [--member $MEMBER] [--plane work|inbox]               # bounded-breadth focus & Where-Am-I view
+./hey focus <status|dive|ascend|swap|pin|park|fold|unfold|bridge|plane|suggest|log> # width-B DFS & non-destructive fold
 ./hey work <candidates|claim --next|complete --task ID|fail --task ID --reason "..."|status|runs>
 ```
 
