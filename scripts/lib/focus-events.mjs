@@ -89,6 +89,9 @@ export function appendFocusEvent(repoRoot, member, event) {
     ...(event.item ? { item: event.item } : {}),
     ...(event.from_plane ? { from_plane: event.from_plane } : {}),
     ...(event.to_plane ? { to_plane: event.to_plane } : {}),
+    ...(event.to_root ? { to_root: true } : {}),
+    ...(event.to_depth !== undefined && event.to_depth !== null ? { to_depth: event.to_depth } : {}),
+    ...(event.to_node ? { to_node: event.to_node } : {}),
   };
 
   const filePath = focusEventFilePath(repoRoot, member, ts);

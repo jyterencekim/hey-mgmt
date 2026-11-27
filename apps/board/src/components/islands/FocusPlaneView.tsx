@@ -72,6 +72,7 @@ export default function FocusPlaneView({
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [foldTitle, setFoldTitle] = useState("")
   const [intoTarget, setIntoTarget] = useState("")
+  const [hintNote, setHintNote] = useState("")
   const [shelfOpen, setShelfOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -143,6 +144,7 @@ export default function FocusPlaneView({
       setSelectedIds([])
       setFoldTitle("")
       setIntoTarget("")
+      setHintNote("")
       window.dispatchEvent(new CustomEvent("board:focus-changed"))
     } catch (err) {
       setError((err as Error).message)
@@ -212,13 +214,17 @@ export default function FocusPlaneView({
           {view.preemption_alerts.length > 0 && (
             <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
               <span className="font-semibold">Urgent in Folded Shelf: </span>
-              {view.preemption_alerts.map((a) => `${a.title} (${a.reason})`).join(" · ")}
+              {view.preemption_alerts
+                .map((a: { id: string; title: string; reason: string; scope?: string }) =>
+                  `${a.scope === "outer_frame" ? "[outer] " : ""}${a.title} (${a.reason})`
+                )
+                .join(" · ")}
             </div>
           )}
 
           {view.depth > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-xs">
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 <div className="font-mono text-foreground">
                   PATH:{" "}
                   {view.traversal_spine
@@ -228,15 +234,53 @@ export default function FocusPlaneView({
                 <div className="text-muted-foreground">
                   MAP: {view.structural_lineage.map((n) => n.title).join(" → ")}
                 </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {view.parallel_slots && view.parallel_slots.length > 0 && (
+                    <span className="rounded border border-border bg-background/60 px-2 py-0.5 text-[11px] text-muted-foreground">
+                      Parallel Slot {view.parallel_slots[0].slot}: {view.parallel_slots[0].title}
+                    </span>
+                  )}
+                  {view.staleness?.is_stale && (
+                    <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] text-amber-300">
+                      Stale {view.staleness.stale_hours}h — review context
+                    </span>
+                  )}
+                </div>
               </div>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => postFocusAction("ascend", {})}
-                className="rounded border border-border bg-background px-2.5 py-1 font-medium text-foreground hover:bg-muted disabled:opacity-50"
-              >
-                ↑ Ascend
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="text"
+                  value={hintNote}
+                  onChange={(e) => setHintNote((e.target as HTMLInputElement).value)}
+                  placeholder="Resume hint (optional)..."
+                  className="w-44 rounded border border-border bg-background px-2 py-1 text-xs text-foreground"
+                />
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    postFocusAction("ascend", hintNote ? { hint: hintNote } : {})
+                  }
+                  className="rounded border border-border bg-background px-2.5 py-1 font-medium text-foreground hover:bg-muted disabled:opacity-50"
+                >
+                  ↑ Ascend
+                </button>
+                {view.depth >= 2 && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      postFocusAction("ascend", {
+                        to: "root",
+                        ...(hintNote ? { hint: hintNote } : {}),
+                      })
+                    }
+                    className="rounded border border-border bg-background px-2.5 py-1 font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                  >
+                    ↑ Root
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -290,9 +334,79 @@ export default function FocusPlaneView({
           )}
 
           {view.active_slots.length === 0 ? (
-            <p className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
-              No active items on {plane} plane.
-            </p>
+            view.focused_leaf ? (
+              <div className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="rounded bg-muted px-1.5 py-0.5 font-mono font-semibold text-foreground">
+                      Focused Leaf
+                    </span>
+                    <span className="font-mono text-muted-foreground">
+                      {view.focused_leaf.kind}
+                    </span>
+                    {view.focused_leaf.status && (
+                      <span className="rounded border border-border px-1.5 py-0.5 font-mono">
+                        {view.focused_leaf.status}
+                      </span>
+                    )}
+                    {view.focused_leaf.priority && (
+                      <span className="rounded border border-border px-1.5 py-0.5 font-mono uppercase">
+                        {view.focused_leaf.priority}
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {view.focused_leaf.id}
+                  </span>
+                </div>
+
+                <div className="text-sm font-semibold text-foreground">
+                  {view.focused_leaf.kind === "task" ? (
+                    <a href={`/tasks/${view.focused_leaf.id}/`} className="hover:underline">
+                      {view.focused_leaf.title}
+                    </a>
+                  ) : view.focused_leaf.kind === "inbox" ? (
+                    <a href={`/inbox/${member}/${view.focused_leaf.id}/`} className="hover:underline">
+                      {view.focused_leaf.title}
+                    </a>
+                  ) : (
+                    view.focused_leaf.title
+                  )}
+                </div>
+
+                {view.focused_leaf.resume_hint && (
+                  <div className="rounded border border-border bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground">
+                    hint: {view.focused_leaf.resume_hint}
+                  </div>
+                )}
+
+                {view.focused_leaf.context_refs && view.focused_leaf.context_refs.length > 0 && (
+                  <div className="space-y-1 border-t border-border pt-2.5 text-xs">
+                    <div className="font-medium text-muted-foreground">Context Landmarks:</div>
+                    <ul className="space-y-1">
+                      {view.focused_leaf.context_refs.map((ref) => (
+                        <li key={`${ref.rel}-${ref.id}`} className="flex items-center gap-2">
+                          <span className="font-mono text-[11px] text-muted-foreground">({ref.rel})</span>
+                          <a
+                            href={ref.kind === "task" ? `/tasks/${ref.id}/` : `/artifacts/${ref.id}/`}
+                            className="text-foreground hover:underline"
+                          >
+                            {ref.title}
+                          </a>
+                          {ref.status && (
+                            <span className="font-mono text-[11px] text-muted-foreground">[{ref.status}]</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
+                No active items on {plane} plane.
+              </p>
+            )
           ) : (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {view.active_slots.map((slotItem) => {
@@ -382,7 +496,12 @@ export default function FocusPlaneView({
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => postFocusAction("park", { target: slotItem.id })}
+                        onClick={() =>
+                          postFocusAction("park", {
+                            target: slotItem.id,
+                            ...(hintNote ? { hint: hintNote } : {}),
+                          })
+                        }
                         className="rounded border border-border bg-background px-2.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
                       >
                         Park

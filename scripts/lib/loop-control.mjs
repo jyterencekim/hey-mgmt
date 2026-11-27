@@ -1,9 +1,12 @@
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadManifest } from './indexer.mjs';
 import { currentIteration, nextIteration } from './iteration.mjs';
 import { listInboxItems } from './inbox.mjs';
 import { listScheduledActionPackets } from './scheduled-packets.mjs';
 import { groupRunAttemptsByTask, listRunAttempts, summarizeRunAttempts } from './work-runs.mjs';
+import { buildWhereAmI } from './focus-locus.mjs';
+import { assertKnownMember } from './members.mjs';
 
 export const LOOP_LANES = [
   'Needs decision',
@@ -244,12 +247,23 @@ export function buildLoopBrief(repoRoot, options = {}) {
     ...board.lanes['Needs attention'],
   ].slice(0, Number(options.recommendationLimit ?? 10));
 
+  let focusLocus = null;
+  if (member && existsSync(resolve(root, 'content/vocab/members.yml'))) {
+    try {
+      assertKnownMember(root, member);
+      focusLocus = buildWhereAmI(root, { member, today });
+    } catch {
+      focusLocus = null;
+    }
+  }
+
   return {
     generated_at: new Date().toISOString(),
     member,
     today,
     board_counts: board.counts,
     undated: board.undated,
+    focus_locus: focusLocus,
     recommendations,
     inbox_open,
     due_packets,
@@ -528,6 +542,20 @@ export function formatLoopBrief(brief) {
     lines.push(`  - No due date: ${brief.undated.undated_total} of ${brief.undated.open_total} open (${Math.round(brief.undated.ratio * 100)}%)`);
   }
   lines.push('');
+
+  if (brief.focus_locus) {
+    const fl = brief.focus_locus;
+    lines.push(`Focus locus (${fl.plane.toUpperCase()} ${fl.active_slots.length}/${fl.breadth_limit}, ${fl.drift?.status ?? 'at_root'} d${fl.depth ?? 0})`);
+    const mapText = (fl.structural_lineage ?? []).map((n) => n.title).join(' -> ') || '(root)';
+    lines.push(`  MAP: ${mapText}`);
+    for (const slot of fl.active_slots ?? []) {
+      lines.push(`  - Slot ${slot.slot}: ${slot.title} [${slot.id}]`);
+    }
+    if ((fl.preemption_alerts ?? []).length > 0) {
+      lines.push(`  - Alerts: ${fl.preemption_alerts.slice(0, 2).map((a) => `${a.title} (${a.reason})`).join(' | ')}`);
+    }
+    lines.push('');
+  }
 
   lines.push(`Recommendations (${brief.recommendations.length})`);
   for (const card of brief.recommendations) {

@@ -103,6 +103,11 @@ export default function FocusLocusBar({ member, initialData }: Props) {
               ? `aligned d${view.depth}`
               : "root"}
         </span>
+        {view.staleness?.is_stale && (
+          <span className="shrink-0 rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-amber-300">
+            stale {view.staleness.stale_hours}h
+          </span>
+        )}
         <span className="truncate text-muted-foreground" title={mapSummary}>
           {mapSummary}
         </span>

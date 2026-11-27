@@ -3470,10 +3470,12 @@ focusCmd
 
 focusCmd
   .command('ascend')
-  .description('Pop back up one DFS level')
+  .description('Pop back up one DFS level (or unwind with --to <depth|nodeId|root> / --root)')
   .option('--member <member>', 'Member name (defaults to $MEMBER)')
   .option('--plane <plane>', 'Plane: work | inbox')
   .option('--hint <text>', 'Optional resume hint saved on popped frame')
+  .option('--to <target>', 'Unwind to depth number, node ID, or "root"')
+  .option('--root', 'Unwind all the way to root (depth 0)')
   .option('--breadth <n>', 'Override bounded breadth (1..8)')
   .option('--json', 'Output JSON')
   .action((options) => {
@@ -3485,6 +3487,8 @@ focusCmd
         member,
         plane: options.plane ?? null,
         hint: options.hint ?? null,
+        to: options.to ?? null,
+        root: Boolean(options.root),
         breadth: options.breadth ?? null,
       });
       console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));

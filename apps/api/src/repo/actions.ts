@@ -131,6 +131,7 @@ const ACTIONS: Record<string, ActionSpec> = {
       { param: "member", flag: "--member", required: true },
       { param: "plane", flag: "--plane" },
       { param: "hint", flag: "--hint" },
+      { param: "to", flag: "--to" },
     ],
     rebuildIndex: false,
     commitChanges: true,

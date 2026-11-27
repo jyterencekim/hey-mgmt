@@ -48,6 +48,31 @@ export interface FocusSpineFrame {
   resume_hint?: string | null
 }
 
+export interface FocusContextRef {
+  id: string
+  kind: string
+  rel: string
+  title: string
+  status?: string | null
+}
+
+export interface FocusedLeaf {
+  id: string
+  kind: string
+  title: string
+  status?: string | null
+  priority?: "do" | "plan" | "routine" | "drop" | null
+  due_date?: string | null
+  planned_date?: string | null
+  owner?: string | null
+  area?: string | null
+  from?: string | null
+  captured_at?: string | null
+  path?: string | null
+  resume_hint?: string | null
+  context_refs?: FocusContextRef[]
+}
+
 export interface FocusPlaneView {
   member: string
   today: string
@@ -56,14 +81,28 @@ export interface FocusPlaneView {
   breadth_limit: number
   depth: number
   focus_node_id: string | null
+  focused_leaf?: FocusedLeaf | null
+  parallel_slots?: FocusCandidate[]
   structural_lineage: Array<{ id: string; kind: string; title: string }>
   traversal_spine: FocusSpineFrame[]
   drift: {
     status: "at_root" | "aligned" | "detour"
     detour_hops: number
+    divergence_depth?: number
+    detour_reason?: string
     origin_id: string | null
     current_id?: string | null
   }
+  staleness?: {
+    last_active_at: string | null
+    stale_hours: number
+    is_stale: boolean
+  }
+  return_bridge?: {
+    from_plane: string
+    from_node_id: string | null
+    ts: string | null
+  } | null
   active_slots: FocusCandidate[]
   folded_shelf: {
     count: number
@@ -71,7 +110,12 @@ export interface FocusPlaneView {
     bubble_up: BubbleUpSummary
     items: FocusCandidate[]
   }
-  preemption_alerts: Array<{ id: string; title: string; reason: string }>
+  preemption_alerts: Array<{
+    id: string
+    title: string
+    reason: string
+    scope?: "local" | "outer_frame"
+  }>
   opposite_plane?: {
     plane: "work" | "inbox"
     breadth_limit: number

@@ -3,8 +3,8 @@ id: playbook_bounded-breadth-focus
 type: playbook
 title: "Bounded-Breadth Focus, Non-Destructive Fold, and Where-Am-I"
 created_at: 2026-11-26
-updated_at: 2026-11-26
-playbook_version: "1.0.0"
+updated_at: 2026-11-27
+playbook_version: "1.1.0"
 owner: alice
 area: Team
 status: active
@@ -56,9 +56,10 @@ Precedence: `--breadth <k>` → `HEY_FOCUS_BREADTH` → `focus_breadth_<plane>` 
 ./hey where --member $MEMBER --plane inbox
 
 # Depth-first navigation
-./hey focus dive <slot-or-id>          # push onto DFS spine, auto-fold siblings
-./hey focus ascend [--hint "..."]      # pop back one level, optionally saving a resume hint
-./hey focus swap <slot> <target-id>    # swap a Folded Shelf item into Slot 1 or Slot 2
+./hey focus dive <slot-or-id>                  # push onto DFS spine, auto-fold siblings
+./hey focus ascend [--hint "..."]              # pop back one level, optionally saving a resume hint
+./hey focus ascend --to <depth|nodeId|root>    # unwind multiple levels (or --root)
+./hey focus swap <slot> <target-id>            # swap a Folded Shelf item into Slot 1 or Slot 2
 ./hey focus park <slot-or-id> [--hint "..."]
 
 # Non-destructive human fold (never edits content/ or inbox/ files)
@@ -75,5 +76,5 @@ Precedence: `--breadth <k>` → `HEY_FOCUS_BREADTH` → `focus_breadth_<plane>` 
 ## Rules
 
 1. **Non-Destructive**: Folding MUST NOT alter `status`, `priority`, `due_date`, or markdown bodies.
-2. **Pin-Until-Released**: Active slots stay pinned until completed, parked, or swapped. Urgent items in the `Folded Shelf` surface as `preemption_alerts` rather than silently overwriting active slots.
-3. **Dual Coordinates**: Always inspect both `MAP` (canonical `Goal → Initiative → Area → Task` lineage) and `PATH` (DFS `spine` + `aligned | detour` status) before switching branches.
+2. **Pin-Until-Released & Outer-Frame Visibility**: Active slots stay pinned until completed, parked, or swapped. Urgent items in the `Folded Shelf` (including outer frames at `depth >= 1`) surface as `preemption_alerts` rather than silently overwriting active slots.
+3. **Dual Coordinates & Resumption Cues**: Always inspect both `MAP` (canonical `Goal → Initiative → Area → Task` lineage) and `PATH` (cycle-free DFS `spine` + `aligned | detour` status + `parallel_slots`) before switching branches, and leave a short `--hint` when parking or ascending from deep work.

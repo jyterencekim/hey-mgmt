@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildIndexes } from '../indexer.mjs';
+import { buildIndexes, loadManifest } from '../indexer.mjs';
 import { captureInboxItem } from '../inbox.mjs';
 import { resolveFocusBreadth, validateMembersFocusConfig } from '../members.mjs';
 import { hasFocusHistory, loadFocusEvents, reconcileLifecycleEvent } from '../focus-events.mjs';
+import { buildPlaneCandidates, reduceFoldDefinitions, suggestFolds } from '../focus-fold.mjs';
+import { buildLoopBrief } from '../loop-control.mjs';
 import {
   buildWhereAmI,
   runFocusAscend,
@@ -42,10 +44,10 @@ function setupFixtureRepo() {
   );
   writeFileSync(
     join(root, 'content/vocab/areas.yml'),
-    'areas:\n  - name: Core\n    status: active\n  - name: Infra\n    status: active\n'
+    'areas:\n  - name: Core\n    status: active\n  - name: Infra\n    status: active\n  - name: Ops\n    status: active\n'
   );
   writeFileSync(join(root, 'content/vocab/tags.yml'), 'tags:\n  - Engineering\n');
-  writeFileSync(join(root, 'content/vocab/entities.yml'), 'entities: []\n');
+  writeFileSync(join(root, 'content/vocab/entities.yml'), 'entities:\n  - canonical: WidgetCore\n    type: module\n');
 
   writeFileSync(
     join(root, 'content/goals/goal_alpha.md'),
@@ -221,6 +223,133 @@ test('passive lifecycle reconciliation debounces observed_touch and records adva
     assert.equal(adv.recorded, true);
     assert.equal(adv.op, 'advance');
     assert.ok(loadFocusEvents(root, 'alice').length >= 3);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('G1/G2/G4: leaf focus landmarks, cycle guard, outer-frame alerts, parallel slots, and ascend --to root', () => {
+  const root = setupFixtureRepo();
+  try {
+    // Add an independent initiative so root has >= 3 candidates: goal_alpha, initiative_three, task_loose-overdue
+    writeFileSync(
+      join(root, 'content/initiatives/initiative_three.md'),
+      '---\nid: initiative_three\ntype: initiative\ntitle: "Initiative Three"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-01\nstatus: active\nowner: alice\ndefinition_of_done:\n  - "done"\n---\n'
+    );
+    writeFileSync(
+      join(root, 'content/tasks/2026/11/task_c1.md'),
+      '---\nid: task_c1\ntype: task\ntitle: "Task C1"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-01\nstatus: ready\npriority: plan\nowner: alice\narea: Core\niteration: 2026-W48\ndefinition_of_done:\n  - "done"\nrelations:\n  - type: child_of\n    target: initiative_three\n---\n'
+    );
+    buildIndexes(root);
+
+    // Pin goal_alpha into Slot 1 and initiative_three into Slot 2 so task_loose-overdue sits on Folded Shelf
+    runFocusSwap(root, { member: 'alice', plane: 'work', slot: 1, target: 'goal_alpha' });
+    runFocusSwap(root, { member: 'alice', plane: 'work', slot: 2, target: 'initiative_three' });
+    const d1 = runFocusDive(root, { member: 'alice', plane: 'work', target: 'goal_alpha' }).view;
+    // G2: Root Slot 2 remains visible as parallel_slots and overdue loose task remains in outer_frame alerts
+    assert.ok(d1.parallel_slots.some((s) => s.id === 'initiative_three'));
+    assert.ok(d1.preemption_alerts.some((a) => a.id === 'task_loose-overdue' && a.scope === 'outer_frame'));
+
+    // Dive into initiative_one -> task_a1 -> task_blocker (leaf)
+    runFocusDive(root, { member: 'alice', plane: 'work', target: 'initiative_one' });
+    const d2 = runFocusDive(root, { member: 'alice', plane: 'work', target: 'task_a1' }).view;
+    assert.equal(d2.traversal_spine[2].entered_via.rel, 'child_of');
+
+    // Dive into task_blocker (leaf with 0 open children) -> G1 focused_leaf prevents Desert Fog
+    const d3 = runFocusDive(root, { member: 'alice', plane: 'work', target: 'task_blocker' }).view;
+    assert.equal(d3.traversal_spine[3].entered_via.rel, 'blocked_by');
+    assert.equal(d3.drift.status, 'detour');
+    assert.equal(d3.drift.detour_hops, 1);
+    assert.equal(d3.focused_leaf?.id, 'task_blocker');
+    assert.ok(d3.focused_leaf?.context_refs?.some((r) => r.id === 'initiative_two'));
+
+    // G1: Cycle guard — diving back into task_a1 unwinds instead of duplicating
+    const cycle = runFocusDive(root, { member: 'alice', plane: 'work', target: 'task_a1' }).view;
+    assert.equal(cycle.depth, 3);
+
+    // G1: Ascend --to root unwinds all levels at once
+    const unwound = runFocusAscend(root, { member: 'alice', plane: 'work', to: 'root', hint: 'back to root' }).view;
+    assert.equal(unwound.depth, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('G3/G5/G6/G7: inbox bubble-up, non-destructive bridge, staleness, transitive subtasks, suggestFolds, and loop brief', () => {
+  const root = setupFixtureRepo();
+  try {
+    // G6: Add a subtask under task_a1 without direct initiative link + standalone tasks
+    writeFileSync(
+      join(root, 'content/tasks/2026/11/task_a1-sub.md'),
+      '---\nid: task_a1-sub\ntype: task\ntitle: "Subtask A1"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-01\nstatus: ready\npriority: do\nowner: alice\narea: Core\niteration: 2026-W48\ndefinition_of_done:\n  - "done"\nrelations:\n  - type: child_of\n    target: task_a1\n---\n'
+    );
+    mkdirSync(join(root, 'content/notes'), { recursive: true });
+    writeFileSync(
+      join(root, 'content/notes/note_shared.md'),
+      '---\nid: note_shared\ntype: note\ntitle: "Shared Spec"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-01\nstatus: active\nowner: alice\n---\n'
+    );
+    writeFileSync(
+      join(root, 'content/tasks/2026/11/task_s1.md'),
+      '---\nid: task_s1\ntype: task\ntitle: "Standalone 1"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-01\nstatus: ready\npriority: plan\nowner: alice\narea: Infra\niteration: 2026-W48\ndefinition_of_done:\n  - "done"\ntags: [Engineering]\nrelations:\n  - type: mentions\n    target: note_shared\n---\n'
+    );
+    writeFileSync(
+      join(root, 'content/tasks/2026/11/task_s2.md'),
+      '---\nid: task_s2\ntype: task\ntitle: "Standalone 2"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-01\nstatus: ready\npriority: plan\nowner: alice\narea: Ops\niteration: 2026-W48\ndefinition_of_done:\n  - "done"\ntags: [Engineering]\nrelations:\n  - type: mentions\n    target: note_shared\n---\n'
+    );
+    buildIndexes(root);
+
+    // G6: Subtask rolls up under task_a1 inside initiative_one instead of leaking to Unassigned
+    const rootWork = buildWhereAmI(root, { member: 'alice', plane: 'work', today: '2026-11-26' });
+    const goalAlpha = [...rootWork.active_slots, ...rootWork.folded_shelf.items].find((c) => c.id === 'goal_alpha');
+    const initOne = goalAlpha?.children?.find((c) => c.id === 'initiative_one');
+    assert.ok(initOne);
+    assert.ok(initOne.children.some((c) => c.id === 'task_a1' && c.has_subtasks && c.children.some((s) => s.id === 'task_a1-sub')));
+
+    // G6: suggestFolds ignores generic Engineering tag and surfaces shared relation=note_shared
+    const sugg = suggestFolds({
+      member: 'alice',
+      plane: 'work',
+      manifest: loadManifest(root),
+      openInbox: [],
+      foldState: reduceFoldDefinitions([]),
+    });
+    assert.ok(sugg.some((s) => s.clues.some((c) => c.includes('relation=note_shared'))));
+    assert.ok(!sugg.some((s) => s.clues.some((c) => c === 'shared tag=Engineering')));
+
+    // G3: Inbox direct member-send + x_task_ref overdue task bubbles up ahead of self capture
+    captureInboxItem({ repoRoot: root, workspace: 'alice', title: 'Passive note', body: 'x' });
+    captureInboxItem({
+      repoRoot: root,
+      workspace: 'alice',
+      title: 'Urgent linked task ping',
+      body: 'please check',
+      metadata: { x_kind: 'member-send', x_from: 'bob', x_task_ref: 'task_loose-overdue' },
+    });
+    const inboxView = buildWhereAmI(root, { member: 'alice', plane: 'inbox', today: '2026-11-26' });
+    assert.equal(inboxView.active_slots[0].title, 'Urgent linked task ping');
+    assert.equal(inboxView.active_slots[0].bubble_up.overdue_count, 1);
+
+    // G3: Non-destructive bridge preserves existing work spine and restores it on ascend
+    runFocusDive(root, { member: 'alice', plane: 'work', target: 'initiative_one' });
+    runFocusBridge(root, { member: 'alice', toPlane: 'work', fromPlane: 'inbox', target: 'task_a1' });
+    const bridgedWork = buildWhereAmI(root, { member: 'alice', plane: 'work' });
+    assert.equal(bridgedWork.depth, 2);
+    const afterAscend = runFocusAscend(root, { member: 'alice', plane: 'work' }).view;
+    assert.equal(afterAscend.depth, 1);
+    assert.equal(afterAscend.traversal_spine[0].node_id, 'initiative_one');
+
+    // G5: Staleness check when evaluated 48h later
+    const staleCheck = buildWhereAmI(root, {
+      member: 'alice',
+      plane: 'work',
+      now: new Date(Date.now() + 48 * 3_600_000).toISOString(),
+    });
+    assert.equal(staleCheck.staleness.is_stale, true);
+
+    // G7: loop brief includes focus_locus
+    const brief = buildLoopBrief(root, { member: 'alice', today: '2026-11-26' });
+    assert.ok(brief.focus_locus);
+    assert.equal(brief.focus_locus.breadth_limit, 2);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
