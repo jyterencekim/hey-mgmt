@@ -81,6 +81,7 @@ export function DetailPanel({
   onClose,
   onJumpTo,
   onOpen,
+  onDiveFocus,
 }: {
   node: GraphNode
   neighbors: {
@@ -90,6 +91,7 @@ export function DetailPanel({
   onClose: () => void
   onJumpTo: (id: string) => void
   onOpen: (id: string, kind: string) => void
+  onDiveFocus?: (id: string) => void
 }) {
   const priorityColor = PRIORITY_FILL[node.priority ?? "none"]
   const statusRing = node.status ? STATUS_RING[node.status] : null
@@ -150,6 +152,16 @@ export function DetailPanel({
         >
           Open {isInitiative ? "artifact" : "task"} →
         </button>
+        {onDiveFocus && (
+          <button
+            type="button"
+            onClick={() => onDiveFocus(node.id)}
+            className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-400 transition-colors hover:bg-emerald-500/20"
+            title="Dive to this node on your Focus Locus"
+          >
+            Dive ↘
+          </button>
+        )}
       </div>
 
       {neighbors &&

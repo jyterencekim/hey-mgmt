@@ -201,6 +201,16 @@ const ACTIONS: Record<string, ActionSpec> = {
     rebuildIndex: false,
     commitChanges: true,
   },
+  "focus/breadth": {
+    argv: ["focus", "breadth", "--json"],
+    flags: [
+      { param: "member", flag: "--member", required: true },
+      { param: "work", flag: "--work" },
+      { param: "inbox", flag: "--inbox" },
+    ],
+    rebuildIndex: false,
+    commitChanges: true,
+  },
 }
 
 export type ActionKey = keyof typeof ACTIONS

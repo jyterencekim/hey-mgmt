@@ -34,6 +34,7 @@ import { checkProposalFile, gateProposalFile } from './lib/procedure-gate.mjs';
 import { enrichReposVocab, formatReposList, formatSituationResolution, formatSituationsList, loadReposVocab, resolveSituations } from './lib/repos.mjs';
 import { pollSource, prepareCandidates, finalizeCandidatesFromAgent, getActivityCandidates, approveActivityCandidate, rejectActivityCandidateById } from './lib/activity-runner.mjs';
 import { loadFocusEvents, reconcileLifecycleEvent } from './lib/focus-events.mjs';
+import { resolveFocusBreadth, setMemberFocusBreadth } from './lib/members.mjs';
 import { reduceFoldDefinitions, suggestFolds } from './lib/focus-fold.mjs';
 import {
   buildBothPlanesFocusView,
@@ -3761,6 +3762,41 @@ focusCmd
         breadth: options.breadth ?? null,
       });
       console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+focusCmd
+  .command('breadth')
+  .description('Read or update per-member bounded focus breadth (1..8) in content/vocab/members.yml')
+  .option('--member <member>', 'Member name (defaults to $MEMBER)')
+  .option('--work <n>', 'Set work plane max breadth (1..8)')
+  .option('--inbox <n>', 'Set inbox plane max breadth (1..8)')
+  .option('--both <n>', 'Set shared focus_breadth (1..8)')
+  .option('--json', 'Output JSON')
+  .action((options) => {
+    try {
+      const member = options.member ?? process.env.MEMBER;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      const hasWrite = options.work !== undefined || options.inbox !== undefined || options.both !== undefined;
+      const result = hasWrite
+        ? setMemberFocusBreadth(repoRoot, member, {
+            work: options.work ?? null,
+            inbox: options.inbox ?? null,
+            both: options.both ?? null,
+          })
+        : {
+            member,
+            work: resolveFocusBreadth(repoRoot, member, { plane: 'work' }),
+            inbox: resolveFocusBreadth(repoRoot, member, { plane: 'inbox' }),
+          };
+      console.log(
+        options.json
+          ? JSON.stringify(result, null, 2)
+          : `${result.member}: work=${result.work}, inbox=${result.inbox}`
+      );
     } catch (err) {
       console.error(JSON.stringify({ error: err.message }));
       process.exitCode = 1;

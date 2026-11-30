@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react"
-import type { FocusCandidate, FocusPlaneView } from "@/lib/focus"
+import type {
+  FocusCandidate,
+  FocusPlaneView,
+  FocusSuggestion,
+} from "@/lib/focus"
 
 interface Props {
   member: string
@@ -20,7 +24,7 @@ function BubbleBadges({ item }: { item: FocusCandidate }) {
   if (!b) return null
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-      {item.is_fold && (
+      {(item.is_fold || item.has_subtasks) && (
         <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">
           {b.count} items
         </span>
@@ -33,6 +37,16 @@ function BubbleBadges({ item }: { item: FocusCandidate }) {
       {b.max_priority && (
         <span className="rounded border border-border px-1.5 py-0.5 font-mono uppercase">
           {b.max_priority}
+        </span>
+      )}
+      {(b.planned_today_count ?? 0) > 0 && (
+        <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-emerald-300">
+          planned today
+        </span>
+      )}
+      {((b.direct_member_send_count ?? 0) > 0 || item.direct_member_send) && (
+        <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 font-mono text-sky-300">
+          direct
         </span>
       )}
       {b.min_due_date && (
@@ -74,6 +88,9 @@ export default function FocusPlaneView({
   const [intoTarget, setIntoTarget] = useState("")
   const [hintNote, setHintNote] = useState("")
   const [shelfOpen, setShelfOpen] = useState(false)
+  const [suggestOpen, setSuggestOpen] = useState(false)
+  const [suggestions, setSuggestions] = useState<FocusSuggestion[]>([])
+  const [suggestLoading, setSuggestLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -110,7 +127,11 @@ export default function FocusPlaneView({
         .catch(() => undefined)
     }
     window.addEventListener("board:action-complete", refresh)
-    return () => window.removeEventListener("board:action-complete", refresh)
+    window.addEventListener("board:focus-changed", refresh)
+    return () => {
+      window.removeEventListener("board:action-complete", refresh)
+      window.removeEventListener("board:focus-changed", refresh)
+    }
   }, [member, plane])
 
   async function postFocusAction(action: string, payload: Record<string, unknown>) {
@@ -153,6 +174,61 @@ export default function FocusPlaneView({
     }
   }
 
+  async function postRepoAction(endpoint: string, payload: Record<string, unknown>) {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean
+        error?: string
+      }
+      if (!res.ok || !json.ok) {
+        setError(json.error ?? `Action ${endpoint} failed`)
+        return
+      }
+      window.dispatchEvent(new CustomEvent("board:action-complete", { detail: { endpoint } }))
+      window.dispatchEvent(new CustomEvent("board:focus-changed"))
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function toggleSuggestions() {
+    if (suggestOpen) {
+      setSuggestOpen(false)
+      return
+    }
+    setSuggestOpen(true)
+    setSuggestLoading(true)
+    setError(null)
+    try {
+      const res = await fetch(
+        `/api/focus/${encodeURIComponent(member)}/suggest?plane=${encodeURIComponent(plane)}`
+      )
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean
+        suggestions?: FocusSuggestion[]
+        error?: string
+      }
+      if (!res.ok || !json.ok) {
+        setError(json.error ?? "Failed to load fold suggestions")
+      } else {
+        setSuggestions(json.suggestions ?? [])
+      }
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setSuggestLoading(false)
+    }
+  }
+
   function toggleSelect(id: string) {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
@@ -177,29 +253,43 @@ export default function FocusPlaneView({
           </span>
         </div>
 
-        <div className="inline-flex rounded-full border border-border bg-card p-0.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setMode("focus")}
-            className={`rounded-full px-3 py-1 font-medium transition-colors ${
-              mode === "focus"
-                ? "bg-foreground text-background"
-                : "text-muted-foreground hover:text-foreground"
+            onClick={toggleSuggestions}
+            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+              suggestOpen
+                ? "border-foreground bg-muted text-foreground"
+                : "border-border bg-card text-muted-foreground hover:text-foreground"
             }`}
           >
-            Focus (Width {view.breadth_limit})
+            Suggest folds
           </button>
-          <button
-            type="button"
-            onClick={() => setMode("all")}
-            className={`rounded-full px-3 py-1 font-medium transition-colors ${
-              mode === "all"
-                ? "bg-foreground text-background"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            All List
-          </button>
+
+          <div className="inline-flex rounded-full border border-border bg-card p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setMode("focus")}
+              className={`rounded-full px-3 py-1 font-medium transition-colors ${
+                mode === "focus"
+                  ? "bg-foreground text-background"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Focus (Width {view.breadth_limit})
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("all")}
+              className={`rounded-full px-3 py-1 font-medium transition-colors ${
+                mode === "all"
+                  ? "bg-foreground text-background"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              All List
+            </button>
+          </div>
         </div>
       </div>
 
@@ -208,6 +298,61 @@ export default function FocusPlaneView({
           {error && (
             <div className="rounded-md border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
               {error}
+            </div>
+          )}
+
+          {suggestOpen && (
+            <div className="space-y-2 rounded-lg border border-border bg-card/70 p-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-foreground">
+                  Clue-assisted fold suggestions (non-binding)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSuggestOpen(false)}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  Close
+                </button>
+              </div>
+              {suggestLoading ? (
+                <p className="text-muted-foreground">Scanning clues...</p>
+              ) : suggestions.length === 0 ? (
+                <p className="text-muted-foreground">
+                  No standalone clue clusters found on {plane} plane.
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {suggestions.map((s) => (
+                    <li
+                      key={`${s.suggested_title}-${s.item_ids.join(",")}`}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-background/60 px-3 py-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-medium text-foreground">
+                          {s.suggested_title} ({s.item_ids.length} items)
+                        </div>
+                        <div className="truncate text-[11px] text-muted-foreground">
+                          Clues: {s.clues.join(" · ")}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          postFocusAction("fold", {
+                            items: s.item_ids.join(","),
+                            title: s.suggested_title,
+                          })
+                        }
+                        className="rounded border border-border bg-foreground px-2.5 py-1 font-medium text-background hover:opacity-90 disabled:opacity-50"
+                      >
+                        Fold these
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
 
@@ -413,9 +558,12 @@ export default function FocusPlaneView({
                 const href = itemHref(slotItem, member)
                 const canDive =
                   slotItem.is_fold ||
+                  slotItem.has_subtasks ||
                   slotItem.kind === "initiative" ||
                   slotItem.kind === "goal" ||
                   slotItem.kind === "task"
+                const isLeafTask = !slotItem.is_fold && slotItem.kind === "task"
+                const isLeafInbox = !slotItem.is_fold && slotItem.kind === "inbox"
                 return (
                   <div
                     key={slotItem.id}
@@ -466,7 +614,9 @@ export default function FocusPlaneView({
                         </div>
                       )}
 
-                      {slotItem.is_fold && Array.isArray(slotItem.children) && slotItem.children.length > 0 && (
+                      {(slotItem.is_fold || slotItem.has_subtasks) &&
+                        Array.isArray(slotItem.children) &&
+                        slotItem.children.length > 0 && (
                         <ul className="space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
                           {slotItem.children.slice(0, 3).map((c) => (
                             <li key={c.id} className="truncate">
@@ -492,6 +642,69 @@ export default function FocusPlaneView({
                         >
                           Dive ↘
                         </button>
+                      )}
+                      {isLeafTask && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            postRepoAction("/api/task/status", {
+                              task: slotItem.id,
+                              status: "done",
+                              by: member,
+                            })
+                          }
+                          className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
+                        >
+                          Done ✓
+                        </button>
+                      )}
+                      {isLeafInbox && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              postRepoAction("/api/inbox/ack", {
+                                workspace: member,
+                                item: slotItem.id,
+                              })
+                            }
+                            className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
+                          >
+                            Ack
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              postRepoAction("/api/inbox/promote", {
+                                workspace: member,
+                                item: slotItem.id,
+                                type: "note",
+                              })
+                            }
+                            className="rounded border border-border bg-background px-2.5 py-1 text-foreground hover:bg-muted disabled:opacity-50"
+                          >
+                            Promote note
+                          </button>
+                          {slotItem.task_ref && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                postFocusAction("bridge", {
+                                  to: "work",
+                                  from: "inbox",
+                                  target: slotItem.task_ref,
+                                })
+                              }
+                              className="rounded border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-sky-300 hover:bg-sky-500/20 disabled:opacity-50"
+                            >
+                              → Work
+                            </button>
+                          )}
+                        </>
                       )}
                       <button
                         type="button"

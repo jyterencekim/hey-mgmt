@@ -9,6 +9,8 @@ export interface BubbleUpSummary {
   min_due_date: string | null
   overdue_count: number
   due_soon_count: number
+  planned_today_count?: number
+  direct_member_send_count?: number
   max_priority: "do" | "plan" | "routine" | "drop" | null
   teammate_waiting: boolean
   lanes_present: string[]
@@ -23,8 +25,10 @@ export interface FocusCandidate {
   owner?: string | null
   area?: string | null
   due_date?: string | null
+  planned_date?: string | null
   path?: string | null
   is_fold?: boolean
+  has_subtasks?: boolean
   slot?: number
   pinned?: boolean
   parked?: boolean
@@ -32,10 +36,20 @@ export interface FocusCandidate {
   external_owner?: string | null
   from?: string | null
   inbox_kind?: string | null
+  direct_member_send?: boolean
+  task_ref?: string | null
   captured_at?: string | null
   member_ids?: string[]
   children?: FocusCandidate[]
   bubble_up: BubbleUpSummary
+}
+
+export interface FocusSuggestion {
+  plane: "work" | "inbox"
+  suggested_title: string
+  item_ids: string[]
+  clues: string[]
+  command: string
 }
 
 export interface FocusSpineFrame {
@@ -129,6 +143,12 @@ export interface BothPlanesFocusView {
   member: string
   today: string
   active_plane: "work" | "inbox"
+  cognitive_load?: {
+    work_slots: number
+    inbox_slots: number
+    combined_active: number
+    dual_plane_overload: boolean
+  }
   planes: {
     work: FocusPlaneView
     inbox: FocusPlaneView

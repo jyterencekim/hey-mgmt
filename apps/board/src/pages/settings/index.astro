@@ -1,5 +1,6 @@
 ---
 import Layout from "@/layouts/main.astro"
+import FocusBreadthSettings from "@/components/islands/FocusBreadthSettings"
 import { getCurrentMember, listMembers } from "@/lib/workspace"
 import { getCurrentIteration } from "@/lib/iterations"
 import { getMemberFocusBreadth } from "@/lib/focus"
@@ -41,6 +42,12 @@ const focusBreadth = getMemberFocusBreadth(member)
         <dt class="text-muted-foreground">Theme</dt>
         <dd class="text-muted-foreground">Toggle from the sidebar header</dd>
       </div>
+      <FocusBreadthSettings
+        client:load
+        member={member}
+        initialWork={focusBreadth.work}
+        initialInbox={focusBreadth.inbox}
+      />
     </dl>
   </section>
 

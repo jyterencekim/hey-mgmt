@@ -43,6 +43,22 @@ app.get("/search", (c) => {
 
 // Repo actions — POST /api/<action>.
 const execFileAsync = promisify(execFile)
+app.get("/api/focus/:member/suggest", async (c) => {
+  const member = c.req.param("member")
+  const plane = c.req.query("plane") === "work" ? "work" : "inbox"
+  try {
+    const { stdout } = await execFileAsync(
+      "./hey",
+      ["focus", "suggest", "--member", member, "--plane", plane, "--json"],
+      { cwd: repoRoot, env: process.env, maxBuffer: 8 * 1024 * 1024 }
+    )
+    return c.json({ ok: true, plane, suggestions: JSON.parse(stdout) })
+  } catch (err) {
+    const e = err as { stderr?: string; message?: string }
+    return c.json({ ok: false, error: (e.stderr || e.message || "focus suggest failed").trim() }, 500)
+  }
+})
+
 app.get("/api/focus/:member", async (c) => {
   const member = c.req.param("member")
   const breadth = c.req.query("breadth")

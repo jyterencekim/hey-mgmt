@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import cytoscape from "cytoscape"
 import fcose from "cytoscape-fcose"
 
+import type { BothPlanesFocusView } from "@/lib/focus"
 import type { GraphData, GraphNode, ColorBy, FilterState, StyleRule } from "./types"
 import {
   STATUS_OPEN,
@@ -27,7 +28,7 @@ function nodeHref(id: string, kind: string): string {
 
 // ─── TaskGraph ────────────────────────────────────────────────────────────────
 
-export default function TaskGraph() {
+export default function TaskGraph({ member }: { member?: string }) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const cyRef = useRef<cytoscape.Core | null>(null)
   // Store fcose positions so we can restore them when concentric clears
@@ -35,6 +36,7 @@ export default function TaskGraph() {
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
   const [data, setData] = useState<GraphData | null>(null)
+  const [focusData, setFocusData] = useState<BothPlanesFocusView | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   // ── All state initialised from URL / localStorage on first render ───────────
@@ -57,6 +59,28 @@ export default function TaskGraph() {
       .then((d: GraphData) => setData(d))
       .catch((err: Error) => setError(err.message))
   }, [])
+
+  // ── Fetch member focus locus + read ?focus=<id> param ───────────────────────
+  useEffect(() => {
+    try {
+      const paramFocus = new URLSearchParams(window.location.search).get("focus")
+      if (paramFocus) setSelectedId(paramFocus)
+    } catch {
+      // ignore
+    }
+    if (!member) return
+    const loadFocus = () => {
+      fetch(`/api/focus/${encodeURIComponent(member)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((res) => {
+          if (res?.ok && res.planes) setFocusData(res as BothPlanesFocusView)
+        })
+        .catch(() => undefined)
+    }
+    loadFocus()
+    window.addEventListener("board:focus-changed", loadFocus)
+    return () => window.removeEventListener("board:focus-changed", loadFocus)
+  }, [member])
 
   // ── Persist to localStorage whenever relevant state changes ──────────────────
   useEffect(() => {
@@ -555,6 +579,51 @@ export default function TaskGraph() {
         },
       },
       {
+        selector: "node.locus-slot",
+        style: {
+          "border-width": 3,
+          "border-color": "#2563EB",
+          "border-opacity": 1,
+          "z-index": 26,
+        },
+      },
+      {
+        selector: "node.locus-spine",
+        style: {
+          "border-width": 3.5,
+          "border-color": "#04B870",
+          "border-opacity": 1,
+          "z-index": 28,
+        },
+      },
+      {
+        selector: "node.locus-here",
+        style: {
+          label: "data(label)",
+          "font-family": "Geist Variable, system-ui, sans-serif",
+          "font-size": 12,
+          "font-weight": 600,
+          color: "#04B870",
+          "border-width": 4,
+          "border-color": "#04B870",
+          "border-opacity": 1,
+          "shadow-blur": 14,
+          "shadow-color": "#04B870",
+          "shadow-opacity": 0.4,
+          "z-index": 35,
+        },
+      },
+      {
+        selector: "edge.locus-spine-edge",
+        style: {
+          width: 3,
+          "line-color": "#04B870",
+          "target-arrow-color": "#04B870",
+          opacity: 1,
+          "z-index": 25,
+        },
+      },
+      {
         selector: "node.faded",
         style: { opacity: 0.1 },
       },
@@ -748,6 +817,69 @@ export default function TaskGraph() {
     setSelectedId(null)
   }
 
+  function handleLocateMe() {
+    const work = focusData?.planes?.work
+    if (!work) return
+    const candidates = [
+      work.focus_node_id,
+      ...[...(work.traversal_spine ?? [])].reverse().map((f) => f.node_id),
+      ...(work.active_slots ?? []).map((s) => s.id),
+    ].filter((id): id is string => Boolean(id && nodeIndex.has(id)))
+    if (candidates.length > 0) {
+      setSelectedId(candidates[0])
+    }
+  }
+
+  async function handleDiveInFocus(nodeId: string) {
+    if (!member) return
+    try {
+      const res = await fetch("/api/focus/dive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ member, plane: "work", target: nodeId }),
+      })
+      if (res.ok) {
+        window.dispatchEvent(new CustomEvent("board:focus-changed"))
+      }
+    } catch {
+      // ignore offline
+    }
+  }
+
+  useEffect(() => {
+    const cy = cyRef.current
+    if (!cy) return
+    cy.elements().removeClass("locus-here locus-spine locus-slot locus-spine-edge")
+    const work = focusData?.planes?.work
+    if (!work) return
+
+    const spineIds = (work.traversal_spine ?? []).map((f) => f.node_id)
+    const slotIds = (work.active_slots ?? []).map((s) => s.id)
+    for (const id of slotIds) {
+      const el = cy.getElementById(id)
+      if (!el.empty()) el.addClass("locus-slot")
+    }
+    for (let i = 0; i < spineIds.length; i += 1) {
+      const el = cy.getElementById(spineIds[i])
+      if (!el.empty()) el.addClass("locus-spine")
+      if (i > 0) {
+        const a = spineIds[i - 1]
+        const b = spineIds[i]
+        cy.edges().forEach((e) => {
+          const s = e.source().id()
+          const t = e.target().id()
+          if ((s === a && t === b) || (s === b && t === a)) {
+            e.addClass("locus-spine-edge")
+          }
+        })
+      }
+    }
+    if (work.focus_node_id) {
+      const here = cy.getElementById(work.focus_node_id)
+      if (!here.empty()) here.addClass("locus-here")
+    }
+  }, [focusData, filtered])
+
   function navigateTo(id: string, kind: string) {
     window.location.assign(nodeHref(id, kind))
   }
@@ -788,6 +920,8 @@ export default function TaskGraph() {
         hasSelection={!!(selectedId || searchQuery)}
         onClear={clearAll}
         onFit={resetView}
+        onLocateMe={handleLocateMe}
+        hasFocusLocus={Boolean(focusData?.planes?.work)}
         nodes={data.nodes}
       />
 
@@ -810,6 +944,7 @@ export default function TaskGraph() {
             onClose={() => setSelectedId(null)}
             onJumpTo={(id) => setSelectedId(id)}
             onOpen={(id, kind) => navigateTo(id, kind)}
+            onDiveFocus={member ? handleDiveInFocus : undefined}
           />
         )}
       </div>

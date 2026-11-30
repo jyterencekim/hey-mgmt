@@ -5,9 +5,11 @@ import PriorityBadge from "@/components/PriorityBadge.astro"
 import StatusSelect from "@/components/islands/StatusSelect"
 import TaskTitleCell from "@/components/TaskTitleCell.astro"
 import InboxActions from "@/components/islands/InboxActions"
+import FocusPlaneView from "@/components/islands/FocusPlaneView"
 import { loadTasks } from "@/lib/manifest"
 import { getCurrentMember, loadInboxFor } from "@/lib/workspace"
 import { getCurrentIteration } from "@/lib/iterations"
+import { loadFocusForMember } from "@/lib/focus"
 
 const tasks = loadTasks()
 const member = getCurrentMember()
@@ -38,6 +40,7 @@ const myDueSoonTasks = myTasks.filter((t) => {
   return Number.isFinite(dueMs) && dueMs - todayMs <= sevenDaysMs
 })
 const openInboxItems = loadInboxFor(member).filter((i) => i.status === "open")
+const memberFocus = loadFocusForMember(member)
 
 const PRIORITY_ORDER: Record<string, number> = {
   do: 0,
@@ -85,46 +88,12 @@ const hiddenMyTaskCount = Math.max(myTasks.length - myAttentionTasks.length, 0)
 
   <section class="mb-8">
     <div class="mb-3 flex items-center justify-between gap-3">
-      <h2 class="text-sm font-medium tracking-wide text-muted-foreground uppercase">
-        Inbox
-      </h2>
-      <a
-        href={`/me/${member}/?view=inbox`}
-        class="text-sm font-medium text-muted-foreground hover:text-foreground"
-      >
-        {openInboxItems.length} open
-      </a>
-    </div>
-    {
-      openInboxItems.length === 0 ? (
-        <p class="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
-          No open inbox items.
-        </p>
-      ) : (
-        <div class="space-y-3">
-          {openInboxItems.slice(0, 5).map((item) => (
-            <InboxItem item={item}>
-              <InboxActions
-                client:load
-                workspace={member}
-                itemId={item.id}
-                status={item.status}
-              />
-            </InboxItem>
-          ))}
-        </div>
-      )
-    }
-  </section>
-
-  <section class="mb-8">
-    <div class="mb-3 flex items-center justify-between gap-3">
       <div>
         <h2 class="text-sm font-medium tracking-wide text-muted-foreground uppercase">
-          My work
+          Work focus
         </h2>
         <p class="mt-1 text-xs text-muted-foreground">
-          {myAttentionTasks.length} shown · {myTasks.length} open
+          {myTasks.length} open · bounded width {memberFocus.planes.work.breadth_limit}
         </p>
       </div>
       <div class="flex gap-3 text-sm font-medium">
@@ -135,6 +104,12 @@ const hiddenMyTaskCount = Math.max(myTasks.length - myAttentionTasks.length, 0)
           Open Me
         </a>
         <a
+          href="/graph/"
+          class="text-muted-foreground hover:text-foreground"
+        >
+          Open Graph
+        </a>
+        <a
           href="/tasks/?preset=mine"
           class="text-muted-foreground hover:text-foreground"
         >
@@ -142,6 +117,16 @@ const hiddenMyTaskCount = Math.max(myTasks.length - myAttentionTasks.length, 0)
         </a>
       </div>
     </div>
+
+    <FocusPlaneView
+      client:load
+      member={member}
+      plane="work"
+      initialView={memberFocus.planes.work}
+      listContainerSelector="[data-focus-all-list='dash-work']"
+    />
+
+    <div data-focus-all-list="dash-work">
     {
       myAttentionTasks.length === 0 ? (
         <p class="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
@@ -202,85 +187,133 @@ const hiddenMyTaskCount = Math.max(myTasks.length - myAttentionTasks.length, 0)
         </div>
       )
     }
+    </div>
   </section>
 
   <section class="mb-8">
-    <h2
-      class="mb-1 text-sm font-medium tracking-wide text-muted-foreground uppercase"
-    >
-      Current iteration
-    </h2>
-    <div class="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-      <p class="text-base font-semibold text-foreground">{currentIteration}</p>
+    <div class="mb-3 flex items-center justify-between gap-3">
+      <h2 class="text-sm font-medium tracking-wide text-muted-foreground uppercase">
+        Inbox focus
+      </h2>
       <a
-        href={`/tasks/?preset=current_iteration`}
+        href="/inbox/"
+        data-dashboard-inbox-open={member}
         class="text-sm font-medium text-muted-foreground hover:text-foreground"
       >
-        {openIterationTasks.length} open task
-        {openIterationTasks.length === 1 ? "" : "s"} · view all
+        {openInboxItems.length} open
       </a>
     </div>
+
+    <FocusPlaneView
+      client:load
+      member={member}
+      plane="inbox"
+      initialView={memberFocus.planes.inbox}
+      listContainerSelector="[data-focus-all-list='dash-inbox']"
+    />
+
+    <div data-focus-all-list="dash-inbox">
     {
-      openIterationTasks.length === 0 ? (
-        <p class="text-sm text-muted-foreground">
-          No open tasks assigned to this iteration.
+      openInboxItems.length === 0 ? (
+        <p class="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+          No open inbox items.
         </p>
       ) : (
-        <div class="space-y-6">
-          {Object.entries(byOwner)
-            .sort(([a], [b]) => a.localeCompare(b))
-            .map(([ownerName, ownerTasks]) => (
-              <div>
-                <h3 class="mb-2 text-sm font-medium text-muted-foreground">
-                  {ownerName}
-                </h3>
-                <div class="overflow-x-auto rounded-lg border border-border">
-                  <table class="w-full text-sm">
-                    <thead>
-                      <tr class="border-b border-border bg-background">
-                        <th class="w-[50%] px-4 py-2 text-left font-medium text-muted-foreground">
-                          Title
-                        </th>
-                        <th class="px-4 py-2 text-left font-medium text-muted-foreground">
-                          Priority
-                        </th>
-                        <th class="px-4 py-2 text-left font-medium text-muted-foreground">
-                          Status
-                        </th>
-                        <th class="px-4 py-2 text-left font-medium text-muted-foreground">
-                          Due
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sortTasks(ownerTasks).map((task) => (
-                        <tr class="border-b border-border hover:bg-muted">
-                          <TaskTitleCell
-                            id={task.id}
-                            title={task.title}
-                            path={task.path}
-                            class="py-2"
-                          />
-                          <td class="px-4 py-2">
-                            <PriorityBadge priority={task.priority} />
-                          </td>
-                          <td class="px-4 py-2">
-                            <StatusSelect client:load taskId={task.id} status={task.status} />
-                          </td>
-                          <td class="px-4 py-2 text-muted-foreground">
-                            {task.due_date ?? "—"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ))}
+        <div class="space-y-3">
+          {openInboxItems.map((item) => (
+            <InboxItem item={item}>
+              <InboxActions
+                client:load
+                workspace={member}
+                itemId={item.id}
+                status={item.status}
+              />
+            </InboxItem>
+          ))}
         </div>
       )
     }
+    </div>
   </section>
+
+  <details class="mb-8 rounded-lg border border-border bg-card/40">
+    <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden">
+      <span>
+        Team iteration · {currentIteration} ({openIterationTasks.length} open tasks)
+      </span>
+      <span class="text-xs text-muted-foreground">Click to expand</span>
+    </summary>
+    <div class="border-t border-border px-4 py-4">
+      <div class="mb-4 flex items-center justify-end">
+        <a
+          href={`/tasks/?preset=current_iteration`}
+          class="text-xs font-medium text-muted-foreground hover:text-foreground"
+        >
+          View all in Tasks →
+        </a>
+      </div>
+      {
+        openIterationTasks.length === 0 ? (
+          <p class="text-sm text-muted-foreground">
+            No open tasks assigned to this iteration.
+          </p>
+        ) : (
+          <div class="space-y-6">
+            {Object.entries(byOwner)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([ownerName, ownerTasks]) => (
+                <div>
+                  <h3 class="mb-2 text-sm font-medium text-muted-foreground">
+                    {ownerName}
+                  </h3>
+                  <div class="overflow-x-auto rounded-lg border border-border">
+                    <table class="w-full text-sm">
+                      <thead>
+                        <tr class="border-b border-border bg-background">
+                          <th class="w-[50%] px-4 py-2 text-left font-medium text-muted-foreground">
+                            Title
+                          </th>
+                          <th class="px-4 py-2 text-left font-medium text-muted-foreground">
+                            Priority
+                          </th>
+                          <th class="px-4 py-2 text-left font-medium text-muted-foreground">
+                            Status
+                          </th>
+                          <th class="px-4 py-2 text-left font-medium text-muted-foreground">
+                            Due
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sortTasks(ownerTasks).map((task) => (
+                          <tr class="border-b border-border hover:bg-muted">
+                            <TaskTitleCell
+                              id={task.id}
+                              title={task.title}
+                              path={task.path}
+                              class="py-2"
+                            />
+                            <td class="px-4 py-2">
+                              <PriorityBadge priority={task.priority} />
+                            </td>
+                            <td class="px-4 py-2">
+                              <StatusSelect client:load taskId={task.id} status={task.status} />
+                            </td>
+                            <td class="px-4 py-2 text-muted-foreground">
+                              {task.due_date ?? "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ))}
+          </div>
+        )
+      }
+    </div>
+  </details>
 
   <script>
     window.addEventListener("board:action-complete", () => {

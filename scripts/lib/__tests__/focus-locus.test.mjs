@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildIndexes, loadManifest } from '../indexer.mjs';
 import { captureInboxItem } from '../inbox.mjs';
-import { resolveFocusBreadth, validateMembersFocusConfig } from '../members.mjs';
+import { resolveFocusBreadth, setMemberFocusBreadth, validateMembersFocusConfig } from '../members.mjs';
 import { hasFocusHistory, loadFocusEvents, reconcileLifecycleEvent } from '../focus-events.mjs';
 import { buildPlaneCandidates, reduceFoldDefinitions, suggestFolds } from '../focus-fold.mjs';
 import { buildLoopBrief } from '../loop-control.mjs';
@@ -96,6 +96,12 @@ test('resolveFocusBreadth precedence & members validation', () => {
       members: [{ name: 'alice', focus_breadth: 12 }],
     });
     assert.equal(bad.length, 2);
+
+    const updated = setMemberFocusBreadth(root, 'alice', { work: 3, inbox: 1 });
+    assert.equal(updated.work, 3);
+    assert.equal(updated.inbox, 1);
+    assert.equal(resolveFocusBreadth(root, 'alice', { plane: 'work' }), 3);
+    assert.equal(resolveFocusBreadth(root, 'alice', { plane: 'inbox' }), 1);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

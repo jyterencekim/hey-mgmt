@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parse as parseYaml } from 'yaml';
+import { parse as parseYaml, parseDocument } from 'yaml';
 
 export const DEFAULT_FOCUS_BREADTH = 2;
 export const MIN_FOCUS_BREADTH = 1;
@@ -88,6 +88,50 @@ export function resolveFocusBreadth(root, member, { plane = 'work', cliBreadth =
   }
 
   return DEFAULT_FOCUS_BREADTH;
+}
+
+/**
+ * Persist per-member `focus_breadth_work` / `focus_breadth_inbox` / `focus_breadth`
+ * in `content/vocab/members.yml` while preserving YAML comments and formatting.
+ */
+export function setMemberFocusBreadth(root, member, { work = null, inbox = null, both = null } = {}) {
+  assertKnownMember(root, member);
+  const path = resolve(root, 'content/vocab/members.yml');
+  const raw = readFileSync(path, 'utf8');
+  const doc = parseDocument(raw);
+  const membersNode = doc.get('members');
+  if (!membersNode || !Array.isArray(membersNode.items)) {
+    throw new Error('content/vocab/members.yml is missing a members list');
+  }
+  const entry = membersNode.items.find((item) => item?.get?.('name') === member);
+  if (!entry) {
+    throw new Error(`Member '${member}' not found in content/vocab/members.yml`);
+  }
+
+  const checkVal = (v, label) => {
+    const parsed = parseBreadthInt(v);
+    if (parsed === null) {
+      throw new Error(`Invalid ${label} "${v}". Must be an integer between ${MIN_FOCUS_BREADTH} and ${MAX_FOCUS_BREADTH}.`);
+    }
+    return parsed;
+  };
+
+  if (both !== undefined && both !== null && both !== '') {
+    entry.set('focus_breadth', checkVal(both, 'focus_breadth'));
+  }
+  if (work !== undefined && work !== null && work !== '') {
+    entry.set('focus_breadth_work', checkVal(work, 'focus_breadth_work'));
+  }
+  if (inbox !== undefined && inbox !== null && inbox !== '') {
+    entry.set('focus_breadth_inbox', checkVal(inbox, 'focus_breadth_inbox'));
+  }
+
+  writeFileSync(path, doc.toString(), 'utf8');
+  return {
+    member,
+    work: resolveFocusBreadth(root, member, { plane: 'work' }),
+    inbox: resolveFocusBreadth(root, member, { plane: 'inbox' }),
+  };
 }
 
 /**

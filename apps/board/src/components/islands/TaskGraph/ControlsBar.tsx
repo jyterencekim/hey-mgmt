@@ -229,6 +229,8 @@ export function ControlsBar({
   hasSelection,
   onClear,
   onFit,
+  onLocateMe,
+  hasFocusLocus,
   // for legend
   nodes,
 }: {
@@ -256,6 +258,8 @@ export function ControlsBar({
   hasSelection: boolean
   onClear: () => void
   onFit: () => void
+  onLocateMe?: () => void
+  hasFocusLocus?: boolean
   nodes: GraphNode[]
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -399,6 +403,15 @@ export function ControlsBar({
               className="rounded-md border border-border bg-card px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-border hover:text-foreground"
             >
               Clear
+            </button>
+          )}
+          {onLocateMe && hasFocusLocus && (
+            <button
+              type="button"
+              onClick={onLocateMe}
+              className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-400 transition-colors hover:bg-emerald-500/20"
+            >
+              Where Am I
             </button>
           )}
           <button

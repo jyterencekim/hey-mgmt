@@ -1,6 +1,9 @@
 ---
 import Layout from "@/layouts/main.astro"
 import TaskGraph from "@/components/islands/TaskGraph"
+import { getCurrentMember } from "@/lib/workspace"
+
+const member = getCurrentMember()
 ---
 
 <Layout title="Graph">
@@ -11,5 +14,5 @@ import TaskGraph from "@/components/islands/TaskGraph"
     </p>
   </div>
 
-  <TaskGraph client:only="react" />
+  <TaskGraph client:only="react" member={member} />
 </Layout>
