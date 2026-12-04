@@ -55,6 +55,15 @@ The agent will run `./hey setup status --json` and guide you step by step:
 - **Laptop Agent-Managed Cron:** Register `./hey cron render --job all --json` inside your AI agent's native scheduler (Antigravity, Claude, Codex) — no OS `launchd`/`crontab` required. For multi-member teams without a shared host, either use per-member `agent-mcp` mode or designate one member's desk for shared `api-token` polling.
 - **Dedicated 24/7 Host (Optional):** Add an always-on Hermes host (`Fisher`) only if you want live `@Fisher` Slack Q&A, twice-daily Slack digests, and 2-hour Slack inbox buttons. See [`docs/ONBOARDING.md`](docs/ONBOARDING.md) and [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](docs/EXTERNAL_ACTIVITY_RUNTIME.md).
 
+### 5. Working in Another Repo? (Cross-Repo Bridge)
+
+If you work mainly inside another repository (`backend`, `frontend`, `contracts`, `docs`) and want your AI agent there to reference `hey-mgmt`, report work back, activate skills, and sync git via [`scripts/mgmt-sync.sh`](scripts/mgmt-sync.sh), paste this one-liner into that repo's AI agent (replacing `<your-mgmt-repo-url>` with your team's repo URL):
+
+- **Korean:** `<your-mgmt-repo-url>/blob/main/docs/CROSS_REPO_BRIDGE.md 를 참고해서 (로컬에 mgmt repo가 없으면 먼저 클론하고) 지금 이 repo에 mgmt 브릿지를 셋업해줘.`
+- **English:** `Set up the mgmt cross-repo bridge in this repo following <your-mgmt-repo-url>/blob/main/docs/CROSS_REPO_BRIDGE.md (find local mgmt repo or clone <your-mgmt-repo-url> first).`
+
+See [`docs/CROSS_REPO_BRIDGE.md`](docs/CROSS_REPO_BRIDGE.md) for the Hard Rules (R1–R5) and agent setup procedure.
+
 ---
 
 ## Core CLI (`./hey`)

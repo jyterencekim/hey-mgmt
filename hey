@@ -1,4 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
-node "${ROOT_DIR}/scripts/hey.mjs" "$@"
+
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+
+export HEY_REPO_ROOT="${HEY_REPO_ROOT:-$SCRIPT_DIR}"
+exec node --no-warnings "$SCRIPT_DIR/scripts/hey.mjs" "$@"

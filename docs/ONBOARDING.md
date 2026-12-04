@@ -124,3 +124,4 @@ Talk naturally to your agent — `.agents/skills/desk-daily/SKILL.md` handles th
 - [`docs/WORKFLOW_GUIDE.md`](WORKFLOW_GUIDE.md) — ceremonies (weekly sync, standups, retros)
 - [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md) — Slack/Confluence setup, laptop-only topologies, and optional shared Hermes host
 - [`docs/REMOTE_ACCESS.md`](REMOTE_ACCESS.md) — optional shared Mac Mini SSH / Hermes remote access (`bash scripts/remote-access-setup.sh`)
+- [`docs/CROSS_REPO_BRIDGE.md`](CROSS_REPO_BRIDGE.md) — connect another working repo to `hey-mgmt` (one-liner prompt, Hard Rules R1–R5, and `scripts/mgmt-sync.sh`)

@@ -45,3 +45,9 @@ Run `./hey cron render --job all --member $MEMBER --json`.
 
 ### Step 5 — Open Your First Work Desk
 Follow `.agents/skills/desk-daily/SKILL.md` (`open` mode): run `./hey loop digest --member $MEMBER --record`, show today's starting brief, and ask what single priority to start with today.
+
+---
+
+## Working Primarily in Another Repo?
+
+If you spend most of your time in another repository and want your AI agent there to reference `hey-mgmt`, report work back, activate skills, and sync git via `scripts/mgmt-sync.sh`, use the one-liner and rules in [`docs/CROSS_REPO_BRIDGE.md`](docs/CROSS_REPO_BRIDGE.md).
