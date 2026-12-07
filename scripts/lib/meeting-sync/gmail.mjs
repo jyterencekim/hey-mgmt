@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { google } from 'googleapis';
+import { gmail as googleGmail } from '@googleapis/gmail';
 import { load as loadHtml } from 'cheerio';
 import { gmailUser } from './google-auth.mjs';
 import { lower, normalizeWhitespace, parseGeminiSubject } from './common.mjs';
@@ -149,7 +149,7 @@ export async function listGeminiNotificationMessages({
   limit = 20,
   gmailService = null,
 }) {
-  const gmail = gmailService ?? google.gmail({ version: 'v1', auth });
+  const gmail = gmailService ?? googleGmail({ version: 'v1', auth });
   const userId = gmailUser(config);
   const listResult = await gmail.users.messages.list({
     userId,

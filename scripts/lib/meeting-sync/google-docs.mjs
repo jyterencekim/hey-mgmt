@@ -1,4 +1,5 @@
-import { google } from 'googleapis';
+import { docs as googleDocs } from '@googleapis/docs';
+import { drive as googleDrive } from '@googleapis/drive';
 import { mapPeopleValues, resolveOwner } from './people.mjs';
 import { parseDateTimeInTimezone, uniqueStrings, normalizeWhitespace } from './common.mjs';
 import { splitNotesAndActionItems } from './markdown.mjs';
@@ -144,7 +145,7 @@ export async function fetchGoogleDocSnapshot({
   docsService = null,
   driveService = null,
 }) {
-  const drive = driveService ?? google.drive({ version: 'v3', auth });
+  const drive = driveService ?? googleDrive({ version: 'v3', auth });
   let docId = googleDocId;
   let fileId = googleFileId ?? googleDocId;
   let webViewLink = null;
@@ -182,7 +183,7 @@ export async function fetchGoogleDocSnapshot({
     };
   }
 
-  const docs = docsService ?? google.docs({ version: 'v1', auth });
+  const docs = docsService ?? googleDocs({ version: 'v1', auth });
   const document = (await docs.documents.get({ documentId: docId })).data;
   const markdown = googleDocToMarkdown(document);
   const split = splitNotesAndActionItems(markdown);

@@ -30,14 +30,14 @@
     "concurrently": "^9.1.2"
   },
   "dependencies": {
+    "@googleapis/docs": "^14.1.1",
+    "@googleapis/drive": "^27.1.0",
+    "@googleapis/gmail": "^22.1.0",
     "@notionhq/client": "^2.3.0",
     "@slack/web-api": "^7.19.0",
     "cheerio": "^1.1.2",
     "chokidar": "^4.0.3",
     "commander": "^13.1.0",
-    "cytoscape": "^3.33.2",
-    "cytoscape-fcose": "^2.2.0",
-    "googleapis": "^154.1.0",
     "gray-matter": "^4.0.3",
     "yaml": "^2.7.1"
   }

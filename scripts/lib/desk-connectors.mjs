@@ -741,10 +741,10 @@ export async function testConnector(repoRoot, source) {
     if (!env.GMAIL_CLIENT_ID || !env.GMAIL_CLIENT_SECRET || !env.GMAIL_REFRESH_TOKEN) {
       throw new Error('Missing GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, or GMAIL_REFRESH_TOKEN');
     }
-    const { google } = await import('googleapis');
-    const oauth2 = new google.auth.OAuth2(env.GMAIL_CLIENT_ID, env.GMAIL_CLIENT_SECRET);
+    const { gmail: googleGmail, auth: googleAuth } = await import('@googleapis/gmail');
+    const oauth2 = new googleAuth.OAuth2(env.GMAIL_CLIENT_ID, env.GMAIL_CLIENT_SECRET);
     oauth2.setCredentials({ refresh_token: env.GMAIL_REFRESH_TOKEN });
-    const gmail = google.gmail({ version: 'v1', auth: oauth2 });
+    const gmail = googleGmail({ version: 'v1', auth: oauth2 });
     const profile = await gmail.users.getProfile({ userId: env.GMAIL_USER || 'me' });
     return {
       ok: true,
@@ -783,8 +783,8 @@ export async function renderGmailOAuthUrl(repoRoot, { redirectUri } = {}) {
     throw new Error('Missing GMAIL_CLIENT_ID or GMAIL_CLIENT_SECRET in .env');
   }
   const resolvedRedirectUri = String(redirectUri || env.GMAIL_REDIRECT_URI || 'http://localhost').trim();
-  const { google } = await import('googleapis');
-  const oauth2 = new google.auth.OAuth2(
+  const { auth: googleAuth } = await import('@googleapis/gmail');
+  const oauth2 = new googleAuth.OAuth2(
     env.GMAIL_CLIENT_ID,
     env.GMAIL_CLIENT_SECRET,
     resolvedRedirectUri,
@@ -814,8 +814,8 @@ export async function exchangeGmailOAuthCode(repoRoot, { code, redirectUri } = {
     throw new Error('Missing GMAIL_CLIENT_ID or GMAIL_CLIENT_SECRET in .env');
   }
   const resolvedRedirectUri = String(redirectUri || env.GMAIL_REDIRECT_URI || 'http://localhost').trim();
-  const { google } = await import('googleapis');
-  const oauth2 = new google.auth.OAuth2(
+  const { auth: googleAuth } = await import('@googleapis/gmail');
+  const oauth2 = new googleAuth.OAuth2(
     env.GMAIL_CLIENT_ID,
     env.GMAIL_CLIENT_SECRET,
     resolvedRedirectUri,
