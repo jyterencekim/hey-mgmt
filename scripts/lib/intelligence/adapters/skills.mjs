@@ -13,13 +13,16 @@ export function loadSkills(root, report, { repoLookup = new Map() } = {}) {
   const skillSlugs = new Set();
 
   const publicDir = join(root, 'skills');
+  const agentsDir = join(root, '.agents', 'skills');
   const claudeDir = join(root, '.claude', 'skills');
-  const skillsDir = existsSync(publicDir) ? publicDir : claudeDir;
+  const usePublic = existsSync(publicDir);
+  const skillsDir = usePublic ? publicDir : existsSync(agentsDir) ? agentsDir : claudeDir;
   if (!existsSync(skillsDir)) return { nodes, edges, skillSlugs };
 
   const parsedSkills = [];
   for (const entry of readdirSync(skillsDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
+    if (usePublic && entry.isSymbolicLink()) continue;
+    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
     const slug = entry.name;
     const skillPath = join(skillsDir, slug, 'SKILL.md');
     if (!existsSync(skillPath)) continue;

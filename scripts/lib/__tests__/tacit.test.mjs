@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -332,13 +332,15 @@ describe('tacit feedback loop ledger', () => {
 
       // validateSkillsRegistry: 1 compliant dual-mirrored skill in skills/, 1 over-cap skill without mirrors
       mkdirSync(join(root, 'skills', 'good-skill'), { recursive: true });
-      mkdirSync(join(root, '.agents', 'skills', 'good-skill'), { recursive: true });
-      mkdirSync(join(root, '.claude', 'skills', 'good-skill'), { recursive: true });
+      mkdirSync(join(root, '.agents', 'skills'), { recursive: true });
+      mkdirSync(join(root, '.claude'), { recursive: true });
       writeFileSync(
         join(root, 'skills', 'good-skill', 'SKILL.md'),
         '---\nname: good-skill\ndescription: Short valid description.\nowner: bob\napplies_to: [hey-mgmt, tests]\n---\n',
         'utf8'
       );
+      symlinkSync('../../skills/good-skill', join(root, '.agents', 'skills', 'good-skill'));
+      symlinkSync('../skills', join(root, '.claude', 'skills'));
       mkdirSync(join(root, 'skills', 'bad-skill'), { recursive: true });
       writeFileSync(
         join(root, 'skills', 'bad-skill', 'SKILL.md'),
@@ -361,9 +363,14 @@ describe('tacit feedback loop ledger', () => {
 
       const reg = validateSkillsRegistry(root);
       assert.equal(reg.checked, 2);
-      assert.equal(reg.warnings.length, 7);
+      assert.equal(reg.warnings.length, 6);
       assert.ok(reg.warnings.some((w) => w.includes('unowned-skill') && w.includes('missing owner')));
       assert.ok(reg.warnings.some((w) => w.includes('broken-yaml-skill') && w.includes('invalid YAML')));
+
+      // Verify hey-mgmt's own canonical skills/ + .claude/skills -> ../skills + .agents/skills/* pass with 0 warnings
+      const repoReg = validateSkillsRegistry(process.cwd());
+      assert.equal(repoReg.checked, 17);
+      assert.deepEqual(repoReg.warnings, []);
     } finally {
       rmSync(root, { recursive: true, force: true });
       rmSync(agyRoot, { recursive: true, force: true });

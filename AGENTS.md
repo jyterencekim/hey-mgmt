@@ -15,6 +15,7 @@ Only `content/` and `workspace/` are canonical. Never hand-edit `index/`, `.hey/
 | Path | Role | Editable? |
 | --- | --- | --- |
 | `content/` | Shared artifacts + vocab (`members`, `areas`, `repos`, `tags`, `entities`) + `policies/` | Yes |
+| `skills/` | Canonical cross-agent skills (`skills/<slug>/SKILL.md`), mirrored to `.agents/skills/` & `.claude/skills` | Yes |
 | `workspace/{name}/` | Personal artifacts, `memory/MEMORY.md`, `inbox/`, `logs/`, `ideas/`, `.omc/` (gitignored) | Yes |
 | `workspace/fisher/` | Optional external activity collector runtime & config | Yes |
 | `index/` · `.hey/` · `.kg/` | Derived indexes (`./hey index build`), SQLite DB (`./hey db build`), KG (`.kg/graph.sqlite`) | No |
@@ -58,14 +59,29 @@ Every artifact requires `id`, `type`, `title`, `created_at`, `updated_at`, `stat
 ## Core Rules & Session Workflows
 
 1. **Portable Core (`ARCH1–3`, `OP1`):** Keep artifacts as plain markdown + frontmatter + git with no runtime lock-in; prefix custom fields with `x_*`.
-2. **Validation & Principles (`GP1–7`, `OP2–4`):** Use `content/vocab/` values (`GP2`, `GP7`), cite `sources` (`GP1`, `GP6`), `./hey search` before creating (`GP3`), keep 1-week scope (`GP4`, `OP2`), link via `relations` (`GP5`), route raw intake to `inbox/` (`OP3`), and run `./hey validate` after edits (`.agents/skills/mgmt-principles/SKILL.md`).
+2. **Validation & Principles (`GP1–7`, `OP2–4`):** Use `content/vocab/` values (`GP2`, `GP7`), cite `sources` (`GP1`, `GP6`), `./hey search` before creating (`GP3`), keep 1-week scope (`GP4`, `OP2`), link via `relations` (`GP5`), route raw intake to `inbox/` (`OP3`), and run `./hey validate` after edits (`skills/mgmt-principles/SKILL.md`).
 3. **Task Status & Tree Hygiene:** Keep task/initiative statuses current and walk connected items (`### Task Status Hygiene`).
-4. **Explanatory Integrity:** End non-trivial responses with a 2–4 sentence plain-language summary (`**👵 옆집 할머니도 알아들을 수 있게 요약**` or `**👵 Plain-Language Summary**`) below a single `---` divider (`.agents/skills/explanatory-integrity/SKILL.md`).
-5. **Turn Summary & Daily Log (`where-am-i`):** Omit passive multi-bullet focus trees. Below the single `---` divider, output any sparse `🎯`/`🧭` compass line and `**📝 한 줄 요약:** ... → ...` (`**📝 One-Line Summary:** ... → ...`), logging `- HH:MM — ...` under `## Log` in `workspace/$MEMBER/logs/YYYY-MM-DD.md` via `./hey where ... --snap` (honoring `#prompt-privacy`, `.agents/skills/where-am-i/SKILL.md`).
+4. **Explanatory Integrity:** End non-trivial responses with a 2–4 sentence plain-language summary (`**👵 옆집 할머니도 알아들을 수 있게 요약**` or `**👵 Plain-Language Summary**`) below a single `---` divider (`skills/explanatory-integrity/SKILL.md`).
+5. **Turn Summary & Daily Log (`where-am-i`):** Omit passive multi-bullet focus trees. Below the single `---` divider, output any sparse `🎯`/`🧭` compass line and `**📝 한 줄 요약:** ... → ...` (`**📝 One-Line Summary:** ... → ...`), logging `- HH:MM — ...` under `## Log` in `workspace/$MEMBER/logs/YYYY-MM-DD.md` via `./hey where ... --snap` (honoring `#prompt-privacy`, `skills/where-am-i/SKILL.md`).
+
+### Always-On Passive Skills (All AI Environments)
+
+Regardless of whether the session runs in **Claude Code**, **Codex**, **Antigravity**, **Gemini CLI**, **Cursor**, **OpenCode**, or a **bridged working repo**, apply these passive skills automatically without slash commands or Claude hooks:
+
+| Passive Skill | Always-On Trigger | Canonical Path & CLI |
+| --- | --- | --- |
+| `explanatory-integrity` | End of every substantive response | `skills/explanatory-integrity/SKILL.md` |
+| `where-am-i` | End of every substantive response (`## Log` snap) | `skills/where-am-i/SKILL.md` · `./hey where ... --snap` |
+| `tacit-distill` | Reusable user correction, preference, or rule | `skills/tacit-distill/SKILL.md` · `./hey tacit list\|capture\|mine` |
+| `upstream-questions` | Substantive strategic, diagnostic, or premise question | `skills/upstream-questions/SKILL.md` · `./hey question log --source agent-passive` |
+| `update-task-tree` | Task completion, status change, or session closeout | `skills/update-task-tree/SKILL.md` |
+| `initiative-clarity` | Creating, editing, kicking off, or reviewing `initiative_*` | `skills/initiative-clarity/SKILL.md` |
+| `mgmt-principles` | Creating or editing any artifact under `content/` | `skills/mgmt-principles/SKILL.md` · `./hey validate` |
+| `doc-sync-gate` | Code, schema, API, or infra changes (DoD check) | `skills/doc-sync-gate/SKILL.md` · `./hey deps check` |
 
 ### Session Start
 
-0. **First-Run Bootstrap Gate:** Check `.env` or run `./hey setup wizard --next-only --json`. If `.env` is missing, `MEMBER` is `your-name`, or `state.day2_mode === false`, load [`.agents/skills/desk-bootstrap/SKILL.md`](.agents/skills/desk-bootstrap/SKILL.md) + [`BOOTSTRAP.md`](BOOTSTRAP.md). Once `state.day2_mode === true`, skip `BOOTSTRAP.md`.
+0. **First-Run Bootstrap Gate:** Check `.env` or run `./hey setup wizard --next-only --json`. If `.env` is missing, `MEMBER` is `your-name`, or `state.day2_mode === false`, load [`skills/desk-bootstrap/SKILL.md`](skills/desk-bootstrap/SKILL.md) + [`BOOTSTRAP.md`](BOOTSTRAP.md). Once `state.day2_mode === true`, skip `BOOTSTRAP.md`.
 1. **Identity & memory:** Read `MEMBER`/`LANGUAGE` from `.env` and `workspace/$MEMBER/memory/MEMORY.md` when needed.
 2. **Ceremony / planning start (skip for standalone Q&A or single-file review):** Check `./hey inbox list --workspace $MEMBER`, resolve overdue hard deadlines (`./hey db query "SELECT id, title, priority, due_date FROM items WHERE type='task' AND owner='$MEMBER' AND status IN ('ready','doing','blocked') AND due_date < '$TODAY' ORDER BY due_date ASC"` — `due_date` is for hard external deadlines only), and catch up any `stale: true` connector from `./hey connector status --json`.
 
@@ -75,12 +91,12 @@ Every artifact requires `id`, `type`, `title`, `created_at`, `updated_at`, `stat
 - **Task Display:** Lead member-facing replies with `title`, not `id` — e.g. `Fix webhook retry backoff (\`task_fix-webhook-retry-backoff\`, \`do\`)`.
 - **Passive Detection (free conversation only):** Offer `/idea`, `/promote`, or `/task` (only with clear commitment + deliverable/deadline) at most once; log doc/skill drift via `./hey inbox flag-gap`, substantive questions via `./hey question log --source agent-passive`, and reusable taste/rules via `./hey tacit capture --source agent-passive` (honoring `#prompt-privacy`). Keep rhetorical taste as guidelines, never regex lints.
 - **Human-Only Goals:** Never create, edit, or `/promote` `content/goals/goal_*.md`.
-- **Cross-Repo & Change Contracts:** Run `./hey repos resolve "<topic>"`, check `../<shared-libs-repo>/INDEX.md` before writing shared helpers (`.agents/skills/shared-libs/SKILL.md`), and run `./hey deps check "<intent>"` before cross-component/schema/config changes (warn if `qmd` is unavailable).
+- **Cross-Repo & Change Contracts:** Run `./hey repos resolve "<topic>"`, check `../<shared-libs-repo>/INDEX.md` before writing shared helpers (`skills/shared-libs/SKILL.md`), and run `./hey deps check "<intent>"` before cross-component/schema/config changes (warn if `qmd` is unavailable).
 
 ### Git Worktrees, Commit Hygiene & Codex Closeout
 
 Full guide: `content/playbooks/playbook_agent-commit-and-shell-hygiene.md`.
-1. **Validate & Commit Scoped Files:** Run `./hey validate`. Auto-set repo-local `git config user.name`/`user.email` from `MEMBER` if unset. Stage only changed files by name (`git add <files>`, never `git add -A`) and commit/push (respecting `.claude/settings.json` hooks in Claude Code).
+1. **Validate & Commit Scoped Files:** Run `./hey validate`. Auto-set repo-local `git config user.name`/`user.email` from `MEMBER` if unset. Stage only changed files by name (`git add <files>`, never `git add -A`), commit, and push when `origin` is configured (or keep committed locally on `--local-only` desks).
 2. **Guarded Stash, Rebase & Conflict Rescue:** `git stash` before `git pull --rebase` only if unrelated dirty files exist, pop only if saved, inspect conflicts before resolving (resolve plainly for non-developers).
 3. **Worktrees & Cleanup:** Use primary checkout for `hey-mgmt`; use fresh `origin/<base>` worktrees (`git -C <path>`) for other repos and clean up merged branches/worktrees afterward.
 
@@ -93,18 +109,18 @@ Full guide: `content/playbooks/playbook_agent-commit-and-shell-hygiene.md`.
 
 ### Task Status Hygiene
 
-Follow `.agents/skills/update-task-tree/SKILL.md`: update `status` + `updated_at` immediately after verifying `definition_of_done`, unblock `blocked` tasks to `ready` (notify via `./hey inbox send` if `owner != $MEMBER`), mark parent `initiative` `done` when all child tasks and DoD complete (never edit `goal_*`), run `./hey validate`, and emit `🌳 Task Tree Update` leading with titles.
+Follow `skills/update-task-tree/SKILL.md`: update `status` + `updated_at` immediately after verifying `definition_of_done`, unblock `blocked` tasks to `ready` (notify via `./hey inbox send` if `owner != $MEMBER`), mark parent `initiative` `done` when all child tasks and DoD complete (never edit `goal_*`), run `./hey validate`, and emit `🌳 Task Tree Update` leading with titles.
 
 ## Command-Free Desk Routing & Agent-Managed Cron
 
-Users interact in natural language across any agent; canonical skills live in [`.agents/skills/`](.agents/skills/README.md) (symlinked to `.claude/skills/`):
+Users interact in natural language across any agent; canonical skills live in [`skills/`](skills/README.md) (mirrored in `.agents/skills/` and `.claude/skills`):
 
 | Natural Intent | Canonical Skill & CLI Primitives | Optional Alias |
 | --- | --- | --- |
-| First-time setup, join team, upstream upgrade | `.agents/skills/desk-bootstrap/SKILL.md` (`BOOTSTRAP.md`) · `./hey setup`, `./hey upgrade [--from-upstream]` | `/setup`, `/upgrade` |
-| Start day (`logs/YYYY-MM-DD.md` missing `## Plan`) | `.agents/skills/desk-daily/SKILL.md` (`open`) · `./hey loop digest --record`, `./hey inbox list` | `/morning` |
-| Mid-day status, checkpoint, claim next, standup | `.agents/skills/desk-daily/SKILL.md` (`flow`) · `./hey work current\|claim`, `repo-survey.sh` | `/check`, `/snap`, `/whatnext`, `/standup` |
-| End of day wrap-up, reflection, push | `.agents/skills/desk-daily/SKILL.md` (`close`) · `./hey log scaffold`, `./hey validate` | `/night` |
-| Connect external tools & agent-managed cron | `.agents/skills/desk-connectors/SKILL.md` · `./hey connector secret\|configure\|test`, `./hey cron render` (never OS cron) | — |
-| Weekly iteration rotation & hygiene | `.agents/skills/desk-weekly/SKILL.md` · `./hey iteration prepackage`, `./hey hygiene`, `./hey assess` | `/sync`, `/clean`, `/review-roadmap` |
+| First-time setup, join team, upstream upgrade | `skills/desk-bootstrap/SKILL.md` (`BOOTSTRAP.md`) · `./hey setup`, `./hey upgrade [--from-upstream]` | `/setup`, `/upgrade` |
+| Start day (`logs/YYYY-MM-DD.md` missing `## Plan`) | `skills/desk-daily/SKILL.md` (`open`) · `./hey loop digest --record`, `./hey inbox list` | `/morning` |
+| Mid-day status, checkpoint, claim next, standup | `skills/desk-daily/SKILL.md` (`flow`) · `./hey work current\|claim`, `repo-survey.sh` | `/check`, `/snap`, `/whatnext`, `/standup` |
+| End of day wrap-up, reflection, push | `skills/desk-daily/SKILL.md` (`close`) · `./hey log scaffold`, `./hey validate` | `/night` |
+| Connect external tools & agent-managed cron | `skills/desk-connectors/SKILL.md` · `./hey connector secret\|configure\|test`, `./hey cron render` (never OS cron) | — |
+| Weekly iteration rotation & hygiene | `skills/desk-weekly/SKILL.md` · `./hey iteration prepackage`, `./hey hygiene`, `./hey assess` | `/sync`, `/clean`, `/review-roadmap` |
 | Create/search/validate artifacts & web board | `./hey new`, `./hey search`, `./hey validate` · `pnpm dev` (`apps/board` + `apps/api`) | `/task`, `/idea`, `/promote`, `/launch-frontend` |

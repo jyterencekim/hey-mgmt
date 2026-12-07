@@ -50,7 +50,7 @@ All tasks, initiatives, goals, decisions, meetings, playbooks, and notes live as
 1. **Plain Markdown + Git is the System of Record** (`OP1`) — No proprietary database or SaaS lock-in. Clone the repo and you have the entire organizational memory, task tracker, and decision graph.
 2. **7 Artifact Types, Zero Ontology Bloat** (`ARCH1`) — `task`, `decision`, `meeting`, `playbook`, `note`, `initiative`, `goal`. Everything fits one of these 7 types.
 3. **Principles Enforced at Write Time** (`GP1–GP7`) — `./hey validate` checks frontmatter schemas, controlled vocabularies (`content/vocab/`), bidirectional relation targets, source attribution policies (`content/policies/governance.yml`), and product initiative kickoff gates.
-4. **Built for Any AI Agent Desk (No Slash-Command Lock-In)** — Cross-agent skills under [`.agents/skills/`](.agents/skills/README.md), a universal [`BOOTSTRAP.md`](BOOTSTRAP.md) setup wizard, deterministic `./hey setup` / `./hey connector` / `./hey cron` CLI surfaces, inbox notifications (`./hey inbox`), change-impact checks (`./hey deps check`), and Knowledge Graph context packs (`./hey graph context`).
+4. **Built for Any AI Agent Desk (No Slash-Command Lock-In)** — Canonical cross-agent skills under [`skills/`](skills/README.md) (mirrored in `.agents/skills/` and `.claude/skills`), a universal [`BOOTSTRAP.md`](BOOTSTRAP.md) setup wizard, deterministic `./hey setup` / `./hey connector` / `./hey cron` CLI surfaces, inbox notifications (`./hey inbox`), change-impact checks (`./hey deps check`), and Knowledge Graph context packs (`./hey graph context`).
 5. **Removable Periphery** (`ARCHITECTURE.md`) — Includes an optional Astro + React management board (`apps/board`), local mutation API (`apps/api`), local SQLite catalog (`.hey/catalog.sqlite`), on-device semantic search (`qmd`), and external activity collectors (`workspace/fisher/`). Delete any of them and the core CLI + Markdown workflow keeps working.
 
 ---
@@ -169,11 +169,12 @@ All contributors (human and AI) follow three foundational documents:
 ├── AGENTS.md                 # Cross-agent operating contract, first-run gate & intent routing
 ├── BOOTSTRAP.md              # Universal copy-paste bootstrap wizard prompt
 ├── CLAUDE.md                 # Thin Claude Code entrypoint (@AGENTS.md)
+├── GEMINI.md                 # Thin Gemini CLI entrypoint (@AGENTS.md)
 ├── SOUL.md                   # Agent identity, values, and boundaries
 ├── ARCHITECTURE.md           # Portable core vs optional periphery
 ├── WORKFLOW.md               # Autonomous task runner template
 ├── hey                       # CLI entrypoint wrapper
-├── .agents/skills/           # Canonical cross-agent skills (symlinked into .claude/skills/)
+├── skills/                   # Canonical cross-agent skills (mirrored to .agents/skills/ & .claude/skills)
 ├── content/                  # Canonical shared artifacts (7 types + vocab + policies)
 │   ├── decisions/            # Architectural & team decisions (ADRs)
 │   ├── goals/                # Company/team goals (human-set)
@@ -191,5 +192,5 @@ All contributors (human and AI) follow three foundational documents:
 ├── scripts/                  # CLI implementation & unit tests
 ├── apps/                     # Optional web frontend (apps/board) & local API (apps/api)
 ├── docs/                     # Operating guides, templates, and specs
-└── .claude/                  # Hooks, slash commands, and core skills
+└── .claude/                  # Optional slash command wrappers & .claude/skills -> ../skills symlink
 ```

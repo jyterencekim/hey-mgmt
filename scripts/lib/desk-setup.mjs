@@ -622,7 +622,8 @@ function renderGlobalDeskBlock(repoRoot) {
     '## Default Work Desk (`hey-mgmt`)',
     '',
     `When the user talks about daily work, tasks, meetings, notes, decisions, inbox, or standups ("출근했어", "오늘 뭐 할까", "회의 정리해줘", "진행 기록", "퇴근할게") outside a specific code repository, route to the \`hey-mgmt\` desk at \`${root}\`:`,
-    `- Read \`${root}/AGENTS.md\` and \`${root}/.agents/skills/desk-daily/SKILL.md\`.`,
+    `- Read \`${root}/AGENTS.md\` and \`${root}/skills/desk-daily/SKILL.md\`.`,
+    `- Apply always-on passive skills from \`${root}/skills/\` (\`where-am-i\`, \`explanatory-integrity\`, \`tacit-distill\`, \`upstream-questions\`, \`update-task-tree\`) on substantive desk turns.`,
     `- Run CLI commands via \`"${root}/scripts/mgmt-sync.sh" run <subcommand>\` (or \`HEY_REPO_ROOT="${root}" "${root}/hey" <subcommand>\`).`,
     `- Sync \`content/\` and \`workspace/\` updates via \`"${root}/scripts/mgmt-sync.sh" push --message "<summary>" --paths <changed-paths>\`.`,
     GLOBAL_DESK_END,
@@ -1251,6 +1252,28 @@ function reassignStarterReferences(repoRoot, member) {
     const starterDir = resolve(repoRoot, 'workspace', starter);
     if (existsSync(starterDir)) {
       rmSync(starterDir, { recursive: true, force: true });
+    }
+  }
+
+  const skillsDir = resolve(repoRoot, 'skills');
+  if (existsSync(skillsDir)) {
+    for (const filePath of walkMarkdownUnder(skillsDir)) {
+      if (basename(filePath) !== 'SKILL.md') continue;
+      const raw = readFileSync(filePath, 'utf8');
+      const m = raw.match(/^(---\r?\n)([\s\S]*?)(\r?\n---)/);
+      if (!m) continue;
+      let changed = false;
+      const nextFm = m[2].replace(/^owner:\s*(.+)$/m, (line, val) => {
+        const clean = val.trim().replace(/^['"]|['"]$/g, '');
+        if (STARTER_MEMBERS.has(clean) && clean !== member) {
+          changed = true;
+          return `owner: ${member}`;
+        }
+        return line;
+      });
+      if (changed) {
+        writeFileSync(filePath, `${m[1]}${nextFm}${m[3]}${raw.slice(m[0].length)}`, 'utf8');
+      }
     }
   }
 

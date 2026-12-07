@@ -45,10 +45,12 @@ describe('upstream-upgrade', () => {
 
   it('classifies engine-managed vs team-owned/derived paths accurately', () => {
     assert.equal(isEngineManagedPath('scripts/hey.mjs'), true);
+    assert.equal(isEngineManagedPath('skills/where-am-i/SKILL.md'), true);
     assert.equal(isEngineManagedPath('.agents/skills/desk-bootstrap/SKILL.md'), true);
     assert.equal(isEngineManagedPath('.claude/skills/desk-bootstrap'), true);
     assert.equal(isEngineManagedPath('.githooks/pre-commit'), true);
     assert.equal(isEngineManagedPath('AGENTS.md'), true);
+    assert.equal(isEngineManagedPath('GEMINI.md'), true);
     assert.equal(isEngineManagedPath('.env.example'), true);
     assert.equal(isEngineManagedPath('workspace/fisher/external-activity-runtime/lib/config.mjs'), true);
 
@@ -182,5 +184,58 @@ describe('upstream-upgrade', () => {
     assert.equal(govAfter.x_team_setup.template_version, '1.2.0');
     assert.equal(govAfter.x_team_setup.skills_version, '1.4.0');
     assert.ok(govAfter.x_team_setup.last_upgraded_commit);
+  });
+
+  it('migrates .claude/skills directory to ../skills symlink, removes .claude/hooks, and preserves team custom skills', () => {
+    const up = resolve(sandboxDir, 'up-skills');
+    const team = resolve(sandboxDir, 'team-skills');
+    mkdirSync(up, { recursive: true });
+    mkdirSync(team, { recursive: true });
+
+    // 1. Seed initial upstream with legacy .claude/hooks and .claude/skills/<slug>
+    write(resolve(up, 'package.json'), JSON.stringify({ name: 'hey-mgmt', version: '1.0.0', skillsVersion: '1.0.0' }, null, 2));
+    write(resolve(up, '.gitignore'), 'node_modules\n.hey/\n');
+    write(resolve(up, 'AGENTS.md'), '# AGENTS v1\n');
+    write(resolve(up, 'GEMINI.md'), '# GEMINI v1\n@AGENTS.md\n');
+    write(resolve(up, 'content/vocab/members.yml'), 'members:\n  - name: alice\n    role: lead\n  - name: team\n    role: shared\n');
+    write(resolve(up, 'content/vocab/areas.yml'), 'areas:\n  - name: Team\n');
+    write(resolve(up, '.claude/hooks/old-hook.sh'), '#!/usr/bin/env bash\nexit 0\n');
+    write(resolve(up, '.agents/skills/where-am-i/SKILL.md'), '---\nname: where-am-i\ndescription: v1\nowner: team\n---\n');
+    write(resolve(up, '.claude/skills/where-am-i/SKILL.md'), '---\nname: where-am-i\ndescription: v1\nowner: team\n---\n');
+
+    initGit(up, 'Upstream', 'up@example.com');
+    git(up, ['add', '-A']);
+    git(up, ['commit', '-m', 'v1']);
+
+    execFileSync('git', ['clone', up, team], { stdio: 'ignore' });
+    git(team, ['config', 'user.name', 'Min']);
+    git(team, ['config', 'user.email', 'min@example.com']);
+    git(team, ['remote', 'rename', 'origin', 'upstream']);
+
+    // Team adds a custom owned skill under skills/team-custom/
+    write(resolve(team, 'skills/team-custom/SKILL.md'), '---\nname: team-custom\ndescription: Custom team skill.\nowner: min\napplies_to: [team-repo]\n---\n');
+    execFileSync('ln', ['-s', '../../skills/team-custom', resolve(team, '.agents/skills/team-custom')]);
+    git(team, ['add', '-A']);
+    git(team, ['commit', '-m', 'Add team custom skill']);
+
+    // 2. Upstream migrates to canonical skills/ + .claude/skills -> ../skills symlink and removes .claude/hooks
+    rmSync(resolve(up, '.claude/hooks'), { recursive: true, force: true });
+    rmSync(resolve(up, '.claude/skills'), { recursive: true, force: true });
+    rmSync(resolve(up, '.agents/skills/where-am-i'), { recursive: true, force: true });
+    write(resolve(up, 'package.json'), JSON.stringify({ name: 'hey-mgmt', version: '1.3.0', skillsVersion: '2.0.0' }, null, 2));
+    write(resolve(up, 'skills/where-am-i/SKILL.md'), '---\nname: where-am-i\ndescription: v2\nowner: team\napplies_to: [hey-mgmt]\n---\n');
+    execFileSync('ln', ['-s', '../../skills/where-am-i', resolve(up, '.agents/skills/where-am-i')]);
+    execFileSync('ln', ['-s', '../skills', resolve(up, '.claude/skills')]);
+    git(up, ['add', '-A']);
+    git(up, ['commit', '-m', 'Consolidate skills']);
+
+    const res = syncUpstreamEngine(team, { fetch: true, rebuild: false });
+    assert.equal(res.ok, true);
+    assert.equal(existsSync(resolve(team, '.claude/hooks/old-hook.sh')), false);
+    assert.equal(existsSync(resolve(team, 'skills/where-am-i/SKILL.md')), true);
+    assert.equal(existsSync(resolve(team, '.claude/skills/where-am-i/SKILL.md')), true);
+    // Team custom skill is preserved untouched
+    assert.equal(existsSync(resolve(team, 'skills/team-custom/SKILL.md')), true);
+    assert.equal(existsSync(resolve(team, '.claude/skills/team-custom/SKILL.md')), true);
   });
 });

@@ -2,7 +2,7 @@
   "name": "hey-mgmt",
   "private": true,
   "version": "1.3.0",
-  "skillsVersion": "1.5.0",
+  "skillsVersion": "2.0.0",
   "type": "module",
   "packageManager": "pnpm@10.20.0",
   "description": "Markdown-first Team & Personal OS — shared knowledge, tasks, decisions, initiatives, goals, and agent workflows",

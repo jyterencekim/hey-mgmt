@@ -71,8 +71,8 @@ Any agent setting up or operating a cross-repo bridge MUST obey these 5 rules:
      "$MGMT_DIR/scripts/mgmt-sync.sh" push --message "<concise commit msg>" --paths "<content/...|workspace/...>"
      ```
      `mgmt-sync.sh push` runs `./hey validate`, commits **only** the listed `--paths` (`git commit --only`), uses a guarded stash for unrelated dirty files, rebases onto `origin/main`, and pushes. **Never** run `git add -A` or unguarded `git stash pop` in the mgmt repo.
-4. **R4 — Skill Discovery & CWD Translation:**
-   List skills with `"$MGMT_DIR/scripts/mgmt-sync.sh" skills` (or `--json`) and read `"$MGMT_DIR/.agents/skills/<slug>/SKILL.md"` (or `"$MGMT_DIR/skills/<slug>/SKILL.md"` if present) on demand (or symlink selected skills into the harness skill directory). Whenever an activated mgmt skill mentions `./hey ...`, `content/...`, or `workspace/...`, translate commands to `"$MGMT_DIR/scripts/mgmt-sync.sh" run ...` and paths to `"$MGMT_DIR/..."`.
+4. **R4 — Skill Discovery, Passive Skills & CWD Translation:**
+   List skills with `"$MGMT_DIR/scripts/mgmt-sync.sh" skills` (or `--json`) and read `"$MGMT_DIR/skills/<slug>/SKILL.md"` (mirrored at `.agents/skills/<slug>` and `.claude/skills/<slug>`) on demand or symlink selected skills into the harness skill directory. Always apply the core passive skills (`where-am-i`, `explanatory-integrity`, `tacit-distill`, `upstream-questions`, `update-task-tree`, `doc-sync-gate`) in desk/bridged turns, translating `./hey ...`, `content/...`, and `workspace/...` references to `"$MGMT_DIR/scripts/mgmt-sync.sh" run ...` and `"$MGMT_DIR/..."`.
 5. **R5 — Sanitization & Canonical Boundaries:**
    - Never copy internal mgmt notes, partner names, or secrets into public/external repos, comments, or PRs.
    - Never print raw `.env` secrets.
@@ -88,7 +88,7 @@ Any agent setting up or operating a cross-repo bridge MUST obey these 5 rules:
 | CWD-independent `hey` CLI | `"$MGMT_DIR/hey"` (auto-exports `HEY_REPO_ROOT="$MGMT_DIR"`) |
 | Team agent rules & conventions | `"$MGMT_DIR/AGENTS.md"` |
 | Desk onboarding / `.env` setup | `"$MGMT_DIR/BOOTSTRAP.md"`, `"$MGMT_DIR/hey" setup status --json` |
-| Shared skill registry | `"$MGMT_DIR/.agents/skills/<slug>/SKILL.md"` (or `"$MGMT_DIR/skills/<slug>/SKILL.md"`) |
+| Shared skill registry | `"$MGMT_DIR/skills/<slug>/SKILL.md"` (mirrored at `.agents/skills/` & `.claude/skills`) |
 | Cross-repo registry & routing | `"$MGMT_DIR/content/vocab/repos.yml"` · `mgmt-sync.sh run repos resolve "<topic>"` |
 | Member profile & repo list | `"$MGMT_DIR/workspace/<member>/profile.md"` · `"$MGMT_DIR/workspace/<member>/repos.yml"` |
 
@@ -131,5 +131,5 @@ Use the active harness's additive local entrypoint and skill path (all excluded 
 
 ### Suggested Skill Groups (Propose Based on Repo)
 
-- **`core` (default for any repo):** `desk-daily`, `update-task-tree`, `where-am-i`, `explanatory-integrity`, `shared-libs`, `upstream-questions`, `tacit-distill`, `long-run-discipline`, `mgmt-principles`
-- **`ops-weekly` (ceremonies, setup & connectors):** `desk-bootstrap`, `desk-weekly`, `desk-connectors`
+- **`core` (default for any repo):** `desk-daily`, `update-task-tree`, `where-am-i`, `explanatory-integrity`, `doc-sync-gate`, `initiative-clarity`, `plain-tech-copy`, `ship-verify-retire`, `shared-libs`, `upstream-questions`, `tacit-distill`, `long-run-discipline`, `mgmt-principles`
+- **`ops-weekly` (ceremonies, setup & connectors):** `desk-bootstrap`, `desk-weekly`, `desk-connectors`, `adversarial-design-review`

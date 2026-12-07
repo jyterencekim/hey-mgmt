@@ -850,8 +850,16 @@ export function validateSkillsRegistry(repoRoot) {
   const claudeSkillsDir = resolve(repoRoot, '.claude', 'skills');
   const agentsSkillsDir = resolve(repoRoot, '.agents', 'skills');
   const usePublic = existsSync(publicSkillsDir);
-  const skillsDir = usePublic ? publicSkillsDir : claudeSkillsDir;
-  const relDir = usePublic ? 'skills' : '.claude/skills';
+  const skillsDir = usePublic
+    ? publicSkillsDir
+    : existsSync(agentsSkillsDir)
+      ? agentsSkillsDir
+      : claudeSkillsDir;
+  const relDir = usePublic
+    ? 'skills'
+    : existsSync(agentsSkillsDir)
+      ? '.agents/skills'
+      : '.claude/skills';
   const warnings = [];
   let checked = 0;
 
@@ -861,7 +869,7 @@ export function validateSkillsRegistry(repoRoot) {
 
   for (const entry of readdirSync(skillsDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
-    if (entry.isSymbolicLink()) continue; // skip external symlinks
+    if (usePublic && entry.isSymbolicLink()) continue; // skip external symlinks in canonical skills/
     const slug = entry.name;
     const skillPath = resolve(skillsDir, slug, 'SKILL.md');
     if (!existsSync(skillPath)) continue;
@@ -909,11 +917,19 @@ export function validateSkillsRegistry(repoRoot) {
     if (appliesWords > 12) {
       warnings.push(`WARN [skill:${slug}] ${relDir}/${slug}/SKILL.md - applies_to is ${appliesWords} words joined (weekly-report cap: <=12)`);
     }
-    if (!existsSync(resolve(agentsSkillsDir, slug))) {
+    if (!existsSync(resolve(agentsSkillsDir, slug, 'SKILL.md'))) {
       warnings.push(`WARN [skill:${slug}] missing .agents/skills/${slug} symlink mirror`);
     }
-    if (usePublic && !existsSync(resolve(claudeSkillsDir, slug))) {
+    if (usePublic && !existsSync(resolve(claudeSkillsDir, slug, 'SKILL.md'))) {
       warnings.push(`WARN [skill:${slug}] missing .claude/skills/${slug} symlink mirror`);
+    }
+  }
+
+  if (usePublic && existsSync(agentsSkillsDir)) {
+    for (const entry of readdirSync(agentsSkillsDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (entry.isSymbolicLink() && !existsSync(resolve(agentsSkillsDir, entry.name))) {
+        warnings.push(`WARN [skill:${entry.name}] broken .agents/skills/${entry.name} symlink`);
+      }
     }
   }
 

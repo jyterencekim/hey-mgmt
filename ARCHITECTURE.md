@@ -44,7 +44,7 @@ These modules add convenience or automation on top of the portable core. Removin
 | Local Mutation API | `apps/api/` | Local HTTP server for board inline edits & pulse | `rm -rf apps/api` |
 | Autonomous Work Runner | `WORKFLOW.md`, `scripts/lib/tracker.mjs`, `scripts/lib/workspace-mgr.mjs` | Symphony-inspired task claiming & agent dispatch | Ignore or remove `work` subcommands |
 | External Activity Runtime | `workspace/fisher/` | Collectors for Slack, Notion, Google Drive, Gmail, Confluence, GitHub | `rm -rf workspace/fisher` |
-| Domain Skills | `.claude/skills/` | Specialized workflows & principles | Delete unused skill folders |
+| Domain Skills | `skills/`, `.agents/skills/`, `.claude/skills` | Specialized & passive workflows across agents | Delete unused skill folders |
 | Local SQLite Catalog | `.hey/catalog.sqlite` | SQL queries over manifest | `rm -rf .hey/` |
 | Local Semantic Index | `.hey/qmd/` | On-device hybrid vector + BM25 search via qmd | `rm -rf .hey/qmd` |
 

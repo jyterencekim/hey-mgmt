@@ -15,12 +15,14 @@ const ENGINE_EXACT_PATHS = new Set([
   'AGENTS.md',
   'BOOTSTRAP.md',
   'CLAUDE.md',
+  'GEMINI.md',
   'ARCHITECTURE.md',
   'WORKFLOW.md',
 ]);
 
 const ENGINE_PREFIXES = [
   'scripts/',
+  'skills/',
   '.agents/',
   '.claude/',
   '.githooks/',
@@ -211,6 +213,25 @@ function readPackageVersions(rawText) {
   }
 }
 
+function isTeamOwnedCustomSkill(root, relPath, upstreamTree) {
+  const m = relPath.match(/^(?:skills|\.agents\/skills)\/([^/]+)(?:\/|$)/);
+  if (!m) return false;
+  const slug = m[1];
+  for (const upPath of upstreamTree.keys()) {
+    if (upPath.startsWith(`skills/${slug}/`) || upPath === `.agents/skills/${slug}`) {
+      return false;
+    }
+  }
+  const skillMd = resolve(root, 'skills', slug, 'SKILL.md');
+  if (!existsSync(skillMd)) return false;
+  const raw = readFileSync(skillMd, 'utf8');
+  const fm = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!fm) return false;
+  const ownerMatch = fm[1].match(/^owner:\s*(.+)$/m);
+  const owner = ownerMatch?.[1]?.trim().replace(/^['"]|['"]$/g, '') ?? '';
+  return Boolean(owner && owner !== 'team');
+}
+
 function parsePorcelainPaths(statusOut) {
   const paths = [];
   for (const line of String(statusOut ?? '').split(/\r?\n/)) {
@@ -291,7 +312,7 @@ export function syncUpstreamEngine(repoRoot, options = {}) {
     }
   }
   for (const path of headTree.keys()) {
-    if (!upstreamTree.has(path)) {
+    if (!upstreamTree.has(path) && !isTeamOwnedCustomSkill(root, path, upstreamTree)) {
       deleted.push(path);
     }
   }
@@ -321,6 +342,15 @@ export function syncUpstreamEngine(repoRoot, options = {}) {
     : '';
   const toCheckout = [...added, ...modified];
 
+  for (const delPath of deleted) {
+    rmSync(resolve(root, delPath), { recursive: true, force: true });
+  }
+  // If .claude/skills was previously a directory of symlinks and upstream now ships it as a symlink,
+  // ensure any leftover directory at .claude/skills is removed before git checkout.
+  if (toCheckout.includes('.claude/skills') && existsSync(resolve(root, '.claude', 'skills'))) {
+    rmSync(resolve(root, '.claude', 'skills'), { recursive: true, force: true });
+  }
+
   if (toCheckout.length > 0) {
     const chunkSize = 200;
     for (let i = 0; i < toCheckout.length; i += chunkSize) {
@@ -335,10 +365,6 @@ export function syncUpstreamEngine(repoRoot, options = {}) {
   }
   if (toCheckout.includes('package.json')) {
     writeFileSync(resolve(root, 'package.json'), mergePackageJsonContent(localPkgRaw, upstreamPkgRaw), 'utf8');
-  }
-
-  for (const delPath of deleted) {
-    rmSync(resolve(root, delPath), { force: true });
   }
 
   const allTouched = [...toCheckout, ...deleted];

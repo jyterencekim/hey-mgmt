@@ -369,11 +369,14 @@ export function discoverEncodingTargets(mgmtRoot) {
 
   // 2. Owned skills
   const publicSkills = join(mgmtRoot, 'skills');
+  const agentsSkills = join(mgmtRoot, '.agents/skills');
   const claudeSkills = join(mgmtRoot, '.claude/skills');
-  const skillsDir = existsSync(publicSkills) ? publicSkills : claudeSkills;
+  const usePublicSkills = existsSync(publicSkills);
+  const skillsDir = usePublicSkills ? publicSkills : existsSync(agentsSkills) ? agentsSkills : claudeSkills;
   if (existsSync(skillsDir)) {
     for (const entry of readdirSync(skillsDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
+      if (usePublicSkills && entry.isSymbolicLink()) continue;
+      if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
       const skillPath = join(skillsDir, entry.name, 'SKILL.md');
       if (!existsSync(skillPath)) continue;
       const raw = readFileSync(skillPath, 'utf8');

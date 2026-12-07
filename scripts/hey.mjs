@@ -52,6 +52,7 @@ import {
   runFocusSwap,
   runFocusUnfold,
 } from './lib/focus-locus.mjs';
+import { validateSkillsRegistry } from './lib/tacit.mjs';
 
 // Load .env files for member identity and external integration credentials
 for (const envPath of [
@@ -173,6 +174,12 @@ program
     const result = validateRepository(repoRoot);
     printValidation(result.report);
     if (!result.report.ok) process.exitCode = 1;
+
+    {
+      const sr = validateSkillsRegistry(repoRoot);
+      console.log(`skills-registry: ${sr.checked} owned skill(s) checked, ${sr.warnings.length} warning(s)`);
+      for (const w of sr.warnings) console.log(w);
+    }
 
     // Optional: Codex adapters (.agents/skills/*/SKILL.md) check if scripts/codex-skill-sync.py exists
     const codexSyncScript = resolve(repoRoot, 'scripts', 'codex-skill-sync.py');

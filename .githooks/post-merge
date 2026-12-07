@@ -3,6 +3,16 @@
 # Activate via: git config core.hooksPath .githooks
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
-if [ -x "$REPO_ROOT/.claude/hooks/inbox-check.sh" ]; then
-  "$REPO_ROOT/.claude/hooks/inbox-check.sh"
+MEMBER="${MEMBER:-}"
+if [ -z "$MEMBER" ] && [ -f "$REPO_ROOT/.env" ]; then
+  MEMBER="$(grep '^MEMBER=' "$REPO_ROOT/.env" 2>/dev/null | head -1 | cut -d= -f2 || true)"
 fi
+if [ -n "$MEMBER" ] && command -v node >/dev/null 2>&1; then
+  shopt -s nullglob
+  open_items=("$REPO_ROOT/workspace/$MEMBER/inbox/open/"*.json)
+  shopt -u nullglob
+  if [ "${#open_items[@]}" -gt 0 ]; then
+    HEY_REPO_ROOT="$REPO_ROOT" node "$REPO_ROOT/scripts/hey.mjs" inbox list --workspace "$MEMBER" --status open || true
+  fi
+fi
+exit 0
