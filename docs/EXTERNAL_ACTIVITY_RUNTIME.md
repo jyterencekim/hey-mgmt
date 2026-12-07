@@ -28,7 +28,7 @@ Best for solo desks or lightweight teams that do not want background schedules:
 
 1. Configure your connectors (`agent-mcp` or `api-token`) once via `./hey connector configure`.
 2. Whenever a member opens their work desk (`desk-daily` `open` mode, e.g., *"Let's start the day"*), the agent runs `./hey connector status --json`.
-3. Any enabled connector with `"stale": true` (default threshold: `> 120` minutes since `last_polled_at`) triggers a one-shot catch-up pass (`FISHER_ACTIVITY_BATCH_NO_GIT_SYNC=1 ./hey activity poll <source>` or MCP fetch + `./hey activity push-events --stdin`) before compiling today's morning brief.
+3. Any enabled `local_runnable` connector with `"stale": true` (default threshold: `> 120` minutes since `last_polled_at`) triggers a one-shot catch-up pass (`FISHER_ACTIVITY_BATCH_NO_GIT_SYNC=1 ./hey activity poll <source>` or MCP fetch + `./hey activity push-events --stdin`) before compiling today's morning brief. Shared-host sources (`execution_owner: "shared-host"`) sync via local-only git pull/push rather than laptop polling.
 
 ### Topology 2 — Laptop AI Agent-Managed Cron (Default Without Dedicated Host)
 
@@ -170,7 +170,13 @@ Use this for unattended polling (`./hey activity poll <source>`) or headless cro
   ./hey connector configure notion --mode api-token --databases "<32-char-db-id>"
   ./hey connector test notion --json
   ```
-  For Gmail + Google Docs meeting imports, configure `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, and `GMAIL_REFRESH_TOKEN` via `--set-env` and run `./hey connector test gmail --json`.
+  For Gmail + Google Docs meeting imports:
+  ```bash
+  ./hey connector configure gmail --mode api-token --set-env GMAIL_CLIENT_ID=... --set-env GMAIL_CLIENT_SECRET=...
+  ./hey connector gmail oauth-url --json
+  ./hey connector gmail oauth-exchange --code "<auth-code>" --json
+  ./hey connector test gmail --json
+  ```
 
 ---
 

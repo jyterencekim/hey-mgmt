@@ -12,14 +12,21 @@ export const CRON_JOB_CATALOG = {
     title: 'External Activity Sync & Reflection',
     default_cron: '*/30 9-19 * * 1-5',
     default_cooldown_minutes: 20,
-    description: 'Incrementally collect enabled external sources (via API collectors or host-agent MCP), classify/reflect updates, and commit workspace changes.',
+    description: 'Incrementally collect locally runnable external sources (via API collectors or host-agent MCP), classify/reflect updates, and commit workspace changes.',
   },
   'desk-morning-prep': {
     id: 'desk-morning-prep',
     title: 'Morning Desk Briefing & Catch-Up',
     default_cron: '20 8 * * 1-5',
     default_cooldown_minutes: 120,
-    description: 'Pull latest repo changes, catch up stale connectors, rebuild local index/DB, and write today’s Loop Control digest into workspace/<member>/logs/YYYY-MM-DD.md.',
+    description: 'Pull latest repo changes, catch up locally runnable stale connectors, rebuild local index/DB, and write today’s Loop Control digest into workspace/<member>/logs/YYYY-MM-DD.md.',
+  },
+  'desk-midday-compass': {
+    id: 'desk-midday-compass',
+    title: 'Afternoon Timeline Compass (Conditional)',
+    default_cron: '30 16 * * 1-5',
+    default_cooldown_minutes: 180,
+    description: 'Check today’s ## Plan and weekly iteration progress at 16:30; stay silent if on track, or surface top B=2 timeline anchors via ./hey where when ## Plan is empty or untouched.',
   },
   'desk-evening-scaffold': {
     id: 'desk-evening-scaffold',
@@ -74,15 +81,17 @@ export function renderCronJob(repoRoot, options = {}) {
   }
 
   const env = parseEnvFile(resolve(root, '.env'));
-  const member = String(options.member || env.MEMBER || process.env.MEMBER || 'alice').trim().toLowerCase();
+  const resolvedMember = String(options.member || env.MEMBER || process.env.MEMBER || '').trim().toLowerCase();
+  const member = resolvedMember || '<member>';
   const tz = String(options.tz || Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul').trim();
   const cron = String(options.schedule || def.default_cron).trim();
   const cronWithTz = `CRON_TZ=${tz} ${cron}`;
 
-  const connectorStatus = inspectConnectorsStatus(root);
+  const connectorStatus = options.connectorStatus ?? inspectConnectorsStatus(root);
   const enabled = connectorStatus.connectors.filter((c) => c.enabled);
-  const apiSources = enabled.filter((c) => c.mode === 'api-token').map((c) => c.source);
+  const apiSources = enabled.filter((c) => c.mode === 'api-token' && c.local_runnable !== false).map((c) => c.source);
   const mcpSources = enabled.filter((c) => c.mode === 'agent-mcp').map((c) => c.source);
+  const sharedSources = enabled.filter((c) => c.execution_owner === 'shared-host').map((c) => c.source);
 
   const steps = [];
   steps.push(
@@ -92,9 +101,14 @@ export function renderCronJob(repoRoot, options = {}) {
   );
 
   if (jobId === 'activity-sync') {
+    if (sharedSources.length > 0) {
+      steps.push(
+        `   Note: Shared-host sources (${sharedSources.join(', ')}) are collected on the shared host; skip polling them locally unless local credentials exist.`,
+      );
+    }
     if (apiSources.length > 0) {
       steps.push(
-        `2. Poll enabled API connectors (${apiSources.join(', ')}):`,
+        `2. Poll locally runnable API connectors (${apiSources.join(', ')}):`,
         ...apiSources.map((src) => `   \`HEY_REPO_ROOT="${root}" FISHER_ACTIVITY_BATCH_NO_GIT_SYNC=1 ./hey activity poll ${src}\``),
       );
     }
@@ -104,21 +118,27 @@ export function renderCronJob(repoRoot, options = {}) {
         `   \`HEY_REPO_ROOT="${root}" ./hey activity push-events --stdin --owner ${member} --json\``,
       );
     }
-    if (enabled.length === 0) {
-      steps.push('2. Check `./hey connector status --json`; if no connectors are enabled yet, skip collection and continue to completion.');
+    if (apiSources.length === 0 && mcpSources.length === 0) {
+      steps.push('2. Check `./hey connector status --json`; if no local or MCP connectors are enabled, skip local polling and continue.');
     }
     steps.push(
-      '3. Run `HEY_REPO_ROOT="' + root + '" ./hey activity prepare-candidates` (or classify new recent events), classify unmatched items (`match` | `distill` | `skip` + reflection `promote` | `observe` | `filter`), and apply via `./hey activity finalize-reflections --data \'{...}\'`.',
+      '3. If new local events were pushed/polled, run `HEY_REPO_ROOT="' + root + '" ./hey activity prepare-candidates`, classify unmatched items (`match` | `distill` | `skip` + reflection `promote` | `observe` | `filter`), and apply via `./hey activity finalize-reflections --data \'{...}\'`.',
       '4. Run `HEY_REPO_ROOT="' + root + `" ./hey cron complete --job ${jobId} --status ok --json\`.`,
       '5. Run `HEY_REPO_ROOT="' + root + '" ./hey validate`; commit and push only modified `workspace/` and `content/` files if clean.',
     );
   } else if (jobId === 'desk-morning-prep') {
     steps.push(
-      '2. Run `HEY_REPO_ROOT="' + root + '" ./hey connector status --json`; if any enabled connector is marked `"stale": true`, run one catch-up pass (`./hey activity poll <source>` for `api-token`, or MCP fetch + `./hey activity push-events --stdin` for `agent-mcp`).',
+      '2. Run `HEY_REPO_ROOT="' + root + '" ./hey connector status --json`; if any `local_runnable` connector is marked `"stale": true`, run one catch-up pass (`./hey activity poll <source>` for `api-token`, or MCP fetch + `./hey activity push-events --stdin` for `agent-mcp`).',
       '3. Run `HEY_REPO_ROOT="' + root + `" ./hey index build && HEY_REPO_ROOT="${root}" ./hey db build\`.`,
       '4. Run `HEY_REPO_ROOT="' + root + `" ./hey loop digest --member ${member} --record\`.`,
       '5. Run `HEY_REPO_ROOT="' + root + `" ./hey cron complete --job ${jobId} --status ok --json\`.`,
       `6. Stage \`workspace/${member}/logs/\` only, commit ("digest: morning ${member}") if changed, and push to origin.`,
+    );
+  } else if (jobId === 'desk-midday-compass') {
+    steps.push(
+      `2. Check \`workspace/${member}/logs/YYYY-MM-DD.md\` (today's \`## Plan\`) and run \`HEY_REPO_ROOT="${root}" ./hey where --member ${member} --json\`.`,
+      `3. If \`## Plan\` already has open or completed anchors and work is on track, run \`HEY_REPO_ROOT="${root}" ./hey cron complete --job ${jobId} --status ok --summary "on-track" --json\` and stop silently with zero chat noise.`,
+      `4. If \`## Plan\` is empty or untouched, surface the top B=2 timeline anchors from \`./hey where --member ${member} --json\` (and offer \`./hey where --member ${member} --plan-add "..."\`), then run \`HEY_REPO_ROOT="${root}" ./hey cron complete --job ${jobId} --status ok --summary "reminded" --json\`.`,
     );
   } else if (jobId === 'desk-evening-scaffold') {
     steps.push(
@@ -145,7 +165,12 @@ export function renderCronJob(repoRoot, options = {}) {
     cron,
     cron_with_tz: cronWithTz,
     cwd: root,
-    enabled_connectors: enabled.map((c) => ({ source: c.source, mode: c.mode })),
+    enabled_connectors: enabled.map((c) => ({
+      source: c.source,
+      mode: c.mode,
+      execution_owner: c.execution_owner,
+      local_runnable: c.local_runnable,
+    })),
     prompt,
     agent_registration_guide: {
       rule: 'Register via your AI agent native scheduler (NEVER use OS launchd or crontab).',
@@ -157,6 +182,29 @@ export function renderCronJob(repoRoot, options = {}) {
       },
     },
   };
+}
+
+function detectRemoteDefaultBranch(root) {
+  try {
+    const ref = execFileSync('git', ['-C', root, 'symbolic-ref', 'refs/remotes/origin/HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    const match = ref.match(/^refs\/remotes\/origin\/(.+)$/);
+    if (match?.[1]) return match[1];
+  } catch {
+    // Fallback to current branch or 'main'
+  }
+  try {
+    const branch = execFileSync('git', ['-C', root, 'rev-parse', '--abbrev-ref', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (branch && branch !== 'HEAD') return branch;
+  } catch {
+    // Fallback
+  }
+  return 'main';
 }
 
 export function preflightCronJob(repoRoot, options = {}) {
@@ -179,7 +227,8 @@ export function preflightCronJob(repoRoot, options = {}) {
         .split(/\r?\n/)
         .includes('origin');
       if (hasOrigin) {
-        execFileSync('git', ['-C', root, 'pull', '--rebase', '--autostash', 'origin', 'main'], {
+        const defaultBranch = detectRemoteDefaultBranch(root);
+        execFileSync('git', ['-C', root, 'pull', '--rebase', '--autostash', 'origin', defaultBranch], {
           stdio: 'ignore',
           timeout: 15000,
           env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },

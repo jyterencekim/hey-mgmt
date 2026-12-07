@@ -34,7 +34,10 @@ describe('desk-cron', () => {
 
   it('lists standard jobs and renders stateless CRON_TZ prompts without OS daemons', () => {
     const jobs = listCronJobs();
-    assert.deepEqual(jobs.map((j) => j.id), ['activity-sync', 'desk-morning-prep', 'desk-evening-scaffold']);
+    assert.deepEqual(
+      jobs.map((j) => j.id),
+      ['activity-sync', 'desk-morning-prep', 'desk-midday-compass', 'desk-evening-scaffold'],
+    );
 
     configureConnector(tmpRoot, 'github', { mode: 'api-token', enabled: true, repos: 'acme/api' });
     configureConnector(tmpRoot, 'drive', { mode: 'agent-mcp', enabled: true, folders: 'fld-1' });
@@ -45,6 +48,36 @@ describe('desk-cron', () => {
     assert.match(rendered.prompt, /activity poll github/);
     assert.match(rendered.prompt, /activity push-events --stdin/);
     assert.match(rendered.prompt, /Do NOT install or edit OS `launchd` or `crontab`/);
+
+    const compass = renderCronJob(tmpRoot, { job: 'desk-midday-compass', tz: 'Asia/Seoul' });
+    assert.equal(compass.cron, '30 16 * * 1-5');
+    assert.match(compass.prompt, /\.\/hey where --member mina --json/);
+    assert.match(compass.prompt, /workspace\/mina\/logs\/YYYY-MM-DD\.md/);
+    assert.doesNotMatch(compass.prompt, /concierge/);
+  });
+
+  it('uses <member> placeholder when MEMBER is unset and excludes non-local_runnable apiSources', () => {
+    write(resolve(tmpRoot, '.env'), 'LANGUAGE=en\n');
+    const prevMember = process.env.MEMBER;
+    delete process.env.MEMBER;
+    try {
+      const rendered = renderCronJob(tmpRoot, {
+        job: 'activity-sync',
+        tz: 'UTC',
+        connectorStatus: {
+          connectors: [
+            { source: 'slack', enabled: true, mode: 'api-token', execution_owner: 'shared-host', local_runnable: false },
+            { source: 'github', enabled: true, mode: 'api-token', execution_owner: 'local', local_runnable: true },
+          ],
+        },
+      });
+      assert.equal(rendered.member, '<member>');
+      assert.doesNotMatch(rendered.prompt, /activity poll slack/);
+      assert.match(rendered.prompt, /activity poll github/);
+      assert.match(rendered.prompt, /Shared-host sources \(slack\)/);
+    } finally {
+      if (prevMember !== undefined) process.env.MEMBER = prevMember;
+    }
   });
 
   it('enforces lock and cooldown via preflightCronJob and completeCronJob', () => {
