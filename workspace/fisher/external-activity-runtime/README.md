@@ -1,6 +1,6 @@
 # External Activity Runtime
 
-> **Note:** Collector libraries in this directory power both **laptop-only execution** (`./hey activity poll <source>`, `./hey cron render`) and an **optional always-on Hermes host**. See [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](../../../docs/EXTERNAL_ACTIVITY_RUNTIME.md) for both topologies.
+> **Note:** Collector libraries in this directory power both **laptop-only execution** (`./hey activity poll <source>`, `./hey cron render`) and **optional shared runners** (GitHub Actions, Linux VM cron, or Hermes). See [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](../../../docs/EXTERNAL_ACTIVITY_RUNTIME.md) and [`docs/recipes/README.md`](../../../docs/recipes/README.md).
 
 Collector libraries used by the `hey activity poll <source>` CLI command.
 
@@ -22,7 +22,7 @@ When running Hermes on a shared host, free-form Slack conversation belongs to th
 ## Member Inbox Notifications
 
 `node workspace/fisher/external-activity-runtime/inbox-slack.mjs notify` posts newly observed inbox items to
-`#hey-mgmt-internal`. It sends at most one message per member per run, mentions
+your configured Slack channel. It sends at most one message per member per run, mentions
 that member, and adds Ack/Discard buttons to each item. Delivery state lives in
 `.runtime/inbox-notify-state.json`; only successfully posted items are marked,
 and overflow is left for the next run.
@@ -58,9 +58,9 @@ action block in the original threaded message and adds a `white_check_mark`
 reaction. A failed/forbidden Ack leaves Slack untouched; an update or reaction
 failure is reported ephemerally without rolling back the already-completed inbox
 operation. The bot needs Slack `reactions:write` permission to add the emoji.
-Return the command's `text` as an ephemeral Slack response. The checked-in
-schedule and operator prompt are in
-[`../inbox-slack-cron.md`](../inbox-slack-cron.md).
+Return the command's `text` as an ephemeral Slack response. For full shared-runner
+setup and Hermes `cron` examples, see
+[`docs/recipes/hermes-shared-runner-advanced.md`](../../../docs/recipes/hermes-shared-runner-advanced.md).
 
 ## Local Testing
 

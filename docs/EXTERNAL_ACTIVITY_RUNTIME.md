@@ -63,6 +63,12 @@ Teams running their own always-on runner (cloud VM, container, CI cron, or custo
 | Optional chat Q&A or digest delivery | Team's own chat bot or webhook calling `./hey search --include-knowledge` / `./hey loop digest` |
 | Canonical mutations | `node scripts/hey.mjs activity *` |
 
+#### Shared Runner Recipes (Basic vs. Advanced)
+
+- [`docs/recipes/README.md`](recipes/README.md) — Overview and selection table
+- **Basic:** [`docs/recipes/shared-runner-basic.md`](recipes/shared-runner-basic.md) — Stateless scheduled sync via GitHub Actions or Linux VM/container cron (zero bot gateways)
+- **Advanced:** [`docs/recipes/hermes-shared-runner-advanced.md`](recipes/hermes-shared-runner-advanced.md) — 24/7 conversational Slack bot, interactive inbox buttons, and scheduled AI reflection using `hey-mgmt`'s built-in Hermes adapter
+
 #### Scheduled maintenance (shared runner)
 
 - Run `node scripts/hey.mjs activity auto-compact-knowledge` daily to pull `main` and compact `workspace/fisher/knowledge/*.jsonl` when thresholds in `content/policies/external-activity.yml` are met.
