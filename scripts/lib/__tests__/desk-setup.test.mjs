@@ -1,9 +1,19 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { applySetup, inspectSetupStatus, parseEnvFile, upsertEnvVariables } from '../desk-setup.mjs';
+import {
+  applySetup,
+  buildSetupWizardSpec,
+  inspectGitRemotes,
+  inspectSetupStatus,
+  isUpstreamTemplateRemote,
+  parseEnvFile,
+  rehomeGitRemotes,
+  upsertEnvVariables,
+} from '../desk-setup.mjs';
 
 let sandboxDir;
 
@@ -254,5 +264,59 @@ describe('desk-setup', () => {
     assert.deepEqual(noEnvJoin.env_updated_keys, []);
     assert.equal(parseEnvFile(resolve(repo, '.env')).MEMBER, 'liam');
     assert.match(noEnvJoin.bridge_prompt.doc_ref, /CROSS_REPO_BRIDGE\.md$/);
+  });
+
+  it('detects upstream hey-mgmt template remote, re-homes safely, blocks upstream push, and builds 5-stage wizard spec', () => {
+    assert.equal(isUpstreamTemplateRemote('https://github.com/jyterencekim/hey-mgmt.git'), true);
+    assert.equal(isUpstreamTemplateRemote('git@github.com:jyterencekim/hey-mgmt.git'), true);
+    assert.equal(isUpstreamTemplateRemote('git@github.com:acme/acme-mgmt.git'), false);
+
+    const repo = resolve(sandboxDir, 'orbit-mgmt');
+    buildStarterFixture(repo);
+    execFileSync('git', ['init', '-b', 'main', repo], { stdio: 'ignore' });
+    execFileSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/jyterencekim/hey-mgmt.git'], { stdio: 'ignore' });
+
+    const wizardBefore = buildSetupWizardSpec(repo, { scanParent: false });
+    assert.equal(wizardBefore.wizard_version, 1);
+    assert.equal(wizardBefore.entry_mode, 'init');
+    assert.equal(wizardBefore.preflight.needs_rehome, true);
+    assert.equal(wizardBefore.stages.length, 5);
+    assert.equal(wizardBefore.stages[0].stage, 1);
+    assert.equal(wizardBefore.stages[4].stage, 5);
+
+    // Safeguard: even before re-homing, syncReposVocab never writes org jyterencekim into a cloned team repo
+    const preRehomeApply = applySetup(repo, {
+      mode: 'init',
+      member: 'hana',
+      lang: 'ko',
+      tone: 'balanced',
+      tz: 'Asia/Seoul',
+      pruneStarters: true,
+      scanSiblings: false,
+      runUpgrade: false,
+    });
+    assert.equal(preRehomeApply.ok, true);
+    assert.doesNotMatch(readFileSync(resolve(repo, 'content', 'vocab', 'repos.yml'), 'utf8'), /jyterencekim/);
+
+    // Re-home to local-only first: origin removed, upstream pushurl=DISABLED
+    const localRehome = rehomeGitRemotes(repo, { localOnly: true });
+    assert.equal(localRehome.mode, 'local-only');
+    assert.equal(localRehome.remotes.origin_url, null);
+    assert.equal(localRehome.remotes.upstream_url, 'https://github.com/jyterencekim/hey-mgmt.git');
+    assert.equal(localRehome.remotes.upstream_push_url, 'DISABLED');
+    assert.equal(localRehome.teammate_join_prompt, null);
+
+    // Re-home to team origin: origin set, upstream stays DISABLED, prompts populated
+    const teamRehome = rehomeGitRemotes(repo, { origin: 'git@github.com:orbit-labs/orbit-mgmt.git' });
+    assert.equal(teamRehome.mode, 'custom-origin');
+    assert.equal(teamRehome.remotes.origin_url, 'git@github.com:orbit-labs/orbit-mgmt.git');
+    assert.equal(teamRehome.remotes.upstream_push_url, 'DISABLED');
+    assert.equal(teamRehome.remotes.needs_rehome, false);
+    assert.match(teamRehome.teammate_join_prompt.ko, /orbit-labs\/orbit-mgmt\.git/);
+    assert.match(teamRehome.bridge_prompt.doc_ref, /^https:\/\/github\.com\/orbit-labs\/orbit-mgmt\/blob\/main\/docs\/CROSS_REPO_BRIDGE\.md$/);
+
+    const remotesAfter = inspectGitRemotes(repo);
+    assert.equal(remotesAfter.needs_rehome, false);
+    assert.equal(remotesAfter.upstream_push_url, 'DISABLED');
   });
 });

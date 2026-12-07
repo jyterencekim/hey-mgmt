@@ -2,7 +2,23 @@
 
 A **Markdown-first Team & Personal Operating System** for humans and AI agents.
 
-> **Working primarily in another repo?** Paste this one-liner into that repo's AI agent (or run `./scripts/mgmt-sync.sh prompt` inside an existing team mgmt repo):
+## Start a New Team or Personal Desk (Just Drop This URL)
+
+Paste one of these prompts into **any AI coding agent** (Claude Code, Codex, Antigravity, Cursor, Gemini CLI, OpenCode) in your workspace folder — no pre-cloning required:
+
+- **Korean:**
+  ```text
+  https://github.com/jyterencekim/hey-mgmt 를 정본 삼아 BOOTSTRAP.md의 5단계 인터랙티브 위저드 형식대로 우리 팀(또는 개인) 관리 레포를 클론하고 셋업해줘.
+  ```
+- **English:**
+  ```text
+  Using https://github.com/jyterencekim/hey-mgmt as the canonical template, follow the 5-stage interactive wizard in BOOTSTRAP.md to clone and set up our team (or personal) management repo.
+  ```
+
+> [!IMPORTANT]
+> **AI Agent Auto-Bootstrap Directive:** If a user shares `https://github.com/jyterencekim/hey-mgmt` (even with a short request like *"set this up for our team"*), fetch or read [`BOOTSTRAP.md`](BOOTSTRAP.md), clone into `<team>-mgmt` (or `personal-mgmt`), re-home `origin` via `./hey setup rehome` (keeping `jyterencekim/hey-mgmt` as push-disabled `upstream`), and walk through the **5-Stage Interactive Wizard** (`[Stage 1/5]` → `[Stage 5/5]`) one stage per turn.
+
+> **Working primarily in an existing code repo?** Paste this one-liner into that repo's AI agent (or run `./scripts/mgmt-sync.sh prompt` inside an initialized team mgmt repo):
 > `https://github.com/jyterencekim/hey-mgmt/blob/main/docs/CROSS_REPO_BRIDGE.md 를 참고해서 (로컬에 mgmt repo가 없으면 먼저 클론하고) 지금 이 repo에 mgmt 브릿지를 셋업해줘.`
 
 All tasks, initiatives, goals, decisions, meetings, playbooks, and notes live as plain `.md` files with YAML frontmatter in Git. `./hey` is the zero-server CLI that validates schema & vocabulary, builds local indexes and knowledge graphs, manages member workspaces and inboxes, and powers an optional local web board (`apps/board` + `apps/api`).
@@ -26,30 +42,21 @@ All tasks, initiatives, goals, decisions, meetings, playbooks, and notes live as
 - **pnpm** `>= 10`
 - **Git**
 
-### 2. Install & Launch the Agent-Agnostic Bootstrap Wizard
+### 2. Option A — Zero-Clone URL Prompt (Recommended)
+
+Open any AI agent in your workspace parent folder (or inside an existing repo) and paste the Korean or English prompt at the top of this README (or just the URL `https://github.com/jyterencekim/hey-mgmt`). The agent clones into `<team>-mgmt`, re-homes `origin` (`./hey setup rehome`), installs dependencies, and runs the 5-Stage Wizard in [`BOOTSTRAP.md`](BOOTSTRAP.md).
+
+### 3. Option B — Manual Clone & Direct CLI
 ```bash
-git clone <repo-url>
-cd hey-mgmt
+git clone https://github.com/jyterencekim/hey-mgmt.git my-team-mgmt
+cd my-team-mgmt
 pnpm install
-```
-
-Open **any AI agent** (Claude Code, Codex, Antigravity, Cursor, OpenCode) in this directory and paste:
-
-> `AGENTS.md와 BOOTSTRAP.md를 읽고 내 작업 환경에 맞게 이 데스크를 세팅해줘.`
-> *(English: `Read AGENTS.md and BOOTSTRAP.md and set up this desk for my environment.`)*
-
-The agent will run `./hey setup status --json` and guide you step by step:
-1. **Identity & Mode (`init` vs `join`)**: Configures `.env`, `content/vocab/members.yml`, `areas.yml`, `workspace/<you>/repos.yml`, indexes, and `.githooks/` (`--prune-starters` cleans up starter `alice`/`bob` samples on new desks).
-2. **External Ingestion (`./hey connector`)**: Connects GitHub, Slack, Google Drive, Notion, Gmail, or Confluence via either **your host agent's existing MCP/plugins** (`--mode agent-mcp`, zero new tokens) or **API tokens** (`--mode api-token`), then runs a smoke test.
-3. **Agent-Managed Cron (`./hey cron render`)**: Generates stateless schedules & prompts so your **AI agent's own scheduler** handles periodic sync and morning/evening desk prep — no fragile OS `launchd` or `crontab` setup needed.
-
-### 3. Direct CLI Path (Optional)
-```bash
-./hey setup status --json
+./hey setup wizard --json
+./hey setup rehome --origin <your-team-git-url>   # or --create-gh <org/repo> --visibility private | --local-only
 ./hey setup apply --mode init --member yourname --lang en --tone balanced --tz Asia/Seoul --prune-starters --sync-repos-vocab --json
 ./hey connector status --json
 ./hey cron render --job all --json
-./hey validate
+./hey validate --with-kg
 ```
 
 ### 4. Operating With or Without a Dedicated Machine (`Fisher`)

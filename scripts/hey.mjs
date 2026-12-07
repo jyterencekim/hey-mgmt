@@ -3295,6 +3295,8 @@ setupCmd
   .option('--sync-repos-vocab', 'Sync content/vocab/repos.yml with repo name, siblings, and prune placeholders')
   .option('--no-sync-repos-vocab', 'Skip syncing content/vocab/repos.yml')
   .option('--no-repos-scan', 'Skip auto-generating workspace/<member>/repos.yml')
+  .option('--origin <url>', 'Re-home origin remote to team repo URL (moving hey-mgmt template to push-disabled upstream)')
+  .option('--local-only', 'Re-home hey-mgmt template to push-disabled upstream and remove origin')
   .option('--no-env', 'Skip updating .env during apply')
   .option('--no-upgrade', 'Skip building index/catalog/kg during apply')
   .option('--json', 'Output JSON')
@@ -3311,6 +3313,8 @@ setupCmd
         areas: options.areas,
         pruneStarters: Boolean(options.pruneStarters),
         syncReposVocab: options.syncReposVocab,
+        origin: options.origin,
+        localOnly: Boolean(options.localOnly),
         scanSiblings: options.reposScan !== false,
         updateEnv: options.env !== false,
         runUpgrade: options.upgrade !== false,
@@ -3326,6 +3330,59 @@ setupCmd
     } catch (error) {
       console.error(`Setup apply failed: ${error.message}`);
       process.exitCode = 1;
+    }
+  });
+
+setupCmd
+  .command('rehome')
+  .description('Rename hey-mgmt template origin to push-disabled upstream and bind team origin (or local-only)')
+  .option('--origin <url>', 'Team repository Git URL to set as origin')
+  .option('--local-only', 'Keep local-only without an origin remote')
+  .option('--create-gh <repo>', 'Create a new GitHub repo (e.g. my-org/team-mgmt) via gh CLI and bind as origin')
+  .option('--visibility <vis>', 'GitHub repo visibility for --create-gh: private | public', 'private')
+  .option('--upstream-name <name>', 'Remote name for the read-only hey-mgmt template', 'upstream')
+  .option('--json', 'Output JSON')
+  .action(async (options) => {
+    try {
+      const { rehomeGitRemotes } = await import('./lib/desk-setup.mjs');
+      const result = rehomeGitRemotes(repoRoot, {
+        origin: options.origin,
+        localOnly: Boolean(options.localOnly),
+        createGh: options.createGh,
+        visibility: options.visibility,
+        upstreamName: options.upstreamName,
+      });
+      if (options.json) {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
+      console.log(`Git remotes re-homed (${result.mode})`);
+      console.log(`  origin: ${result.remotes.origin_url || '(none / local-only)'}`);
+      console.log(`  ${result.upstream_name}: ${result.remotes.upstream_url || '(none)'} (push=${result.remotes.upstream_push_url || 'n/a'})`);
+    } catch (error) {
+      console.error(`Setup rehome failed: ${error.message}`);
+      process.exitCode = 1;
+    }
+  });
+
+setupCmd
+  .command('wizard')
+  .description('Print the standardized 5-stage interactive setup wizard spec and detected defaults')
+  .option('--no-scan', 'Skip scanning parent directory for sibling git repos')
+  .option('--json', 'Output JSON')
+  .action(async (options) => {
+    const { buildSetupWizardSpec } = await import('./lib/desk-setup.mjs');
+    const spec = buildSetupWizardSpec(repoRoot, {
+      scanParent: options.scan !== false,
+      skipRemoteCheck: true,
+    });
+    if (options.json) {
+      console.log(JSON.stringify(spec, null, 2));
+      return;
+    }
+    console.log(`hey-mgmt 5-Stage Setup Wizard (mode=${spec.entry_mode}, needs_rehome=${spec.preflight.needs_rehome})`);
+    for (const st of spec.stages) {
+      console.log(`  [Stage ${st.stage}/5] ${st.title}`);
     }
   });
 

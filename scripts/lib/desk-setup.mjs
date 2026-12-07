@@ -18,6 +18,56 @@ import { isValidTimeZone, resolveRepoTimezone } from './timezone.mjs';
 
 const SYSTEM_MEMBERS = new Set(['team', 'fisher', 'agent']);
 const STARTER_MEMBERS = new Set(['alice', 'bob']);
+export const UPSTREAM_TEMPLATE_URL = 'https://github.com/jyterencekim/hey-mgmt';
+
+export function isUpstreamTemplateRemote(remote) {
+  const raw = String(remote ?? '').trim();
+  if (!raw) return false;
+  const normalized = normalizeRemoteBrowseBase(raw);
+  if (normalized) {
+    return /^https?:\/\/github\.com\/jyterencekim\/hey-mgmt$/i.test(normalized);
+  }
+  return /jyterencekim\/hey-mgmt(?:\.git)?\/?$/i.test(raw);
+}
+
+export function inspectGitRemotes(repoRoot) {
+  const root = resolve(repoRoot ?? process.cwd());
+  if (!existsSync(resolve(root, '.git'))) {
+    return {
+      is_git_repo: false,
+      branch: null,
+      origin_url: null,
+      origin_push_url: null,
+      upstream_url: null,
+      upstream_push_url: null,
+      origin_is_upstream_template: false,
+      needs_rehome: false,
+    };
+  }
+
+  const probe = (args) => {
+    const res = runProbe('git', ['-C', root, ...args], root);
+    return res.ok && res.output ? res.output : null;
+  };
+
+  const originUrl = probe(['remote', 'get-url', 'origin']);
+  const originPushUrl = originUrl ? probe(['remote', 'get-url', '--push', 'origin']) : null;
+  const upstreamUrl = probe(['remote', 'get-url', 'upstream']);
+  const upstreamPushUrl = upstreamUrl ? probe(['remote', 'get-url', '--push', 'upstream']) : null;
+  const branch = probe(['symbolic-ref', '--short', 'HEAD']);
+  const originIsUpstream = isUpstreamTemplateRemote(originUrl);
+
+  return {
+    is_git_repo: true,
+    branch: branch || 'main',
+    origin_url: originUrl,
+    origin_push_url: originPushUrl,
+    upstream_url: upstreamUrl,
+    upstream_push_url: upstreamPushUrl,
+    origin_is_upstream_template: originIsUpstream,
+    needs_rehome: originIsUpstream,
+  };
+}
 
 export function isSystemOrExternalMember(memberEntry) {
   const name = typeof memberEntry === 'string' ? memberEntry : memberEntry?.name;
@@ -300,6 +350,8 @@ export function inspectSetupStatus(repoRoot, options = {}) {
     tools: probeRuntimeTools(root),
     capabilities,
     sibling_git_repos: options.scanParent === false ? [] : scanSiblingGitRepos(root),
+    git: inspectGitRemotes(root),
+    teammate_join_prompt: buildTeammateJoinPrompts(root),
     bridge_prompt: buildCrossRepoBridgePrompts(root),
   };
 }
@@ -328,7 +380,9 @@ export function buildCrossRepoBridgePrompts(repoRoot, options = {}) {
   const remoteProbe = !explicitBase && existsSync(resolve(root, '.git'))
     ? runProbe('git', ['-C', root, 'config', '--get', 'remote.origin.url'], root)
     : { ok: false, output: '' };
-  const browseBase = explicitBase ?? (remoteProbe.ok ? normalizeRemoteBrowseBase(remoteProbe.output) : null);
+  const rawRemote = remoteProbe.ok ? remoteProbe.output : '';
+  const skipTemplateRemote = !explicitBase && isUpstreamTemplateRemote(rawRemote) && basename(root) !== 'hey-mgmt';
+  const browseBase = explicitBase ?? (!skipTemplateRemote && rawRemote ? normalizeRemoteBrowseBase(rawRemote) : null);
   const branchProbe = existsSync(resolve(root, '.git'))
     ? runProbe('git', ['-C', root, 'symbolic-ref', '--short', 'HEAD'], root)
     : { ok: false, output: '' };
@@ -341,6 +395,195 @@ export function buildCrossRepoBridgePrompts(repoRoot, options = {}) {
     doc_ref: docRef,
     ko: `${docRef} 를 참고해서 (로컬에 mgmt repo가 없으면 먼저 클론하고) 지금 이 repo에 mgmt 브릿지를 셋업해줘.`,
     en: `Set up the mgmt cross-repo bridge in this repo following ${docRef} (find local mgmt repo or clone it first).`,
+  };
+}
+
+export function buildTeammateJoinPrompts(repoRoot) {
+  const root = resolve(repoRoot);
+  const remotes = inspectGitRemotes(root);
+  if (!remotes.origin_url || remotes.origin_is_upstream_template) {
+    return null;
+  }
+  const cloneRef = remotes.origin_url;
+  const repoName = basename(root);
+  return {
+    clone_url: cloneRef,
+    ko: `${cloneRef} 를 클론하고 BOOTSTRAP.md를 읽고 내 계정으로 ${repoName} 데스크에 합류(--mode join) 세팅해줘.`,
+    en: `Clone ${cloneRef}, read BOOTSTRAP.md, and set up my member desk (--mode join) in ${repoName}.`,
+  };
+}
+
+function runGitStrict(repoRoot, args) {
+  return execFileSync('git', ['-C', repoRoot, ...args], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+  }).trim();
+}
+
+export function rehomeGitRemotes(repoRoot, options = {}) {
+  const root = resolve(repoRoot ?? process.cwd());
+  if (!existsSync(resolve(root, '.git'))) {
+    throw new Error(`Not a git repository: ${root}`);
+  }
+
+  const originTarget = options.origin ? String(options.origin).trim() : '';
+  const createGh = options.createGh ? String(options.createGh).trim() : '';
+  const localOnly = Boolean(options.localOnly);
+  const upstreamName = String(options.upstreamName ?? 'upstream').trim() || 'upstream';
+  const visibility = String(options.visibility ?? 'private').trim().toLowerCase();
+
+  const chosenCount = [Boolean(originTarget), localOnly, Boolean(createGh)].filter(Boolean).length;
+  if (chosenCount > 1) {
+    throw new Error('Specify only one of --origin, --local-only, or --create-gh.');
+  }
+  if (createGh && !['private', 'public'].includes(visibility)) {
+    throw new Error(`Invalid --visibility '${visibility}'. Valid: private, public.`);
+  }
+
+  const before = inspectGitRemotes(root);
+  if (before.origin_is_upstream_template) {
+    const existingUpstream = runProbe('git', ['-C', root, 'remote', 'get-url', upstreamName], root);
+    if (!existingUpstream.ok) {
+      runGitStrict(root, ['remote', 'rename', 'origin', upstreamName]);
+    } else {
+      runGitStrict(root, ['remote', 'set-url', upstreamName, before.origin_url]);
+      runGitStrict(root, ['remote', 'remove', 'origin']);
+    }
+  }
+
+  const afterRenameUpstream = runProbe('git', ['-C', root, 'remote', 'get-url', upstreamName], root);
+  if (afterRenameUpstream.ok) {
+    runGitStrict(root, ['config', `remote.${upstreamName}.pushurl`, 'DISABLED']);
+  }
+
+  let mode = 'unchanged';
+  if (localOnly) {
+    const curOrigin = runProbe('git', ['-C', root, 'remote', 'get-url', 'origin'], root);
+    if (curOrigin.ok) {
+      runGitStrict(root, ['remote', 'remove', 'origin']);
+    }
+    mode = 'local-only';
+  } else if (createGh) {
+    const curOrigin = runProbe('git', ['-C', root, 'remote', 'get-url', 'origin'], root);
+    if (curOrigin.ok) {
+      runGitStrict(root, ['remote', 'remove', 'origin']);
+    }
+    execFileSync(
+      'gh',
+      ['repo', 'create', createGh, `--${visibility}`, '--source', root, '--remote', 'origin'],
+      { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    mode = 'created-gh';
+  } else if (originTarget) {
+    const curOrigin = runProbe('git', ['-C', root, 'remote', 'get-url', 'origin'], root);
+    if (curOrigin.ok) {
+      runGitStrict(root, ['remote', 'set-url', 'origin', originTarget]);
+    } else {
+      runGitStrict(root, ['remote', 'add', 'origin', originTarget]);
+    }
+    mode = 'custom-origin';
+  }
+
+  return {
+    ok: true,
+    mode,
+    upstream_name: upstreamName,
+    remotes: inspectGitRemotes(root),
+    teammate_join_prompt: buildTeammateJoinPrompts(root),
+    bridge_prompt: buildCrossRepoBridgePrompts(root),
+  };
+}
+
+export function buildSetupWizardSpec(repoRoot, options = {}) {
+  const root = resolve(repoRoot ?? process.cwd());
+  const status = inspectSetupStatus(root, {
+    scanParent: options.scanParent !== false,
+    skipRemoteCheck: options.skipRemoteCheck !== false,
+  });
+  const siblingNames = status.sibling_git_repos.map((r) => r.name);
+  const existingAreas = status.areas.map((a) => a.name);
+  const entryMode = status.mode_recommendation;
+
+  return {
+    wizard_version: 1,
+    canonical_template_url: UPSTREAM_TEMPLATE_URL,
+    entry_mode: entryMode,
+    preflight: {
+      repo_root: status.repo_root,
+      folder_name: basename(status.repo_root),
+      needs_bootstrap: status.needs_bootstrap,
+      is_starter_state: status.is_starter_state,
+      needs_rehome: status.git.needs_rehome,
+      detected_timezone: status.detected_timezone,
+      tools: status.tools,
+      sibling_git_repos: siblingNames,
+    },
+    card_format: {
+      one_stage_per_turn: true,
+      header: '[Stage N/5] <Title>',
+      table_columns: ['#', 'Field', 'Detected/Default', 'Options / Notes'],
+      default_shortcut: 'Reply "default" (or "기본값") to accept all detected defaults.',
+    },
+    stages: [
+      {
+        stage: 1,
+        id: 'clone-and-rehome',
+        title: 'Workspace Placement, Clone & Git Remote Re-homing',
+        fields: [
+          { key: 'folder_name', default: basename(status.repo_root), note: 'Recommended: <team>-mgmt or personal-mgmt' },
+          { key: 'origin_target', default: status.git.needs_rehome ? 'local-only (or new private GitHub repo)' : (status.git.origin_url || 'local-only'), note: 'Never push team data to jyterencekim/hey-mgmt' },
+          { key: 'initial_teammates', default: 'none', note: 'Optional csv of member:role pairs' },
+        ],
+        commands: ['./hey setup rehome --origin <team-git-url> | --create-gh <org/repo> --visibility private | --local-only --json'],
+      },
+      {
+        stage: 2,
+        id: 'identity-and-taxonomy',
+        title: 'Identity, Taxonomy & Sibling Repos',
+        fields: [
+          { key: 'member', default: status.env.member || null, note: 'Lowercase member ID (required)' },
+          { key: 'language', default: status.env.language || 'ko', note: 'en, ko, ja, zh, ...' },
+          { key: 'tone', default: status.env.tone || 'balanced', note: 'concise | balanced | coaching' },
+          { key: 'tz', default: status.env.timezone || status.detected_timezone || 'UTC', note: 'IANA timezone' },
+          { key: 'areas', default: existingAreas.join(','), note: 'Work areas (init mode)' },
+          { key: 'prune_starters', default: entryMode === 'init', note: 'Remove starter alice/bob fixtures on new desk' },
+          { key: 'sync_repos_vocab', default: entryMode === 'init', note: `Register ${siblingNames.length} sibling repo(s)` },
+        ],
+        commands: [`./hey setup apply --mode ${entryMode} --member <id> --lang <lang> --tone <tone> --tz "<iana>"${entryMode === 'init' ? ' --areas "<csv>" --prune-starters --sync-repos-vocab' : ''} --json`],
+      },
+      {
+        stage: 3,
+        id: 'search-and-connectors',
+        title: 'Semantic Search (qmd) & External Ingestion Connectors',
+        fields: [
+          { key: 'enable_qmd', default: false, note: 'Optional ~318MB one-time embedding model' },
+          { key: 'connectors', default: 'skip', note: 'GitHub, Slack, Drive, Notion, Gmail, Confluence (agent-mcp or api-token)' },
+        ],
+        commands: ['./hey upgrade --with-optional', './hey connector status --json'],
+      },
+      {
+        stage: 4,
+        id: 'cron-and-bridge',
+        title: 'Scheduling Topology & Cross-Repo Bridge Wiring',
+        fields: [
+          { key: 'schedule_mode', default: 'session-start-catchup', note: 'session-start-catchup | agent-managed-cron | shared-fisher-later' },
+          { key: 'wire_cross_repo_bridge', default: siblingNames.length > 0, note: `Targets: ${siblingNames.join(', ') || '(none)'}` },
+        ],
+        commands: ['./hey cron render --job all --member $MEMBER --json', './scripts/mgmt-sync.sh prompt --json'],
+      },
+      {
+        stage: 5,
+        id: 'verify-and-handoff',
+        title: 'Validation, Initial Commit/Push & Team Hand-off Card',
+        fields: [
+          { key: 'validate_with_kg', default: true, note: 'Verify 0 validation/KG hard errors' },
+          { key: 'open_first_desk', default: true, note: 'Run ./hey loop digest --member $MEMBER --record' },
+        ],
+        commands: ['./hey validate --with-kg', './hey loop digest --member $MEMBER --record'],
+      },
+    ],
   };
 }
 
@@ -725,7 +968,10 @@ function syncReposVocab(repoRoot, { scanSiblings = true } = {}) {
   const selfRemoteProbe = existsSync(resolve(repoRoot, '.git'))
     ? runProbe('git', ['-C', repoRoot, 'config', '--get', 'remote.origin.url'], repoRoot)
     : { ok: false, output: '' };
-  const selfRemote = selfRemoteProbe.ok && selfRemoteProbe.output ? selfRemoteProbe.output : null;
+  const rawSelfRemote = selfRemoteProbe.ok && selfRemoteProbe.output ? selfRemoteProbe.output : null;
+  const selfRemote = rawSelfRemote && isUpstreamTemplateRemote(rawSelfRemote) && selfName !== 'hey-mgmt'
+    ? null
+    : rawSelfRemote;
 
   const selfIdx = repos.findIndex((r) => r?.name === selfName || r?.name === 'hey-mgmt');
   const prevSelf = selfIdx >= 0 ? repos[selfIdx] : null;
@@ -912,6 +1158,13 @@ export function applySetup(repoRoot, options = {}) {
     updateTimezonePolicies(root, timezone);
   }
 
+  if (options.origin || options.localOnly) {
+    rehomeGitRemotes(root, {
+      origin: options.origin,
+      localOnly: Boolean(options.localOnly),
+    });
+  }
+
   const syncedRepos = shouldSyncReposVocab ? syncReposVocab(root, { scanSiblings: options.scanSiblings !== false }) : false;
 
   const scaffold = scaffoldMemberWorkspace(root, {
@@ -981,6 +1234,8 @@ export function applySetup(repoRoot, options = {}) {
     env_updated_keys: envUpdate.updated_keys,
     applied_capabilities: appliedCapabilities,
     ...scaffold,
+    git: inspectGitRemotes(root),
+    teammate_join_prompt: buildTeammateJoinPrompts(root),
     bridge_prompt: buildCrossRepoBridgePrompts(root),
     validation: {
       errors,

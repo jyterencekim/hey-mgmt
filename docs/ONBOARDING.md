@@ -4,30 +4,37 @@ Welcome to `hey-mgmt`. Follow these steps to spin up your desk with **any AI age
 
 ---
 
-## 1. Clone the repo & check prerequisites
+## 1. Zero-Clone URL Wizard (Recommended)
 
-Prerequisites:
-- **Node.js** `>= 22.5` & **pnpm** `>= 10`
-- **Git** (and `gh` CLI optional for GitHub sync)
-- (macOS) `brew install sqlite` (optional, for local semantic search `qmd`)
+Open **any AI agent** (Claude Code, Codex, Antigravity, Cursor, OpenCode) in your workspace folder and paste:
 
-```bash
-git clone <repo-url>
-cd hey-mgmt
-pnpm install
-```
+> `https://github.com/jyterencekim/hey-mgmt 를 정본 삼아 BOOTSTRAP.md의 5단계 인터랙티브 위저드 형식대로 우리 팀(또는 개인) 관리 레포를 클론하고 셋업해줘.`
+> *(English: `Using https://github.com/jyterencekim/hey-mgmt as the canonical template, follow the 5-stage interactive wizard in BOOTSTRAP.md to clone and set up our team (or personal) management repo.`)*
+
+The agent will clone into `<team>-mgmt`, re-home `origin` (`./hey setup rehome` with `jyterencekim/hey-mgmt` kept as push-disabled `upstream`), and walk through `[Stage 1/5]` → `[Stage 5/5]` cleanly.
 
 ---
 
-## 2. Run the Agent-Agnostic Bootstrap Wizard (`init` vs. `join`)
+## 2. Manual Clone & Direct CLI Path
 
-Open your AI agent in the repository root and paste (or simply say *"set up my desk"*):
+Prerequisites:
+- **Node.js** `>= 22.5` & **pnpm** `>= 10`
+- **Git** (and `gh` CLI optional for GitHub repo creation/sync)
+- (macOS) `brew install sqlite` (optional, for local semantic search `qmd`)
 
-> `AGENTS.md와 BOOTSTRAP.md를 읽고 내 작업 환경에 맞게 이 데스크를 세팅해줘.`
-> *(English: `Read AGENTS.md and BOOTSTRAP.md and set up this desk for my environment.`)*
+```bash
+git clone https://github.com/jyterencekim/hey-mgmt.git my-team-mgmt
+cd my-team-mgmt
+pnpm install
+```
 
-Or drive the same deterministic CLI directly:
+Run the deterministic CLI directly:
 
+- **Inspect wizard state & defaults:** `./hey setup wizard --json`
+- **Re-home `origin` to your team repo (keeps `jyterencekim/hey-mgmt` as push-disabled `upstream`):**
+  ```bash
+  ./hey setup rehome --origin <your-team-git-url>   # or --create-gh <org/repo> --visibility private | --local-only
+  ```
 - **Starting a brand-new team or personal desk (`init`):** Use `--prune-starters` to reassign starter artifacts and remove `alice`/`bob` sample workspaces, `--tz` to set `TZ` in `.env`, and `--sync-repos-vocab` to sync discovered sibling repos into `content/vocab/repos.yml`:
   ```bash
   ./hey setup status --json
