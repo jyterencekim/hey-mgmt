@@ -1,12 +1,14 @@
 // workspace/fisher/knowledge/*.jsonl (external activity: Slack, Drive, GitHub,
-// Confluence) -> ext: nodes; `linked_artifact` becomes a `mentions` edge.
-// Rows classified `skip` are not projected.
+// Confluence) -> ext: nodes; `linked_artifact` and GitHub repo URLs become
+// `mentions` edges. Rows classified `skip` are not projected.
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, relative, basename } from 'node:path';
 import { makeNode, makeEdge } from '../lib/model.mjs';
 import { isArtifactId } from '../lib/frontmatter.mjs';
 
-export function loadFisherKnowledge(root, report) {
+const GITHUB_SLUG_RE = /github\.com\/([a-z0-9_.-]+\/[a-z0-9_.-]+)/i;
+
+export function loadFisherKnowledge(root, report, { repoLookup = new Map() } = {}) {
   const nodes = [];
   const edges = [];
   const dir = join(root, 'workspace', 'fisher', 'knowledge');
@@ -23,6 +25,7 @@ export function loadFisherKnowledge(root, report) {
       const id = `ext:${r.id}`;
       if (seen.has(id)) continue;
       seen.add(id);
+      const assertedAt = r.changed_at ? String(r.changed_at).slice(0, 10) : r.date ?? null;
       nodes.push(makeNode({
         id, kind: r.object_type ?? r.source ?? 'external', memory: 'episodic',
         title: r.title ?? r.summary ?? r.id, status: r.status ?? null, owner: r.workspace_owner ?? null,
@@ -35,9 +38,22 @@ export function loadFisherKnowledge(root, report) {
         if (isArtifactId(stem)) {
           edges.push(makeEdge({
             src: id, rel: 'mentions', dst: `mgmt:${stem}`, asserted_by: 'agent:fisher',
-            asserted_at: r.changed_at ? String(r.changed_at).slice(0, 10) : r.date ?? null,
+            asserted_at: assertedAt,
             evidence: r.url ? [r.url] : [], strength: 'heuristic_signal', origin: 'fisher_linked_artifact',
           }));
+        }
+      }
+      if (r.url && repoLookup.size > 0) {
+        const gh = GITHUB_SLUG_RE.exec(String(r.url));
+        if (gh) {
+          const repoId = repoLookup.get(gh[1].replace(/\.git$/i, '').toLowerCase());
+          if (repoId) {
+            edges.push(makeEdge({
+              src: id, rel: 'mentions', dst: repoId, asserted_by: 'agent:fisher',
+              asserted_at: assertedAt,
+              evidence: [r.url], strength: 'heuristic_signal', origin: 'fisher_repo',
+            }));
+          }
         }
       }
     }

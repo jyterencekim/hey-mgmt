@@ -87,6 +87,9 @@ export function intelligenceStatus(repoRoot) {
     const built = statSync(internalDb).mtime.toISOString().slice(0, 16).replace('T', ' ');
     return { ok: true, detail: `built ${built}Z (internal)`, dir: repoRoot, missing: null };
   }
+  if (existsSync(resolve(repoRoot, 'scripts/kg.mjs'))) {
+    return { ok: false, detail: 'not built (.kg/graph.sqlite missing)', dir: repoRoot, missing: 'build' };
+  }
   const dir = intelligenceDir(repoRoot);
   if (!existsSync(resolve(dir, 'bin/kg.mjs'))) return { ok: false, detail: `not cloned (${dir})`, dir, missing: 'clone' };
   if (!existsSync(resolve(dir, 'node_modules'))) return { ok: false, detail: 'cloned, dependencies missing', dir, missing: 'install' };
