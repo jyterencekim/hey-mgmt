@@ -66,12 +66,12 @@ If `git`, `node`, or `pnpm` is missing on a fresh machine:
 1. **Desk scope & folder name:** `personal` vs `team` and folder name (default: `<team>-mgmt` or `personal-mgmt`; destination `../<folder-name>` if started inside a code repo, otherwise `./<folder-name>`).
 2. **How to store & share (Git remote):**
    - **Option A — Private GitHub Team Space (Recommended for teams):**
-     - If `gh` is missing or `gh auth status` is not signed in, **never** ask a Git novice to create SSH keys or Personal Access Tokens. Assure them a free GitHub account is enough, install `gh` if needed, and run browser sign-in:
+     - If `gh` is missing or `gh auth status` is not signed in (or when joining a team repo with pending Org/Collaborator invites), **never** ask a Git novice to create SSH keys or Personal Access Tokens. Assure them a free GitHub account is enough (or **"Continue with Google"** from their invite email), install `gh` if needed, and run the low-friction onboarding helper:
        ```bash
-       gh auth login --web -h github.com -p https
-       gh auth setup-git
+       ./hey setup github-auth --complete [--repo <team-git-url>] --json
        ```
-       Tell them plainly: *"웹 브라우저가 열리면 화면에 보이는 8자리 코드를 입력하고 로그인 버튼만 누르시면 연결이 끝납니다."*
+       This automatically copies the 8-digit device code to the clipboard (`--clipboard`), wires Git HTTPS credentials (`gh auth setup-git`), fills `git config user.name/email` from the GitHub profile/noreply email, accepts pending Organization & Collaborator invitations, and surfaces exact SAML SSO or Org OAuth approval URLs if blocked.
+       Tell them plainly: *"웹 브라우저가 열렸습니다. 계정이 없다면 초대받은 회사 이메일의 'Continue with Google'로 바로 가입·로그인하신 뒤, 이미 클립보드에 복사해 둔 8자리 코드를 붙여넣기(`Cmd+V` / `Ctrl+V`)하고 초록색 승인(`Authorize`) 버튼만 눌러주세요. 팀 초대 수락과 이름·이메일 등록은 제가 자동으로 마무리합니다."*
      - Create private repo (`--create-gh <user-or-org>/<folder-name> --visibility private`) or bind an existing URL (`--origin <url>`).
    - **Option B — Start Locally on This Computer (`--local-only`):**
      - Full Git version history works locally without a GitHub account yet. Later, whenever they want to share with teammates, they can simply say *"이제 팀원들이랑 공유하게 GitHub에 연결해줘"*.

@@ -4,7 +4,7 @@ type: playbook
 title: 'Playbook: Non-Developer & First-Time User Onboarding'
 created_at: '2026-12-07'
 updated_at: '2026-12-07'
-playbook_version: 0.1.0
+playbook_version: 0.2.0
 owner: team
 status: active
 tags:
@@ -40,9 +40,15 @@ Every non-developer member MUST start with **one desktop/local AI agent app**:
      ```text
      https://github.com/jyterencekim/hey-mgmt 의 BOOTSTRAP.md 안내에 따라 내 업무 공간을 세팅해줘. 나는 Git을 써본 적이 없으니 어려운 개발 용어 없이 쉬운 말로 한 단계씩 물어보고, Git·프로그램 설치나 GitHub 로그인·동기화 명령어는 네가 알아서 처리해줘.
      ```
-   - **Joining an existing team desk:** Accept the GitHub `Settings → Collaborators` email invite first, then paste `teammate_join_prompt.plain_ko` (or `plain_en`).
+   - **Joining an existing team desk:** Open the GitHub invite email (or click **"Continue with Google"** if creating an account for the first time), open `Documents` in the desktop AI app, and paste `teammate_join_prompt.plain_ko` (or `plain_en`).
 
-During setup, the agent checks `git`, `node`, `pnpm`, and `gh`, installs missing tools after one confirmation, runs browser sign-in (`gh auth login --web -h github.com -p https`) without SSH keys or manual tokens, sets Git author identity automatically, and initializes Git history.
+During setup, the agent checks `git`, `node`, `pnpm`, and `gh`, installs missing tools after one confirmation, runs `./hey setup github-auth --complete` (which copies the 8-digit device code to the clipboard, runs browser sign-in without SSH keys or manual tokens, sets Git author identity from GitHub, and auto-accepts pending org/repo invitations), and initializes Git history.
+
+## 2.1 Team Admin 1-Time Pre-Setup (Eliminating Signup & `Grant` Friction)
+
+Before inviting non-developer teammates on GitHub:
+1. **Pre-approve `GitHub CLI` and `Git Credential Manager`:** Under `Organization Settings → Third-party Access → OAuth application policy`, mark **`GitHub CLI`** (and `Git Credential Manager` if used) as **Approved**. Without this, non-developers often miss the small `Grant` button during sign-in and hit `403/404` on private team repos.
+2. **Invite via work Google/Microsoft email:** Send GitHub Organization / Collaborator invitations to the teammate's work email first so clicking **"Continue with Google"** merges account signup, email verification, and login into one step.
 
 ## 3. Three Daily Operating Patterns for Non-Repo Users
 
@@ -60,7 +66,7 @@ When inviting a non-developer teammate, add them under GitHub `Settings → Coll
 ```text
 [우리 팀 업무 공간 시작하기 — 3단계]
 1. 컴퓨터용 AI 앱 설치: Claude Desktop(Code 탭), ChatGPT Codex 앱, Cursor, Antigravity 중 1개를 설치하고 로그인하세요. (웹 브라우저 chatgpt.com / claude.ai 창에서는 내 컴퓨터 폴더와 Git에 접근할 수 없어 동작하지 않습니다.)
-2. GitHub 초대 수락 & 문서 폴더 열기: 이메일로 온 GitHub Collaborator 초대를 수락한 뒤, AI 앱에서 '폴더 열기(Open Folder)'를 눌러 내 컴퓨터의 '문서(Documents)' 폴더를 여세요.
+2. 초대 메일 확인 & 문서 폴더 열기: 회사 이메일로 온 GitHub 초대 링크를 열고 계정이 없다면 "Continue with Google"로 바로 가입·로그인하세요(별도 초대 수락 버튼을 못 눌러도 AI가 로그인 뒤 자동으로 마무리합니다). 그다음 AI 앱에서 '폴더 열기(Open Folder)'를 눌러 '문서(Documents)' 폴더를 여세요.
 3. 아래 문장을 AI 채팅창에 그대로 붙여넣고 질문에 답하세요 (잘 모르겠으면 "기본값"이라고 답하면 됩니다):
    "<team-git-url> 주소의 우리 팀 업무 공간을 내 컴퓨터에 연결해줘(BOOTSTRAP.md 참고). 나는 Git을 써본 적이 없으니 필요한 설치나 GitHub 로그인, 동기화 설정은 네가 맡아서 쉬운 말로 한 단계씩 안내해줘."
 ```

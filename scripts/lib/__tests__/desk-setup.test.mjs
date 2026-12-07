@@ -8,12 +8,15 @@ import {
   applySetup,
   buildSetupWizardSpec,
   buildTeammateJoinPrompts,
+  completeGithubOnboarding,
   configureGlobalAgentLinks,
+  inspectGithubOnboarding,
   inspectGitRemotes,
   inspectGlobalAgentLinks,
   inspectSetupStatus,
   isUpstreamTemplateRemote,
   parseEnvFile,
+  parseGithubRepoTarget,
   readTeamSetupStamp,
   rehomeGitRemotes,
   updateWizardState,
@@ -548,5 +551,201 @@ describe('desk-setup', () => {
     assert.equal(joinSpec.entry_mode, 'join');
     assert.ok(joinSpec.state.completed_stages.includes(1));
     assert.equal(joinSpec.state.next_stage_number, 2);
+  });
+
+  it('parses GitHub repo targets across HTTPS, SSH, shorthand, and rejects local paths', () => {
+    assert.deepEqual(parseGithubRepoTarget('https://github.com/acme-org/team-mgmt.git'), {
+      host: 'github.com',
+      owner: 'acme-org',
+      repo: 'team-mgmt',
+      full_name: 'acme-org/team-mgmt',
+      https_url: 'https://github.com/acme-org/team-mgmt.git',
+    });
+    assert.equal(parseGithubRepoTarget('git@github.com:acme-org/team-mgmt.git')?.full_name, 'acme-org/team-mgmt');
+    assert.equal(parseGithubRepoTarget('acme-org/team-mgmt')?.full_name, 'acme-org/team-mgmt');
+    assert.equal(parseGithubRepoTarget('/Users/alice/origin/team-mgmt.git'), null);
+    assert.equal(parseGithubRepoTarget('./relative-repo'), null);
+  });
+
+  it('completes low-friction GitHub onboarding: clipboard web login, git identity sync, and pending invite acceptance', () => {
+    const repo = resolve(sandboxDir, 'gh-onboard');
+    buildStarterFixture(repo);
+
+    let authed = false;
+    let orgInviteAccepted = false;
+    let repoInviteAccepted = false;
+    const gitConfig = new Map();
+    const calls = [];
+
+    const mockRunner = (cmd, args, _cwd, opts = {}) => {
+      calls.push({ cmd, args, input: opts.input });
+      const joined = `${cmd} ${args.join(' ')}`;
+      if (joined === 'gh --version') return { ok: true, status: 0, stdout: 'gh version 2.89.0\n', stderr: '', output: 'gh version 2.89.0' };
+      if (joined === 'git-credential-manager --version') return { ok: true, status: 0, stdout: '2.6.0\n', stderr: '', output: '2.6.0' };
+      if (joined === 'gh auth status -h github.com') {
+        return authed
+          ? { ok: true, status: 0, stdout: 'Logged in to github.com\n', stderr: '', output: 'Logged in' }
+          : { ok: false, status: 1, stdout: '', stderr: 'not logged in', output: 'not logged in' };
+      }
+      if (cmd === 'gh' && args[0] === 'auth' && args[1] === 'login') {
+        assert.ok(args.includes('--web'));
+        assert.ok(args.includes('--clipboard'));
+        assert.equal(opts.input, '\n');
+        authed = true;
+        return { ok: true, status: 0, stdout: '! First copy your one-time code: 1234-5678\n', stderr: '', output: '1234-5678' };
+      }
+      if (joined === 'gh auth setup-git -h github.com') {
+        return { ok: true, status: 0, stdout: '', stderr: '', output: '' };
+      }
+      if (joined === 'gh api /user') {
+        return {
+          ok: true,
+          status: 0,
+          stdout: JSON.stringify({ login: 'jimin-pm', id: 4242, name: 'Jimin Kim', email: null }),
+          stderr: '',
+          output: '',
+        };
+      }
+      if (joined === 'gh api /user/emails') {
+        return {
+          ok: true,
+          status: 0,
+          stdout: JSON.stringify([{ email: 'jimin@acme.test', primary: true, verified: true }]),
+          stderr: '',
+          output: '',
+        };
+      }
+      if (joined === 'gh api /user/memberships/orgs?state=pending') {
+        return {
+          ok: true,
+          status: 0,
+          stdout: JSON.stringify(orgInviteAccepted ? [] : [{ organization: { login: 'acme-org' }, role: 'member', state: 'pending' }]),
+          stderr: '',
+          output: '',
+        };
+      }
+      if (joined === 'gh api /user/memberships/orgs?state=active') {
+        return {
+          ok: true,
+          status: 0,
+          stdout: JSON.stringify(orgInviteAccepted ? [{ organization: { login: 'acme-org' }, role: 'member', state: 'active' }] : []),
+          stderr: '',
+          output: '',
+        };
+      }
+      if (joined === 'gh api /user/repository_invitations') {
+        return {
+          ok: true,
+          status: 0,
+          stdout: JSON.stringify(
+            repoInviteAccepted
+              ? []
+              : [{ id: 99, repository: { full_name: 'acme-org/team-mgmt', owner: { login: 'acme-org' } }, html_url: 'https://github.com/acme-org/team-mgmt/invitations' }],
+          ),
+          stderr: '',
+          output: '',
+        };
+      }
+      if (joined === 'gh api -X PATCH /user/memberships/orgs/acme-org -f state=active') {
+        orgInviteAccepted = true;
+        return { ok: true, status: 0, stdout: '{"state":"active"}', stderr: '', output: '{"state":"active"}' };
+      }
+      if (joined === 'gh api -X PATCH /user/repository_invitations/99') {
+        repoInviteAccepted = true;
+        return { ok: true, status: 0, stdout: '', stderr: '', output: '' };
+      }
+      if (joined === 'gh api -i /repos/acme-org/team-mgmt') {
+        if (orgInviteAccepted && repoInviteAccepted) {
+          return {
+            ok: true,
+            status: 0,
+            stdout: `HTTP/2.0 200 OK\n\n${JSON.stringify({ full_name: 'acme-org/team-mgmt', private: true, permissions: { pull: true, push: true, admin: false } })}`,
+            stderr: '',
+            output: '',
+          };
+        }
+        return { ok: false, status: 1, stdout: '', stderr: 'Not Found (HTTP 404)', output: 'Not Found' };
+      }
+      if (cmd === 'git') {
+        const key = args.at(-1);
+        if (key === 'user.name' || key === 'user.email') {
+          const val = gitConfig.get(key);
+          return val ? { ok: true, status: 0, stdout: `${val}\n`, stderr: '', output: val } : { ok: false, status: 1, stdout: '', stderr: '', output: '' };
+        }
+        const configKey = args.at(-2);
+        const configVal = args.at(-1);
+        gitConfig.set(configKey, configVal);
+        return { ok: true, status: 0, stdout: '', stderr: '', output: '' };
+      }
+      return { ok: false, status: 1, stdout: '', stderr: `unhandled: ${joined}`, output: joined };
+    };
+
+    const res = completeGithubOnboarding(repo, {
+      login: true,
+      syncGit: true,
+      acceptInvites: true,
+      repo: 'https://github.com/acme-org/team-mgmt.git',
+      runner: mockRunner,
+    });
+
+    assert.equal(res.ok, true);
+    assert.equal(res.login_triggered, true);
+    assert.equal(res.git_credential_configured, true);
+    assert.deepEqual(res.git_identity_updated, { user_name: true, user_email: true });
+    assert.equal(gitConfig.get('user.name'), 'Jimin Kim');
+    assert.equal(gitConfig.get('user.email'), 'jimin@acme.test');
+    assert.deepEqual(res.accepted_org_invites, ['acme-org']);
+    assert.deepEqual(res.accepted_repo_invites, ['acme-org/team-mgmt']);
+    assert.equal(res.status.repo_access.accessible, true);
+    assert.equal(res.next_steps.length, 0);
+  });
+
+  it('classifies SAML SSO and Org OAuth App restrictions with actionable URLs', () => {
+    const repo = resolve(sandboxDir, 'gh-sso-oauth');
+    buildStarterFixture(repo);
+
+    const makeRunner = (mode) => (cmd, args) => {
+      const joined = `${cmd} ${args.join(' ')}`;
+      if (joined === 'gh --version') return { ok: true, status: 0, stdout: 'gh version 2.89.0', stderr: '', output: 'gh version 2.89.0' };
+      if (joined === 'git-credential-manager --version') return { ok: false, status: 1, stdout: '', stderr: '', output: '' };
+      if (joined === 'gh auth status -h github.com') return { ok: true, status: 0, stdout: 'ok', stderr: '', output: 'ok' };
+      if (joined === 'gh api /user') return { ok: true, status: 0, stdout: '{"login":"minjun","id":77}', stderr: '', output: '' };
+      if (joined === 'gh api /user/emails') return { ok: true, status: 0, stdout: '[]', stderr: '', output: '' };
+      if (joined === 'gh api /user/memberships/orgs?state=pending') return { ok: true, status: 0, stdout: '[]', stderr: '', output: '' };
+      if (joined === 'gh api /user/memberships/orgs?state=active') {
+        return { ok: true, status: 0, stdout: JSON.stringify([{ organization: { login: 'acme-org' } }]), stderr: '', output: '' };
+      }
+      if (joined === 'gh api /user/repository_invitations') return { ok: true, status: 0, stdout: '[]', stderr: '', output: '' };
+      if (joined === 'gh api -i /repos/acme-org/team-mgmt') {
+        if (mode === 'sso') {
+          return {
+            ok: false,
+            status: 1,
+            stdout: 'HTTP/2.0 403 Forbidden\nX-GitHub-SSO: required; url=https://github.com/orgs/acme-org/sso?authorization_request=xyz\n\n{"message":"Resource protected by organization SAML enforcement."}',
+            stderr: 'gh: Resource protected by organization SAML enforcement.',
+            output: '',
+          };
+        }
+        return {
+          ok: false,
+          status: 1,
+          stdout: 'HTTP/2.0 403 Forbidden\n\n{"message":"Although you appear to have the correct authorization credentials, the `acme-org` organization has enabled OAuth App access restrictions."}',
+          stderr: 'gh: OAuth App access restrictions',
+          output: '',
+        };
+      }
+      return { ok: false, status: 1, stdout: '', stderr: '', output: '' };
+    };
+
+    const sso = inspectGithubOnboarding(repo, { repo: 'acme-org/team-mgmt', runner: makeRunner('sso') });
+    assert.equal(sso.suggested_git_identity.email, '77+minjun@users.noreply.github.com');
+    assert.equal(sso.repo_access.accessible, false);
+    assert.equal(sso.repo_access.reason, 'saml-sso-required');
+    assert.equal(sso.repo_access.sso_authorize_url, 'https://github.com/orgs/acme-org/sso?authorization_request=xyz');
+
+    const oauth = inspectGithubOnboarding(repo, { repo: 'acme-org/team-mgmt', runner: makeRunner('oauth') });
+    assert.equal(oauth.repo_access.accessible, false);
+    assert.equal(oauth.repo_access.reason, 'oauth-app-restricted-or-no-access');
+    assert.equal(oauth.repo_access.admin_approval_url, 'https://github.com/organizations/acme-org/settings/oauth_application_policy');
   });
 });

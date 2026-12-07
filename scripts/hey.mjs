@@ -3501,6 +3501,88 @@ setupCmd
     }
   });
 
+setupCmd
+  .command('github-auth')
+  .description('Inspect or complete low-friction GitHub login, git credential/author sync, and pending org/repo invite acceptance')
+  .option('--status', 'Inspect GitHub CLI/GCM status, Git identity, pending invites, and repo access (default)')
+  .option('--login', 'Run browser sign-in with automatic 8-digit code clipboard copy')
+  .option('--force-login', 'Re-run browser sign-in even if already authenticated')
+  .option('--complete', 'Run login (if needed), wire gh auth setup-git, fill git user.name/email, and accept pending org/repo invites')
+  .option('--sync-git', 'Wire gh auth setup-git and fill missing git user.name/email')
+  .option('--no-sync-git', 'Skip git credential/author setup during --complete')
+  .option('--overwrite-git-identity', 'Overwrite existing git user.name/email with GitHub profile values')
+  .option('--accept-invites', 'Accept pending GitHub organization and repository collaborator invitations')
+  .option('--no-accept-invites', 'Skip pending invitation acceptance during --complete')
+  .option('--no-clipboard', 'Do not pass --clipboard to gh auth login --web')
+  .option('--org <org>', 'Target GitHub organization login')
+  .option('--repo <repoOrUrl>', 'Target GitHub repository URL or owner/repo')
+  .option('--scopes <csv>', 'OAuth scopes for gh auth login --web', 'write:org,user:email')
+  .option('--json', 'Output JSON')
+  .action(async (options, command) => {
+    try {
+      const { completeGithubOnboarding, inspectGithubOnboarding } = await import('./lib/desk-setup.mjs');
+      const syncGitExplicit = command.getOptionValueSource('syncGit') === 'cli';
+      const acceptInvitesExplicit = command.getOptionValueSource('acceptInvites') === 'cli';
+      const runActions =
+        !options.status &&
+        (Boolean(options.complete) ||
+          Boolean(options.login) ||
+          Boolean(options.forceLogin) ||
+          (syncGitExplicit && options.syncGit !== false) ||
+          (acceptInvitesExplicit && options.acceptInvites !== false));
+
+      if (!runActions) {
+        const status = inspectGithubOnboarding(repoRoot, {
+          org: options.org,
+          repo: options.repo,
+        });
+        if (options.json) {
+          console.log(JSON.stringify(status, null, 2));
+          return;
+        }
+        console.log(`GitHub auth status (${status.gh.authenticated ? `authenticated as ${status.user?.login || 'unknown'}` : 'not authenticated'})`);
+        console.log(`  git author (${status.git_identity.scope}): ${status.git_identity.user_name || '(unset)'} <${status.git_identity.user_email || '(unset)'}>`);
+        console.log(`  pending invites: org=${status.pending_org_invites.length}, repo=${status.pending_repo_invites.length}`);
+        if (status.repo_access) {
+          console.log(`  repo access (${status.repo_access.full_name}): ${status.repo_access.accessible ? 'accessible' : `blocked (${status.repo_access.reason})`}`);
+        }
+        return;
+      }
+
+      const completeAll = Boolean(options.complete);
+      const result = completeGithubOnboarding(repoRoot, {
+        login: completeAll || Boolean(options.login) || Boolean(options.forceLogin),
+        forceLogin: Boolean(options.forceLogin),
+        syncGit: completeAll ? options.syncGit !== false : (syncGitExplicit && options.syncGit !== false),
+        overwriteGitIdentity: Boolean(options.overwriteGitIdentity),
+        acceptInvites: completeAll ? options.acceptInvites !== false : (acceptInvitesExplicit && options.acceptInvites !== false),
+        org: options.org,
+        repo: options.repo,
+        scopes: options.scopes,
+        clipboard: options.clipboard !== false,
+      });
+
+      if (options.json) {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
+      console.log(`GitHub onboarding (${result.ok ? 'ready' : 'action needed'})`);
+      if (result.accepted_org_invites.length > 0) {
+        console.log(`  accepted org invites: ${result.accepted_org_invites.join(', ')}`);
+      }
+      if (result.accepted_repo_invites.length > 0) {
+        console.log(`  accepted repo invites: ${result.accepted_repo_invites.join(', ')}`);
+      }
+      for (const step of result.next_steps) {
+        console.log(`  next (${step.kind}): ${step.message}${step.url ? ` (${step.url})` : ''}`);
+      }
+      if (!result.ok) process.exitCode = 1;
+    } catch (error) {
+      console.error(`GitHub auth failed: ${error.message}`);
+      process.exitCode = 1;
+    }
+  });
+
 const connectorCmd = program.command('connector').description('Inspect, discover, configure, and test external ingestion connectors');
 
 connectorCmd

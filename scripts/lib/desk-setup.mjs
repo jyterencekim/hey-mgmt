@@ -249,6 +249,7 @@ function probeRuntimeTools(repoRoot) {
   const gitUserEmail = git.ok ? runProbe('git', ['-C', repoRoot, 'config', 'user.email'], repoRoot) : { ok: false, output: '' };
   const gh = runProbe('gh', ['--version'], repoRoot);
   const ghAuth = gh.ok ? runProbe('gh', ['auth', 'status'], repoRoot) : { ok: false, output: '' };
+  const gcm = runProbe('git-credential-manager', ['--version'], repoRoot);
   const sqlite3 = runProbe('sqlite3', ['--version'], repoRoot);
   const ttyd = runProbe('ttyd', ['--version'], repoRoot);
   const tmux = runProbe('tmux', ['-V'], repoRoot);
@@ -277,6 +278,10 @@ function probeRuntimeTools(repoRoot) {
       installed: gh.ok,
       authenticated: ghAuth.ok,
       version: gh.ok ? gh.output.split('\n')[0] : null,
+    },
+    gcm: {
+      installed: gcm.ok,
+      version: gcm.ok ? gcm.output.split('\n')[0] : null,
     },
     sqlite3: {
       installed: sqlite3.ok,
@@ -578,23 +583,36 @@ export function buildTeammateJoinPrompts(repoRoot) {
   const repoName = basename(root);
   const plainKo = `${cloneRef} 주소의 우리 팀 업무 공간(${repoName})을 내 컴퓨터에 연결해줘(BOOTSTRAP.md 참고). 나는 Git을 써본 적이 없으니 필요한 설치나 GitHub 로그인, 동기화 설정은 네가 맡아서 쉬운 말로 한 단계씩 안내해줘.`;
   const plainEn = `Connect our team workspace (${repoName}) from ${cloneRef} following BOOTSTRAP.md. I have never used Git before, so please guide me in plain everyday language and handle any installs, GitHub sign-in, cloning, and sync setup for me.`;
+  const adminChecklistKo = [
+    '[팀 관리자 1회 사전 설정 (비개발자 가입·권한 마찰 제거)]',
+    '1. GitHub Org Settings → Third-party Access → OAuth application policy에서 "GitHub CLI"와 "Git Credential Manager"를 미리 Approved 처리하면 팀원이 로그인할 때 작은 Grant 버튼을 놓쳐 막히는 문제가 사라집니다.',
+    '2. 팀원의 회사 Google/Microsoft 이메일로 Org/Collaborator 초대를 먼저 발송하세요. 비개발자는 초대 링크에서 "Continue with Google" 한 번으로 가입과 인증을 마칠 수 있습니다.',
+  ].join('\n');
+  const adminChecklistEn = [
+    '[Team Admin 1-Time Pre-Setup (Eliminating Signup & Grant Friction)]',
+    '1. Under GitHub Organization Settings → Third-party Access → OAuth application policy, pre-approve "GitHub CLI" and "Git Credential Manager" so non-developers never get blocked by missing a tiny Grant button.',
+    '2. Send the Org/Collaborator invite to each teammate\'s work Google/Microsoft email so they can join with one click via "Continue with Google".',
+  ].join('\n');
+
   return {
     clone_url: cloneRef,
     ko: `${cloneRef} 를 클론하고 BOOTSTRAP.md를 읽고 내 계정으로 ${repoName} 데스크에 합류(--mode join) 세팅해줘.`,
     en: `Clone ${cloneRef}, read BOOTSTRAP.md, and set up my member desk (--mode join) in ${repoName}.`,
     plain_ko: plainKo,
     plain_en: plainEn,
+    admin_checklist_ko: adminChecklistKo,
+    admin_checklist_en: adminChecklistEn,
     onboarding_message_ko: [
       `[${repoName} 업무 공간 시작하기 — 3단계]`,
       `1. 컴퓨터용 AI 앱 설치: Claude Desktop(Code 탭), ChatGPT Codex 앱, Cursor, Antigravity 중 1개를 설치하고 로그인하세요. (웹 브라우저 chatgpt.com / claude.ai 창에서는 내 컴퓨터 폴더와 Git에 접근할 수 없어 동작하지 않습니다.)`,
-      `2. GitHub 초대 수락 & 문서 폴더 열기: 이메일로 온 GitHub Collaborator 초대를 수락한 뒤, AI 앱에서 '폴더 열기(Open Folder)'를 눌러 내 컴퓨터의 '문서(Documents)' 폴더를 여세요.`,
+      `2. 초대 메일 확인 & 문서 폴더 열기: 회사 이메일로 온 GitHub 초대 링크를 열고 계정이 없다면 "Continue with Google"로 바로 가입·로그인하세요(별도 초대 수락 버튼을 못 눌러도 AI가 로그인 뒤 자동으로 마무리합니다). 그다음 AI 앱에서 '폴더 열기(Open Folder)'를 눌러 '문서(Documents)' 폴더를 여세요.`,
       `3. 아래 문장을 AI 채팅창에 그대로 붙여넣고 질문에 답하세요 (잘 모르겠으면 "기본값"이라고 답하면 됩니다):`,
       `   "${plainKo}"`,
     ].join('\n'),
     onboarding_message_en: [
       `[Getting Started with ${repoName} — 3 Steps]`,
       `1. Install a desktop AI app: Claude Desktop (Code tab), ChatGPT Codex app, Cursor, or Antigravity. (Browser-only chats such as chatgpt.com / claude.ai cannot access local folders or Git.)`,
-      `2. Accept the GitHub Collaborator invite email, then click 'Open Folder' in your AI app and select your Documents folder.`,
+      `2. Open your GitHub invite email (if you do not have an account yet, click "Continue with Google" to create one in one step—the AI assistant finishes accepting pending invites after login), then click 'Open Folder' in your AI app and select your Documents folder.`,
       `3. Paste this prompt into the chat and answer the guided questions (reply "default" whenever you want the recommended choice):`,
       `   "${plainEn}"`,
     ].join('\n'),
@@ -843,7 +861,10 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
           { key: 'folder_name', label_ko: '업무 폴더 이름', default_ko: basename(status.repo_root), options_ko: '예: my-work, marketing-team' },
           { key: 'initial_teammates', label_ko: '함께 쓸 팀원 (선택)', default_ko: '없음 (나중에 추가 가능)', options_ko: '예: 지민(기획), 현우(운영)' },
         ],
-        commands: ['./hey setup rehome --origin <team-git-url> | --create-gh <org/repo> --visibility private | --local-only --json'],
+        commands: [
+          './hey setup github-auth --complete --json',
+          './hey setup rehome --origin <team-git-url> | --create-gh <org/repo> --visibility private | --local-only --json',
+        ],
       },
       {
         stage: 2,
@@ -1724,8 +1745,31 @@ export function applySetup(repoRoot, options = {}) {
     const existingEmail = existingEmailProbe.ok ? existingEmailProbe.output : '';
     const requestedName = options.gitName ? String(options.gitName).trim() : '';
     const requestedEmail = options.gitEmail ? String(options.gitEmail).trim() : '';
-    const effectiveName = requestedName || existingName || capitalize(member);
-    const effectiveEmail = requestedEmail || existingEmail || `${member}@users.noreply.local`;
+    let githubName = '';
+    let githubEmail = '';
+    if ((!requestedName && !existingName) || (!requestedEmail && !existingEmail)) {
+      if (options.probeGithubIdentity !== false) {
+        const ghAuth = runProbe('gh', ['auth', 'status', '-h', 'github.com'], root);
+        if (ghAuth.ok) {
+          const ghUserRes = runProbe('gh', ['api', '/user'], root);
+          if (ghUserRes.ok && ghUserRes.output) {
+            try {
+              const user = JSON.parse(ghUserRes.output);
+              githubName = String(user?.name || user?.login || '').trim();
+              if (user?.email) {
+                githubEmail = String(user.email).trim();
+              } else if (user?.login) {
+                githubEmail = user?.id
+                  ? `${user.id}+${user.login}@users.noreply.github.com`
+                  : `${user.login}@users.noreply.github.com`;
+              }
+            } catch { /* ignore malformed gh output */ }
+          }
+        }
+      }
+    }
+    const effectiveName = requestedName || existingName || githubName || capitalize(member);
+    const effectiveEmail = requestedEmail || existingEmail || githubEmail || `${member}@users.noreply.local`;
     let autoConfigured = false;
     if (requestedName || !existingName) {
       runProbe('git', ['-C', root, 'config', 'user.name', effectiveName], root);
@@ -1785,5 +1829,412 @@ export function applySetup(repoRoot, options = {}) {
       warnings,
       issues: validation.report.issues,
     },
+  };
+}
+
+const GITHUB_DEFAULT_SCOPES = 'write:org,user:email';
+
+function defaultGithubRunner(cmd, args, cwd, options = {}) {
+  try {
+    const stdout = execFileSync(cmd, args, {
+      cwd,
+      encoding: 'utf8',
+      timeout: options.timeoutMs ?? 120000,
+      input: options.input,
+      stdio: [options.input !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...(options.env ?? {}) },
+    });
+    const text = String(stdout ?? '');
+    return {
+      ok: true,
+      status: 0,
+      stdout: text,
+      stderr: '',
+      output: text.trim(),
+    };
+  } catch (error) {
+    const stdout = String(error?.stdout ?? '');
+    const stderr = String(error?.stderr ?? error?.message ?? '');
+    return {
+      ok: false,
+      status: Number.isInteger(error?.status) ? error.status : 1,
+      stdout,
+      stderr,
+      output: `${stderr}\n${stdout}`.trim(),
+    };
+  }
+}
+
+function tryParseJson(text, fallback = null) {
+  const raw = String(text ?? '').trim();
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    const objIdx = raw.indexOf('{');
+    const arrIdx = raw.indexOf('[');
+    const startIdx = objIdx >= 0 && (arrIdx < 0 || objIdx < arrIdx) ? objIdx : arrIdx;
+    if (startIdx > 0) {
+      try {
+        return JSON.parse(raw.slice(startIdx));
+      } catch {
+        return fallback;
+      }
+    }
+    return fallback;
+  }
+}
+
+export function parseGithubRepoTarget(input) {
+  const raw = String(input ?? '').trim();
+  if (!raw || raw.startsWith('/') || raw.startsWith('.') || raw.startsWith('file://')) {
+    return null;
+  }
+  let match = raw.match(/^https?:\/\/github\.com\/([^/\s]+)\/([^/\s#?]+?)(?:\.git)?\/?$/i);
+  if (!match) {
+    match = raw.match(/^(?:ssh:\/\/)?git@github\.com[:/]([^/\s]+)\/([^/\s#?]+?)(?:\.git)?\/?$/i);
+  }
+  if (!match) {
+    match = raw.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/);
+  }
+  if (!match) return null;
+  const owner = match[1];
+  const repo = match[2].replace(/\.git$/i, '');
+  if (!owner || !repo) return null;
+  return {
+    host: 'github.com',
+    owner,
+    repo,
+    full_name: `${owner}/${repo}`,
+    https_url: `https://github.com/${owner}/${repo}.git`,
+  };
+}
+
+function deriveSuggestedGitIdentity(user, emails) {
+  const login = String(user?.login ?? '').trim() || null;
+  const displayName = String(user?.name ?? '').trim() || login;
+  const emailList = Array.isArray(emails) ? emails : [];
+  const primaryVerified = emailList.find((e) => e?.primary && e?.verified && e?.email);
+  const anyVerified = emailList.find((e) => e?.verified && e?.email);
+  const directEmail = user?.email ? String(user.email).trim() : null;
+  const noreply = login
+    ? (user?.id ? `${user.id}+${login}@users.noreply.github.com` : `${login}@users.noreply.github.com`)
+    : null;
+  const email = primaryVerified?.email || anyVerified?.email || directEmail || noreply || null;
+  return {
+    login,
+    name: displayName,
+    email,
+  };
+}
+
+function inspectRepoAccessViaGh(runner, root, repoTarget, activeOrgNames) {
+  if (!repoTarget) return null;
+  const res = runner('gh', ['api', '-i', `/repos/${repoTarget.full_name}`], root);
+  const combined = `${res.stdout ?? ''}\n${res.stderr ?? ''}`;
+  const ssoMatch = combined.match(/x-github-sso:\s*required;\s*url=([^\s;,\r\n]+)/i);
+  const body = tryParseJson(res.stdout, null) ?? tryParseJson(combined, null);
+  const message = String(body?.message || res.stderr || res.output || '').trim();
+
+  if (res.ok && body && body.full_name) {
+    return {
+      full_name: repoTarget.full_name,
+      accessible: true,
+      private: Boolean(body.private),
+      permissions: {
+        pull: Boolean(body.permissions?.pull ?? true),
+        push: Boolean(body.permissions?.push),
+        admin: Boolean(body.permissions?.admin),
+      },
+      reason: 'ok',
+      sso_authorize_url: null,
+      admin_approval_url: null,
+    };
+  }
+
+  if (ssoMatch?.[1] || /saml/i.test(message)) {
+    return {
+      full_name: repoTarget.full_name,
+      accessible: false,
+      reason: 'saml-sso-required',
+      message: message || 'Organization SAML SSO authorization is required.',
+      sso_authorize_url: ssoMatch?.[1] || `https://github.com/orgs/${repoTarget.owner}/sso`,
+      admin_approval_url: null,
+    };
+  }
+
+  if (/oauth app access restrictions/i.test(message) || activeOrgNames.has(repoTarget.owner.toLowerCase())) {
+    return {
+      full_name: repoTarget.full_name,
+      accessible: false,
+      reason: 'oauth-app-restricted-or-no-access',
+      message: message || `Access to ${repoTarget.full_name} is blocked or unapproved for GitHub CLI.`,
+      sso_authorize_url: null,
+      admin_approval_url: `https://github.com/organizations/${repoTarget.owner}/settings/oauth_application_policy`,
+    };
+  }
+
+  return {
+    full_name: repoTarget.full_name,
+    accessible: false,
+    reason: 'not-found-or-uninvited',
+    message: message || `Repository ${repoTarget.full_name} is not accessible yet.`,
+    sso_authorize_url: null,
+    admin_approval_url: null,
+  };
+}
+
+export function inspectGithubOnboarding(repoRoot, options = {}) {
+  const root = resolve(repoRoot ?? process.cwd());
+  const runner = options.runner ?? defaultGithubRunner;
+  const hasGitRepo = existsSync(resolve(root, '.git'));
+  const remotes = hasGitRepo ? inspectGitRemotes(root) : null;
+
+  let repoTarget = options.repo ? parseGithubRepoTarget(options.repo) : null;
+  if (!repoTarget && remotes?.origin_url && !remotes.origin_is_upstream_template) {
+    repoTarget = parseGithubRepoTarget(remotes.origin_url);
+  }
+  const targetOrg = String(options.org || repoTarget?.owner || '').trim() || null;
+
+  const ghVer = runner('gh', ['--version'], root);
+  const ghAuth = ghVer.ok ? runner('gh', ['auth', 'status', '-h', 'github.com'], root) : { ok: false, output: '' };
+  const gcmVer = runner('git-credential-manager', ['--version'], root);
+  const gitScopeArgs = hasGitRepo ? ['-C', root, 'config'] : ['config', '--global'];
+  const gitNameRes = runner('git', [...gitScopeArgs, 'user.name'], root);
+  const gitEmailRes = runner('git', [...gitScopeArgs, 'user.email'], root);
+
+  const gitIdentity = {
+    scope: hasGitRepo ? 'local' : 'global',
+    user_name: gitNameRes.ok && gitNameRes.output ? gitNameRes.output : null,
+    user_email: gitEmailRes.ok && gitEmailRes.output ? gitEmailRes.output : null,
+    configured: Boolean(gitNameRes.ok && gitNameRes.output && gitEmailRes.ok && gitEmailRes.output),
+  };
+
+  let user = null;
+  let suggestedIdentity = null;
+  let pendingOrgInvites = [];
+  let pendingRepoInvites = [];
+  let repoAccess = null;
+  const activeOrgNames = new Set();
+
+  if (ghAuth.ok) {
+    const userRes = runner('gh', ['api', '/user'], root);
+    const parsedUser = userRes.ok ? tryParseJson(userRes.stdout, null) : null;
+    if (parsedUser?.login) {
+      user = {
+        login: parsedUser.login,
+        id: parsedUser.id ?? null,
+        name: parsedUser.name ?? null,
+        email: parsedUser.email ?? null,
+      };
+      const emailsRes = runner('gh', ['api', '/user/emails'], root);
+      const parsedEmails = emailsRes.ok ? tryParseJson(emailsRes.stdout, []) : [];
+      suggestedIdentity = deriveSuggestedGitIdentity(user, parsedEmails);
+    }
+
+    const pendingOrgsRes = runner('gh', ['api', '/user/memberships/orgs?state=pending'], root);
+    const pendingOrgs = pendingOrgsRes.ok ? tryParseJson(pendingOrgsRes.stdout, []) : [];
+    if (Array.isArray(pendingOrgs)) {
+      pendingOrgInvites = pendingOrgs
+        .map((entry) => ({
+          org: entry?.organization?.login ?? null,
+          role: entry?.role ?? 'member',
+          state: entry?.state ?? 'pending',
+          web_invite_url: entry?.organization?.login
+            ? `https://github.com/orgs/${entry.organization.login}/invitation`
+            : null,
+        }))
+        .filter((item) => item.org);
+    }
+
+    const activeOrgsRes = runner('gh', ['api', '/user/memberships/orgs?state=active'], root);
+    const activeOrgs = activeOrgsRes.ok ? tryParseJson(activeOrgsRes.stdout, []) : [];
+    if (Array.isArray(activeOrgs)) {
+      for (const entry of activeOrgs) {
+        const login = entry?.organization?.login;
+        if (login) activeOrgNames.add(String(login).toLowerCase());
+      }
+    }
+
+    const repoInvitesRes = runner('gh', ['api', '/user/repository_invitations'], root);
+    const repoInvites = repoInvitesRes.ok ? tryParseJson(repoInvitesRes.stdout, []) : [];
+    if (Array.isArray(repoInvites)) {
+      pendingRepoInvites = repoInvites
+        .map((inv) => ({
+          id: inv?.id ?? null,
+          full_name: inv?.repository?.full_name ?? null,
+          owner: inv?.repository?.owner?.login ?? null,
+          permissions: inv?.permissions ?? null,
+          html_url: inv?.html_url ?? (inv?.repository?.full_name ? `https://github.com/${inv.repository.full_name}/invitations` : null),
+        }))
+        .filter((inv) => inv.id !== null && inv.full_name);
+    }
+
+    if (repoTarget) {
+      repoAccess = inspectRepoAccessViaGh(runner, root, repoTarget, activeOrgNames);
+    }
+  }
+
+  return {
+    ok: true,
+    repo_root: root,
+    target_org: targetOrg,
+    target_repo: repoTarget?.full_name ?? null,
+    gh: {
+      installed: ghVer.ok,
+      authenticated: ghAuth.ok,
+      version: ghVer.ok ? ghVer.output.split('\n')[0] : null,
+    },
+    gcm: {
+      installed: gcmVer.ok,
+      version: gcmVer.ok ? gcmVer.output.split('\n')[0] : null,
+    },
+    user,
+    suggested_git_identity: suggestedIdentity,
+    git_identity: gitIdentity,
+    pending_org_invites: pendingOrgInvites,
+    pending_repo_invites: pendingRepoInvites,
+    repo_access: repoAccess,
+  };
+}
+
+export function completeGithubOnboarding(repoRoot, options = {}) {
+  const root = resolve(repoRoot ?? process.cwd());
+  const runner = options.runner ?? defaultGithubRunner;
+  const scopes = String(options.scopes || GITHUB_DEFAULT_SCOPES).trim() || GITHUB_DEFAULT_SCOPES;
+  const clipboard = options.clipboard !== false;
+  const repoTarget = options.repo ? parseGithubRepoTarget(options.repo) : null;
+  const filterOrg = String(options.org || repoTarget?.owner || '').trim().toLowerCase() || null;
+
+  let status = inspectGithubOnboarding(root, { org: options.org, repo: options.repo, runner });
+  if (!status.gh.installed) {
+    throw new Error('GitHub CLI (gh) is not installed. Install gh first before running github-auth.');
+  }
+
+  let loginTriggered = false;
+  let loginOutput = null;
+  if (options.login && (!status.gh.authenticated || options.forceLogin)) {
+    const loginArgs = ['auth', 'login', '--web'];
+    if (clipboard) loginArgs.push('--clipboard');
+    loginArgs.push('-h', 'github.com', '-p', 'https', '-s', scopes);
+    const loginRes = runner('gh', loginArgs, root, { input: '\n', timeoutMs: 300000 });
+    loginTriggered = true;
+    loginOutput = loginRes.output || null;
+    if (!loginRes.ok) {
+      throw new Error(`GitHub browser login failed: ${loginRes.output || 'unknown error'}`);
+    }
+    status = inspectGithubOnboarding(root, { org: options.org, repo: options.repo, runner });
+  }
+
+  let gitCredentialConfigured = false;
+  const gitIdentityUpdated = { user_name: false, user_email: false };
+  if (status.gh.authenticated && options.syncGit !== false) {
+    const setupGitRes = runner('gh', ['auth', 'setup-git', '-h', 'github.com'], root);
+    gitCredentialConfigured = setupGitRes.ok;
+
+    const hasGitRepo = existsSync(resolve(root, '.git'));
+    const gitTargetArgs = hasGitRepo ? ['-C', root, 'config'] : ['config', '--global'];
+    const suggested = status.suggested_git_identity;
+    if (suggested?.name && (!status.git_identity.user_name || options.overwriteGitIdentity)) {
+      const setName = runner('git', [...gitTargetArgs, 'user.name', suggested.name], root);
+      gitIdentityUpdated.user_name = setName.ok;
+    }
+    if (suggested?.email && (!status.git_identity.user_email || options.overwriteGitIdentity)) {
+      const setEmail = runner('git', [...gitTargetArgs, 'user.email', suggested.email], root);
+      gitIdentityUpdated.user_email = setEmail.ok;
+    }
+  }
+
+  const acceptedOrgInvites = [];
+  const failedOrgInvites = [];
+  const acceptedRepoInvites = [];
+  const failedRepoInvites = [];
+
+  if (status.gh.authenticated && options.acceptInvites !== false) {
+    const matchingOrgs = status.pending_org_invites.filter(
+      (inv) => !filterOrg || inv.org.toLowerCase() === filterOrg,
+    );
+    for (const inv of matchingOrgs) {
+      const res = runner('gh', ['api', '-X', 'PATCH', `/user/memberships/orgs/${inv.org}`, '-f', 'state=active'], root);
+      if (res.ok) {
+        acceptedOrgInvites.push(inv.org);
+      } else {
+        failedOrgInvites.push({
+          org: inv.org,
+          error: res.output || 'failed to accept org invitation',
+          fallback_url: inv.web_invite_url,
+          refresh_hint: `gh auth refresh -h github.com -s ${scopes}`,
+        });
+      }
+    }
+
+    const matchingRepoInvites = status.pending_repo_invites.filter((inv) => {
+      if (repoTarget) return inv.full_name.toLowerCase() === repoTarget.full_name.toLowerCase();
+      if (filterOrg) return String(inv.owner || '').toLowerCase() === filterOrg;
+      return true;
+    });
+    for (const inv of matchingRepoInvites) {
+      const res = runner('gh', ['api', '-X', 'PATCH', `/user/repository_invitations/${inv.id}`], root);
+      if (res.ok) {
+        acceptedRepoInvites.push(inv.full_name);
+      } else {
+        failedRepoInvites.push({
+          id: inv.id,
+          full_name: inv.full_name,
+          error: res.output || 'failed to accept repository invitation',
+          fallback_url: inv.html_url,
+        });
+      }
+    }
+  }
+
+  const finalStatus = inspectGithubOnboarding(root, { org: options.org, repo: options.repo, runner });
+  const nextSteps = [];
+  if (!finalStatus.gh.authenticated) {
+    nextSteps.push({ kind: 'login-required', message: 'Run browser sign-in via `./hey setup github-auth --complete`.' });
+  }
+  if (finalStatus.repo_access && !finalStatus.repo_access.accessible) {
+    if (finalStatus.repo_access.sso_authorize_url) {
+      nextSteps.push({
+        kind: 'saml-sso-required',
+        url: finalStatus.repo_access.sso_authorize_url,
+        message: 'Open the SSO link in your browser to authorize access for this organization.',
+      });
+    } else if (finalStatus.repo_access.admin_approval_url) {
+      nextSteps.push({
+        kind: 'oauth-app-approval-needed',
+        url: finalStatus.repo_access.admin_approval_url,
+        message: 'Ask an organization admin to approve GitHub CLI under Third-party Access → OAuth application policy.',
+      });
+    }
+  }
+  for (const failed of failedOrgInvites) {
+    nextSteps.push({
+      kind: 'manual-org-invite',
+      url: failed.fallback_url,
+      message: `Accept the pending invitation for ${failed.org} in the browser or refresh gh scopes.`,
+    });
+  }
+  for (const failed of failedRepoInvites) {
+    nextSteps.push({
+      kind: 'manual-repo-invite',
+      url: failed.fallback_url,
+      message: `Accept the repository invitation for ${failed.full_name} in the browser.`,
+    });
+  }
+
+  return {
+    ok: finalStatus.gh.authenticated && (!finalStatus.repo_access || finalStatus.repo_access.accessible),
+    login_triggered: loginTriggered,
+    clipboard_device_code_enabled: clipboard,
+    login_output: loginOutput,
+    git_credential_configured: gitCredentialConfigured,
+    git_identity_updated: gitIdentityUpdated,
+    accepted_org_invites: acceptedOrgInvites,
+    failed_org_invites: failedOrgInvites,
+    accepted_repo_invites: acceptedRepoInvites,
+    failed_repo_invites: failedRepoInvites,
+    next_steps: nextSteps,
+    status: finalStatus,
   };
 }
