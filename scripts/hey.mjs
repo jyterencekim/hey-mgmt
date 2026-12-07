@@ -3274,6 +3274,56 @@ connectorCmd
     }
   });
 
+connectorCmd
+  .command('oauth-url <source>')
+  .description('Generate an OAuth authorization URL (currently supported for gmail)')
+  .option('--redirect-uri <uri>', 'OAuth redirect URI', 'http://localhost')
+  .option('--json', 'Output JSON')
+  .action(async (source, options) => {
+    try {
+      if (String(source).toLowerCase() !== 'gmail') {
+        throw new Error(`OAuth URL generation is currently supported for 'gmail' (got '${source}').`);
+      }
+      const { renderGmailOAuthUrl } = await import('./lib/desk-connectors.mjs');
+      const result = await renderGmailOAuthUrl(repoRoot, { redirectUri: options.redirectUri });
+      if (options.json) {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
+      console.log(`Open this URL to authorize Gmail (redirect_uri=${result.redirect_uri}):\n${result.auth_url}`);
+    } catch (error) {
+      console.error(`OAuth URL failed for ${source}: ${error.message}`);
+      process.exitCode = 1;
+    }
+  });
+
+connectorCmd
+  .command('oauth-exchange <source>')
+  .description('Exchange an OAuth authorization code for a refresh token and save to .env')
+  .requiredOption('--code <code>', 'Authorization code from OAuth redirect')
+  .option('--redirect-uri <uri>', 'OAuth redirect URI', 'http://localhost')
+  .option('--json', 'Output JSON')
+  .action(async (source, options) => {
+    try {
+      if (String(source).toLowerCase() !== 'gmail') {
+        throw new Error(`OAuth code exchange is currently supported for 'gmail' (got '${source}').`);
+      }
+      const { exchangeGmailOAuthCode } = await import('./lib/desk-connectors.mjs');
+      const result = await exchangeGmailOAuthCode(repoRoot, {
+        code: options.code,
+        redirectUri: options.redirectUri,
+      });
+      if (options.json) {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
+      console.log(`Saved ${result.env_updated_keys.join(', ')} to .env for Gmail.`);
+    } catch (error) {
+      console.error(`OAuth exchange failed for ${source}: ${error.message}`);
+      process.exitCode = 1;
+    }
+  });
+
 const cronCmd = program.command('cron').description('Agent-managed cron definitions, prompt rendering, and execution guards');
 
 cronCmd

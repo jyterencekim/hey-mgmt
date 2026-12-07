@@ -111,9 +111,9 @@ unscheduled gap visible to owners.
   alice seeds alice-owned initiatives; other owners receive an inbox heads-up with
   the derived suggestion. No mass auto-write — that would fabricate commitments on
   another owner's behalf.
-- **Coordination:** the indexer / SQLite / validator touch points sit in charlie's
+- **Coordination:** the indexer / SQLite / validator touch points sit in bob's
   area (owner of the linear-ontology ADR and the `scripts/lib` pipeline).
-  Implementation is coordinated with charlie.
+  Implementation is coordinated with bob.
 - The validator gains a **soft** check: warn when both fields are present and
   `x_timeline_start > x_timeline_end`. Neither field is required.
 - Member-facing timeline surfaces lead with the initiative `title`, per

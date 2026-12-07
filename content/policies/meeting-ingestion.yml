@@ -5,7 +5,7 @@
 #   - `./hey meeting import-all`
 
 defaults:
-  default_project: CorePlatform
+  default_area: Team
   default_owner: alice
   status: active
 

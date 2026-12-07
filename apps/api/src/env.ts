@@ -20,5 +20,5 @@ export function loadDotenv(): void {
   }
 }
 
-export const PORT = Number(process.env.HEY_API_PORT ?? process.env.SUPEREARN_API_PORT ?? 4317)
-export const HOST = process.env.HEY_API_HOST ?? process.env.SUPEREARN_API_HOST ?? "127.0.0.1"
+export const PORT = Number(process.env.HEY_API_PORT ?? 4317)
+export const HOST = process.env.HEY_API_HOST ?? "127.0.0.1"
