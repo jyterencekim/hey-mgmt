@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import {
   applySetup,
   buildSetupWizardSpec,
+  buildTeammateJoinPrompts,
   inspectGitRemotes,
   inspectSetupStatus,
   isUpstreamTemplateRemote,
@@ -277,7 +278,10 @@ describe('desk-setup', () => {
     execFileSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/jyterencekim/hey-mgmt.git'], { stdio: 'ignore' });
 
     const wizardBefore = buildSetupWizardSpec(repo, { scanParent: false });
-    assert.equal(wizardBefore.wizard_version, 1);
+    assert.equal(wizardBefore.wizard_version, 2);
+    assert.equal(wizardBefore.experience_modes.default, 'plain');
+    assert.equal(typeof wizardBefore.stages[0].plain_title_ko, 'string');
+    assert.ok(Array.isArray(wizardBefore.stages[1].plain_fields));
     assert.equal(wizardBefore.entry_mode, 'init');
     assert.equal(wizardBefore.preflight.needs_rehome, true);
     assert.equal(wizardBefore.stages.length, 5);
@@ -318,5 +322,108 @@ describe('desk-setup', () => {
     const remotesAfter = inspectGitRemotes(repo);
     assert.equal(remotesAfter.needs_rehome, false);
     assert.equal(remotesAfter.upstream_push_url, 'DISABLED');
+
+    const joinPrompts = buildTeammateJoinPrompts(repo);
+    assert.ok(joinPrompts.plain_ko.includes('Git을 써본 적이 없으니'));
+    assert.ok(joinPrompts.plain_en.includes('never used Git before'));
+  });
+
+  it('auto-configures Git author identity and scaffolds teammates for first-time Git users', () => {
+    const repo = resolve(sandboxDir, 'novice-team-mgmt');
+    const emptyHome = resolve(sandboxDir, 'empty-home');
+    mkdirSync(repo, { recursive: true });
+    mkdirSync(emptyHome, { recursive: true });
+    buildStarterFixture(repo);
+    execFileSync('git', ['init', '-b', 'main'], { cwd: repo, stdio: 'ignore' });
+
+    const prevHome = process.env.HOME;
+    const prevNoSystem = process.env.GIT_CONFIG_NOSYSTEM;
+    const prevGlobal = process.env.GIT_CONFIG_GLOBAL;
+    process.env.HOME = emptyHome;
+    process.env.GIT_CONFIG_NOSYSTEM = '1';
+    process.env.GIT_CONFIG_GLOBAL = resolve(emptyHome, '.gitconfig-missing');
+
+    try {
+      const before = inspectSetupStatus(repo, { scanParent: false, skipRemoteCheck: true });
+      assert.equal(before.tools.git.identity_configured, false);
+      assert.equal(before.git.sync_mode, 'local-git');
+
+      const applied = applySetup(repo, {
+        mode: 'init',
+        member: 'jimin',
+        role: 'pm',
+        lang: 'ko',
+        tone: 'balanced',
+        tz: 'Asia/Seoul',
+        areas: 'Planning,Ops,Team',
+        teammates: 'hyunwoo:ops,soyeon:design',
+        pruneStarters: true,
+        localOnly: true,
+        scanSiblings: false,
+        runUpgrade: false,
+      });
+
+      assert.equal(applied.ok, true);
+      assert.equal(applied.git_identity.user_name, 'Jimin');
+      assert.equal(applied.git_identity.user_email, 'jimin@users.noreply.local');
+      assert.equal(applied.git_identity.auto_configured, true);
+      assert.equal(applied.added_teammates.length, 2);
+      assert.ok(existsSync(resolve(repo, 'workspace/hyunwoo/profile.md')));
+      assert.ok(existsSync(resolve(repo, 'workspace/soyeon/profile.md')));
+
+      const after = inspectSetupStatus(repo, { scanParent: false, skipRemoteCheck: true });
+      assert.equal(after.tools.git.identity_configured, true);
+
+      // Verify git commit succeeds cleanly even with empty HOME and no global git config
+      execFileSync('git', ['add', 'content', 'workspace'], {
+        cwd: repo,
+        env: { ...process.env, HOME: emptyHome, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: resolve(emptyHome, '.gitconfig-missing') },
+        stdio: 'ignore',
+      });
+      execFileSync('git', ['commit', '-m', 'Initial novice desk'], {
+        cwd: repo,
+        env: { ...process.env, HOME: emptyHome, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: resolve(emptyHome, '.gitconfig-missing') },
+        stdio: 'ignore',
+      });
+      const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim();
+      assert.ok(sha.length >= 7);
+
+      // Verify explicit --git-name and --git-email override via CLI
+      execFileSync(
+        process.execPath,
+        [
+          resolve(process.cwd(), 'scripts/hey.mjs'),
+          'setup',
+          'apply',
+          '--mode',
+          'join',
+          '--member',
+          'jimin',
+          '--lang',
+          'ko',
+          '--tone',
+          'balanced',
+          '--tz',
+          'Asia/Seoul',
+          '--git-name',
+          'Jimin Kim',
+          '--git-email',
+          'jimin@example.com',
+          '--no-repos-scan',
+          '--no-upgrade',
+          '--json',
+        ],
+        { cwd: repo, env: { ...process.env, HEY_REPO_ROOT: repo }, encoding: 'utf8' },
+      );
+      assert.equal(execFileSync('git', ['config', 'user.name'], { cwd: repo, encoding: 'utf8' }).trim(), 'Jimin Kim');
+      assert.equal(execFileSync('git', ['config', 'user.email'], { cwd: repo, encoding: 'utf8' }).trim(), 'jimin@example.com');
+    } finally {
+      if (prevHome === undefined) delete process.env.HOME;
+      else process.env.HOME = prevHome;
+      if (prevNoSystem === undefined) delete process.env.GIT_CONFIG_NOSYSTEM;
+      else process.env.GIT_CONFIG_NOSYSTEM = prevNoSystem;
+      if (prevGlobal === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+      else process.env.GIT_CONFIG_GLOBAL = prevGlobal;
+    }
   });
 });

@@ -5,22 +5,27 @@ description: Interactive, command-free onboarding and setup wizard for hey-mgmt 
 
 # Desk Bootstrap Wizard
 
-Guide the member through cloning, re-homing, and setting up `hey-mgmt` using the standardized **5-Stage Interactive Wizard** defined in [`BOOTSTRAP.md`](../../BOOTSTRAP.md). Always run `./hey` CLI subcommands instead of hand-editing `.env` or policy YAML files.
+Guide the member through cloning, re-homing, and setting up a Git-backed `hey-mgmt` workspace using the standardized **5-Stage Interactive Wizard** defined in [`BOOTSTRAP.md`](../../BOOTSTRAP.md). Always run `./hey` CLI subcommands instead of hand-editing `.env` or policy YAML files.
 
 ## Rules
 
+0. **Adaptive Plain-Language Mode (`plain` default for Git novices):**
+   - If the user is a non-developer or has never used Git, keep every Stage card, explanation, and status message in plain everyday language. Handle all Git/CLI installation, browser GitHub login, cloning, commits, and pushes behind the scenes.
+   - Never expose raw jargon (`origin`, `upstream`, `pushurl=DISABLED`, `rehome`, `IANA`, `fixture`, `prune`, `qmd`, `agent-mcp`, `api-token`, `cron`, `topology`) in `plain` mode.
+   - Never ask a Git novice to generate SSH keys or Personal Access Tokens—use browser-based `gh auth login --web -h github.com -p https` + `gh auth setup-git`.
 1. **Follow `BOOTSTRAP.md` Stage-by-Stage (`[Stage 1/5]` → `[Stage 5/5]`):** Present one stage card per turn with numbered fields, detected defaults, and a `"기본값" / "default"` quick-reply option (or native structured `ask_question` UI).
-2. **Protect Upstream Template:** Never push team/personal data to `jyterencekim/hey-mgmt`. Always run `./hey setup rehome` on new checkouts so `jyterencekim/hey-mgmt` becomes `upstream` with `pushurl=DISABLED` and `origin` points to the team's repo (or local-only).
+2. **Protect Upstream Template:** Never push team/personal data to `jyterencekim/hey-mgmt`. Always run `./hey setup rehome` on new checkouts so `jyterencekim/hey-mgmt` becomes `upstream` with `pushurl=DISABLED` and `origin` points to the team's repo (or `--local-only` Git history).
 3. **Zero Secret Echo & No OS Cron:** Never print raw `.env` values or instruct OS `launchd`/`crontab` setup.
 
 ## Execution Sequence
 
-1. **Silent Preflight (Stage 1 prep):**
-   - If not yet cloned inside `hey-mgmt`, clone `https://github.com/jyterencekim/hey-mgmt.git` into the chosen `<team>-mgmt` destination and run `pnpm install`.
-   - Run `./hey setup wizard --json` to read `entry_mode` (`init` vs `join`), `preflight.needs_rehome`, `preflight.detected_timezone`, `preflight.tools`, and `preflight.sibling_git_repos`.
+1. **Silent Preflight (Stage 0 + Stage 1 prep):**
+   - Check `git --version`, `node -v`, `pnpm -v`, `gh auth status`, and `git config user.name` / `user.email`. If `git`, `node`, or `pnpm` is missing, explain in one plain sentence and install after 1 confirmation.
+   - If not yet cloned inside `hey-mgmt`, clone `https://github.com/jyterencekim/hey-mgmt.git` into the chosen `<team>-mgmt` (or `personal-mgmt`) destination and run `pnpm install`.
+   - Run `./hey setup wizard --json` to read `entry_mode` (`init` vs `join`), `preflight.needs_rehome`, `preflight.git_identity_configured`, `preflight.detected_timezone`, `preflight.tools`, and `preflight.sibling_git_repos`.
    - If `entry_mode === "join"`, skip Stage 1 remote re-homing and start at `[Stage 2/5]` (`--mode join`).
-2. **`[Stage 1/5]` Clone & Re-home:** Confirm folder name, destination, `origin` target (`--create-gh` / `--origin` / `--local-only`), and optional initial teammates; run `./hey setup rehome ... --json`.
-3. **`[Stage 2/5]` Identity, Taxonomy & Sibling Repos:** Confirm `member`, `role`, `language`, `tone`, `tz`, `areas`, `--prune-starters`, and `--sync-repos-vocab`; run `./hey setup apply ... --json` (plus `--mode join --no-env` for any extra initial teammates).
-4. **`[Stage 3/5]` Search (`qmd`) & Connectors:** Offer optional `./hey upgrade --with-optional` and hand off any requested connectors to `.agents/skills/desk-connectors/SKILL.md` (preferring `--mode agent-mcp` when host plugins exist).
-5. **`[Stage 4/5]` Scheduling & Cross-Repo Bridge:** Offer session-start catch-up vs `./hey cron render --job all --member $MEMBER --json`, and optionally wire sibling code repos per `docs/CROSS_REPO_BRIDGE.md`.
-6. **`[Stage 5/5]` Verify, Commit/Push & Hand-off Card:** Run `./hey validate --with-kg`, commit/push initial desk if `origin` is set, print the **Completion & Team Hand-off Card** (`teammate_join_prompt` + `bridge_prompt`), and open the first desk via `.agents/skills/desk-daily/SKILL.md` (`./hey loop digest --member $MEMBER --record`).
+2. **`[Stage 1/5]` Clone, GitHub Login & Re-home:** Confirm folder name, destination, sharing choice (`--create-gh` after `gh auth login --web` if needed / `--origin` / `--local-only`), and optional initial teammates; run `./hey setup rehome ... --json`.
+3. **`[Stage 2/5]` Profile, Git Author, Taxonomy & Sibling Repos:** Confirm `member`, `role`, Git author `--git-name`/`--git-email` (when `git_identity_configured === false`), `language`, `tone`, `tz`, `areas`, `--teammates`, `--prune-starters`, and `--sync-repos-vocab`; run `./hey setup apply ... --json`.
+4. **`[Stage 3/5]` Connectors & Search:** Offer connectors via `.agents/skills/desk-connectors/SKILL.md` (preferring `--mode agent-mcp` when host plugins exist) and optional `./hey upgrade --with-optional` (`qmd`).
+5. **`[Stage 4/5]` Schedule & Surrounding Repos:** Offer session-start catch-up vs `./hey cron render --job all --member $MEMBER --json`. Only offer `docs/CROSS_REPO_BRIDGE.md` wiring when `sibling_git_repos.length > 0` (or in `developer` mode).
+6. **`[Stage 5/5]` Verify, Initial Commit/Push & Invite Card:** Run `./hey validate --with-kg`, commit/push initial desk (never `.env`), print the **Completion & Team Invite Card** (including GitHub `Collaborators` invite reminder + `teammate_join_prompt.plain_ko/en` for teams), and open the first desk via `.agents/skills/desk-daily/SKILL.md` (`./hey loop digest --member $MEMBER --record`).

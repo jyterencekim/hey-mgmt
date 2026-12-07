@@ -3291,6 +3291,9 @@ setupCmd
   .option('--tone <tone>', 'Interaction tone (concise|terse, balanced, coaching|warm)', 'balanced')
   .option('--tz <iana>', 'IANA timezone (e.g. America/New_York, Europe/London, Asia/Seoul)')
   .option('--areas <csv>', 'Comma-separated domain areas (init mode)')
+  .option('--teammates <csv>', 'Optional comma-separated teammate id[:role] pairs to scaffold')
+  .option('--git-name <name>', 'Git commit author name (auto-set locally if unset)')
+  .option('--git-email <email>', 'Git commit author email (auto-set locally if unset)')
   .option('--prune-starters', 'Remove untouched starter fixtures (alice/bob) in init mode')
   .option('--sync-repos-vocab', 'Sync content/vocab/repos.yml with repo name, siblings, and prune placeholders')
   .option('--no-sync-repos-vocab', 'Skip syncing content/vocab/repos.yml')
@@ -3311,6 +3314,9 @@ setupCmd
         tone: options.tone,
         tz: options.tz,
         areas: options.areas,
+        teammates: options.teammates,
+        gitName: options.gitName,
+        gitEmail: options.gitEmail,
         pruneStarters: Boolean(options.pruneStarters),
         syncReposVocab: options.syncReposVocab,
         origin: options.origin,

@@ -14,7 +14,8 @@ Operate `hey-mgmt` as a continuous work desk across any AI agent. Read `MEMBER` 
 Triggers: "start my day", "morning", "출근", "오늘 뭐 할까", or first session of the day when `workspace/$MEMBER/logs/YYYY-MM-DD.md` has no `## Plan`.
 
 1. **Sync & Catch-Up:**
-   - Pull latest changes (`git pull --rebase --autostash origin main`, offline-safe).
+   - Check `git remote get-url origin`. If `origin` is configured (and not the push-disabled `jyterencekim/hey-mgmt` template), pull latest changes (`git pull --rebase --autostash origin main`, offline-safe). If `origin` is not configured (`--local-only` Git desk), skip pulling and continue with local Git history.
+   - If `git pull --rebase` hits a merge conflict and the user is a non-developer, abort or inspect both sides cleanly, explain the overlapping edit in plain everyday language, ask which text to keep, apply it, and continue—never dump raw Git conflict commands on a Git novice.
    - Check connector freshness via `./hey connector status --json`. If any enabled connector has `stale: true`:
      - For `api-token` sources: run `FISHER_ACTIVITY_BATCH_NO_GIT_SYNC=1 ./hey activity poll <source>`.
      - For `agent-mcp` sources: fetch recent items since `last_polled_at` using host-agent MCP/plugin tools and pipe into `./hey activity push-events --stdin --owner $MEMBER --prepare`.
@@ -40,7 +41,7 @@ Triggers: "status check", "snap", "checkpoint", "what's next", "standup", "진�
   1. Survey in-flight state (`./hey work current`, `./hey loop brief --member $MEMBER`, `repo-survey.sh`, `gh-survey.sh`).
   2. Reconcile matching `- [ ]` checkboxes in `## Plan` of today's log when clear evidence (done task, commit, or conversation output) exists.
   3. Append `- HH:MM — Snap: <concise 1-line summary>` under `## Log` (KST or member local HH:MM).
-  4. Stage only `workspace/$MEMBER/logs/YYYY-MM-DD.md` (and any updated task files), validate (`./hey validate`), commit, and push.
+  4. Stage only `workspace/$MEMBER/logs/YYYY-MM-DD.md` (and any updated task files), validate (`./hey validate`), ensure `git config user.name` / `user.email` is set (auto-set locally from `MEMBER` if missing), commit, and push if `origin` is configured (for `--local-only` desks, commit locally without pushing). Report save/sync status in plain everyday language for non-developers (without raw commit SHAs unless asked).
 - **Claim Next Task (`whatnext`):**
   1. Check `./hey work current` (resume or fail before claiming a new one).
   2. Run `./hey index build && ./hey work claim --next`.
@@ -66,4 +67,4 @@ Triggers: "wrap up", "end of day", "night", "퇴근", "하루 마감".
 3. **Persist, Validate, Commit & Push:**
    - Update `## Reflection` at the end of `workspace/$MEMBER/logs/YYYY-MM-DD.md` without altering `## Plan` or `## Auto scaffold` markers.
    - Run `./hey validate`.
-   - Stage only changed files by explicit name (NEVER `git add -A`), commit (`Add nightly reflection for YYYY-MM-DD`), rebase safely if needed (`playbook_agent-commit-and-shell-hygiene`), and push to `origin main`.
+   - Ensure `git config user.name` / `user.email` is set (auto-set locally from `MEMBER` if missing). Stage only changed files by explicit name (NEVER `git add -A`), commit (`Add nightly reflection for YYYY-MM-DD`), rebase safely if `origin` is configured (`playbook_agent-commit-and-shell-hygiene`), and push to `origin main` (or keep committed locally on `--local-only` desks). Report completion in plain everyday language for non-developers (never leave a non-developer in an unresolved rebase state).

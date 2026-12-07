@@ -1,10 +1,38 @@
 # Onboarding Checklist
 
-Welcome to `hey-mgmt`. Follow these steps to spin up your desk with **any AI agent** (Claude Code, Codex, Antigravity, Cursor, OpenCode).
+Welcome to `hey-mgmt`. Follow this guide to spin up your Git-backed desk with **any AI agent** (Claude Code, Codex, Antigravity, Cursor, OpenCode).
 
 ---
 
-## 1. Zero-Clone URL Wizard (Recommended)
+## 0. Git이 처음인 분 · 비개발자용 3분 시작 가이드 (For First-Time Git Users)
+
+`hey-mgmt`는 모든 업무 문서를 **Git**으로 안전하게 기록하고 팀원과 공유합니다. 사용자가 터미널 명령어를 외울 필요는 없으며, AI가 뒤에서 모든 Git 작업을 자동으로 처리합니다:
+
+- **자동 타임머신 (`commit`):** 문서가 바뀔 때마다 시점별 스냅샷을 남겨 실수로 지워도 언제든 되돌릴 수 있습니다.
+- **팀 공유함 (`push` / `pull`):** 출근할 때 팀원이 올린 최신 내용을 자동으로 받아오고, 내 작업이 끝나면 팀 공유함(GitHub)에 올립니다.
+- **웹 로그인 1회로 끝:** SSH 키나 토큰 발급 대신 웹 브라우저에서 8자리 코드만 입력하는 방식(`gh auth login --web`)으로 GitHub를 연결합니다.
+
+### 시작하는 법 (3단계)
+
+1. AI 앱(Claude, Cursor, Antigravity, Codex 등)에서 내 문서 폴더(예: `Documents`)를 엽니다.
+2. 아래 문장을 그대로 붙여넣고, AI가 묻는 5단계 질문에 답합니다(추천값 그대로 진행하려면 **"기본값"**이라고만 답하면 됩니다):
+   > `https://github.com/jyterencekim/hey-mgmt 의 BOOTSTRAP.md 안내에 따라 내 업무 공간을 세팅해줘. 나는 Git을 써본 적이 없으니 어려운 개발 용어 없이 쉬운 말로 한 단계씩 물어보고, Git·프로그램 설치나 GitHub 로그인·동기화 명령어는 네가 알아서 처리해줘.`
+3. *(팀원 초대 시)* 셋업이 끝나면 GitHub 저장소의 `Settings → Collaborators → Add people`에서 팀원을 추가한 뒤, AI가 만들어 준 초대 한 줄 문구를 팀원에게 전달하세요.
+
+### 매일 이렇게 말하면 됩니다
+
+| 하고 싶은 일 | AI에게 이렇게 말해보세요 | 뒤에서 자동으로 일어나는 일 |
+| --- | --- | --- |
+| 하루 시작 | *"출근했어"* / *"오늘 뭐 할까"* | 팀 최신 변경 내용 받아오기, 밀린 알림 확인, 오늘 할 일 브리핑 |
+| 회의·메모 정리 | *"방금 회의 내용 정리해서 할 일 뽑아줘"* | 회의록·할 일 문서 자동 생성 및 형식 검증 |
+| 중간 기록 남기기 | *"지금까지 진행 상황 기록해줘"* | 오늘 로그 업데이트 + Git 버전 기록 + 팀 공유 공간 업로드 |
+| 과거 내용 찾기 | *"저번에 결정한 가격 정책 찾아줘"* | 문서·지식 그래프 검색 및 근거 링크 제시 |
+| 하루 마무리 | *"퇴근할게"* | 오늘 한 일 정리, 미완료 항목 확인, 최종 검증 및 Git 저장·동기화 |
+| 혼자 쓰다가 팀 공유로 전환 | *"이제 팀원들이랑 공유하게 GitHub에 올려줘"* | GitHub 비공개 저장소 연결 및 팀원 초대 문구 생성 |
+
+---
+
+## 1. URL Wizard (Developer Quick Path)
 
 Open **any AI agent** (Claude Code, Codex, Antigravity, Cursor, OpenCode) in your workspace folder and paste:
 

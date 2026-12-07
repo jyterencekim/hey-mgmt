@@ -1,29 +1,35 @@
 # hey-mgmt Interactive Setup Wizard
 
-Use `https://github.com/jyterencekim/hey-mgmt` as the canonical upstream template so any team or solo user can clone and configure an independent desk in 5 standardized stages.
+Use `https://github.com/jyterencekim/hey-mgmt` as the canonical upstream template so any team or solo user—including people who have never used Git before—can set up a Git-backed desk in 5 standardized stages.
 
 ## Copy-Paste Wizard Prompts
 
-- **Starting a new team or personal desk from `hey-mgmt` (Korean / English):**
+- **For non-developers & first-time Git users (plain language, AI handles all Git mechanics):**
+  ```text
+  https://github.com/jyterencekim/hey-mgmt 의 BOOTSTRAP.md 안내에 따라 내 업무 공간을 세팅해줘. 나는 Git을 써본 적이 없으니 어려운 개발 용어 없이 쉬운 말로 한 단계씩 물어보고, Git·프로그램 설치나 GitHub 로그인·동기화 명령어는 네가 알아서 처리해줘.
+  ```
+  ```text
+  Set up my workspace from https://github.com/jyterencekim/hey-mgmt following BOOTSTRAP.md. I have never used Git before, so please walk me through one step at a time in plain everyday language and handle Git installation, GitHub sign-in, cloning, and syncing for me.
+  ```
+- **For developers & engineering teams:**
   ```text
   https://github.com/jyterencekim/hey-mgmt 를 정본 삼아 BOOTSTRAP.md의 5단계 인터랙티브 위저드 형식대로 우리 팀(또는 개인) 관리 레포를 클론하고 셋업해줘.
   ```
-  ```text
-  Using https://github.com/jyterencekim/hey-mgmt as the canonical template, follow the 5-stage interactive wizard in BOOTSTRAP.md to clone and set up our team (or personal) management repo.
-  ```
 - **Joining an existing team desk (`join` mode):**
-  ```text
-  <team-mgmt-git-url> 를 클론하고 BOOTSTRAP.md를 읽고 내 계정으로 데스크에 합류(--mode join) 세팅해줘.
-  ```
+  - Plain language: `<team-mgmt-git-url> 주소의 우리 팀 업무 공간을 내 컴퓨터에 연결해줘(BOOTSTRAP.md 참고). 나는 Git을 써본 적이 없으니 필요한 설치나 GitHub 로그인, 동기화 설정은 네가 맡아서 쉬운 말로 안내해줘.`
+  - Developer: `<team-mgmt-git-url> 를 클론하고 BOOTSTRAP.md를 읽고 내 계정으로 데스크에 합류(--mode join) 세팅해줘.`
 
 ---
 
-## Wizard Rules (`W1–W4`)
+## Wizard Rules (`W0–W4`)
 
-1. **W1 — Fixed Stage Card Format (One Stage Per Turn):** Present **exactly one stage per turn** using the standardized card layout below (or native structured `ask_question` UI preserving the same fields and defaults). Never dump all 5 stages at once, and always accept `"기본값"` / `"default"` as a one-word confirmation of all detected defaults:
+0. **W0 — Plain-Language Mode for Git Novices (Default for Non-Developers):**
+   - Detect the user's comfort level from their prompt. When they are non-technical, new to Git, or ask in everyday words, run the wizard in **`plain` mode**; use concise technical labels (`developer` mode) when they use Git/CLI terms (`clone`, `origin`, `PR`, `repo`).
+   - **Git always backs the workspace.** In `plain` mode, the AI agent runs every Git command silently under the hood and translates user-facing Stage tables into plain everyday terms—never displaying `clone`, `origin`, `upstream`, `pushurl=DISABLED`, `rehome`, `IANA`, `fixture`, `prune`, `qmd`, `agent-mcp`, `api-token`, `cron`, or `topology`.
+1. **W1 — Fixed Stage Card Format (One Stage Per Turn):** Present **exactly one stage per turn** using the standardized card layout below (or native structured `ask_question` UI preserving the same fields and defaults). Accept `"기본값"` / `"default"` as a one-word confirmation of all detected defaults:
    ```markdown
-   ### [Stage N/5] <Stage Title>
-   Detected: <1-line machine/repo preflight summary>
+   ### [Stage N/5] <Stage Title (use plain_title_ko/en in plain mode)>
+   Detected: <1-line preflight summary in plain words or technical summary>
 
    | # | 항목 (Field) | 감지/권장 기본값 (Default) | 선택지 / 입력 안내 |
    | --- | --- | --- | --- |
@@ -31,24 +37,40 @@ Use `https://github.com/jyterencekim/hey-mgmt` as the canonical upstream templat
 
    번호별로 바꿀 항목만 답하거나, 모두 그대로 진행하려면 **"기본값" / "default"** 라고 답해주세요.
    ```
-2. **W2 — Upstream Template Protection:** Keep `https://github.com/jyterencekim/hey-mgmt` as read-only `upstream` (`pushurl=DISABLED`). On a new team/personal checkout, **always** run `./hey setup rehome` so `origin` points to the team's own repository (or runs local-only without `origin`).
+2. **W2 — Upstream Template Protection:** Keep `https://github.com/jyterencekim/hey-mgmt` as read-only `upstream` (`pushurl=DISABLED`). On a new team/personal checkout, **always** run `./hey setup rehome` so `origin` points to the team's own repository (or local Git history via `--local-only`).
 3. **W3 — Auto-Route `init` vs `join`:** Run `./hey setup wizard --json` inside the cloned directory. If `entry_mode === "join"` (existing team repository with `is_starter_state: false`), keep `origin` pointing at the team's repo and skip Stage 1 cloning/re-homing directly to Stage 2 (`--mode join`).
 4. **W4 — Deterministic CLI, Zero Secret Echo, No OS Cron:** Perform all file/env mutations via `./hey setup`, `./hey connector`, `./hey cron`, and `./hey upgrade`. Never print raw `.env` secrets or configure OS `launchd`/`crontab` jobs.
 
 ---
 
-## Stage 1/5 — Workspace Placement, Clone & Git Remote Re-homing
+## Stage 0 — Silent Preflight & Guided Tool Install (Before Stage 1)
 
-*Silent preflight before asking:* check `pwd` (inside an existing code repo vs workspace parent folder vs already cloned into `hey-mgmt`), plus `node >= 22.5`, `pnpm`, `git`, and `gh auth status`. If already inside a cloned repo with `is_starter_state: false`, skip to Stage 2 (`--mode join`).
+Before showing Stage 1, silently check:
+- `pwd` (inside an existing code repo vs workspace parent folder vs already cloned into `hey-mgmt`)
+- `git --version`, `node -v` (`>= 22.5`), `pnpm -v`, `gh --version`, `gh auth status`, and `git config user.name` / `user.email`
 
-Present the `[Stage 1/5]` card:
-1. **Desk scope & folder name:** `personal` vs `team` and folder name (default: `<team>-mgmt` or `personal-mgmt`; if already cloned into `./`, confirm keep vs rename).
-2. **Clone destination:** `../<folder-name>` (if started from inside an existing code repo) or `./<folder-name>`.
-3. **Team `origin` remote:**
-   - Option A: Create new private GitHub repo (`--create-gh <org>/<folder-name> --visibility private`, when `gh auth status` is ready)
-   - Option B: Bind an existing empty Git URL (`--origin <url>`)
-   - Option C: Local-only without remote (`--local-only`, default when `gh` is unauthenticated)
-4. **Initial teammates (optional):** Comma-separated `name:role` pairs to pre-scaffold with `--mode join --no-env` in Stage 2 (default: `none`).
+If `git`, `node`, or `pnpm` is missing on a fresh machine:
+- Explain in one friendly sentence why it is needed (e.g., *"문서 변경 이력을 자동으로 남기는 Git과 실행 도구를 컴퓨터에 한 번 설치해야 합니다. 지금 자동으로 설치해도 될까요?"*).
+- After one simple confirmation, install via the OS package manager (`brew install git node pnpm gh` or `xcode-select --install` + `corepack enable` on macOS; `winget install Git.Git OpenJS.NodeJS.LTS GitHub.cli` on Windows).
+
+---
+
+## Stage 1/5 — Workspace Placement, Clone & GitHub Sharing Setup
+
+*In `plain` mode:* Explain that all documents are saved in a folder on their computer with automatic Git version history ("실수로 지워도 되돌릴 수 있는 타임머신"), and offer two clear sharing choices:
+1. **Desk scope & folder name:** `personal` vs `team` and folder name (default: `<team>-mgmt` or `personal-mgmt`; destination `../<folder-name>` if started inside a code repo, otherwise `./<folder-name>`).
+2. **How to store & share (Git remote):**
+   - **Option A — Private GitHub Team Space (Recommended for teams):**
+     - If `gh` is missing or `gh auth status` is not signed in, **never** ask a Git novice to create SSH keys or Personal Access Tokens. Assure them a free GitHub account is enough, install `gh` if needed, and run browser sign-in:
+       ```bash
+       gh auth login --web -h github.com -p https
+       gh auth setup-git
+       ```
+       Tell them plainly: *"웹 브라우저가 열리면 화면에 보이는 8자리 코드를 입력하고 로그인 버튼만 누르시면 연결이 끝납니다."*
+     - Create private repo (`--create-gh <user-or-org>/<folder-name> --visibility private`) or bind an existing URL (`--origin <url>`).
+   - **Option B — Start Locally on This Computer (`--local-only`):**
+     - Full Git version history works locally without a GitHub account yet. Later, whenever they want to share with teammates, they can simply say *"이제 팀원들이랑 공유하게 GitHub에 연결해줘"*.
+3. **Initial teammates (optional):** Names/roles (e.g. `지민(기획), 현우(운영)`) passed via `--teammates "jimin:pm,hyunwoo:ops"` in Stage 2 so their workspaces are ready immediately.
 
 *Execute after user reply:*
 ```bash
@@ -61,58 +83,56 @@ pnpm install
 
 ---
 
-## Stage 2/5 — Identity, Taxonomy & Sibling Repos
+## Stage 2/5 — Profile, Git Author Identity, Work Areas & Sibling Repos
 
-Read defaults from `./hey setup wizard --json` (`preflight.detected_timezone`, `preflight.sibling_git_repos`, `stages[1].fields`) and present the `[Stage 2/5]` card:
-1. **Your `MEMBER` ID & role:** Lowercase handle (e.g. `mina`) + role label (`product-and-engineering-lead`).
-2. **Language & interaction tone:** `LANGUAGE` (`ko` | `en` | `ja` | `zh`) and `HEY_TONE` (`concise` | `balanced` | `coaching`, default: `balanced`).
-3. **IANA Timezone (`--tz`):** Default from `preflight.detected_timezone` (e.g. `Asia/Seoul`, `America/New_York`).
-4. **Work `areas` (`init` only):** Default `Product,Core,App,Infra,Team` (customize CSV if needed).
-5. **Prune starter `alice`/`bob` fixtures (`init` only):** Default `Yes (--prune-starters)`.
-6. **Register discovered sibling repos (`--sync-repos-vocab`) + optional initial entities/goal:** List detected `sibling_git_repos` and confirm registration.
+Read defaults from `./hey setup wizard --json` (`preflight.detected_timezone`, `preflight.git_identity_configured`, `preflight.sibling_git_repos`, `stages[1]`).
+
+Present the `[Stage 2/5]` card (`plain_fields` in `plain` mode; `fields` in `developer` mode):
+1. **Your `MEMBER` ID & role:** Lowercase handle (auto-suggest if they give a Korean/full name, e.g. `지민` → `jimin`) + role label.
+2. **Git Author Name & Email (`--git-name`, `--git-email`):** If `preflight.git_identity_configured === false`, ask for their display name and email (or confirm `<Name>` + `<member>@users.noreply.local` for local-only use). This guarantees `git commit` never fails with `Author identity unknown`.
+3. **Language & tone:** `LANGUAGE` (`ko` | `en` | `ja` | `zh`) and `HEY_TONE` (`concise` | `balanced` | `coaching`, default: `balanced`).
+4. **Timezone (`--tz`):** Auto-detected from `preflight.detected_timezone` (show friendly label like `서울/한국 시간 (Asia/Seoul)` in `plain` mode).
+5. **Work `areas` (`init` only):** Default `Product,Core,App,Infra,Team` (or customized plain list like `기획,운영,마케팅,Team`). Starter `alice`/`bob` sample workspaces are pruned automatically (`--prune-starters`).
+6. **Sibling repos (`--sync-repos-vocab`):** Only show in `plain` mode when `sibling_git_repos.length > 0`.
 
 *Execute after user reply:*
 ```bash
-# init mode (or join mode for existing team repo)
-./hey setup apply --mode init --member <id> --role "<role>" --lang <lang> --tone <tone> --tz "<iana>" --areas "<csv>" --prune-starters --sync-repos-vocab --json
-
-# For any extra initial teammates listed in Stage 1 (preserves your .env via --no-env):
-./hey setup apply --mode join --member <teammate> --role "<role>" --lang <lang> --no-env --no-repos-scan --no-upgrade --json
+./hey setup apply --mode init --member <id> --role "<role>" --lang <lang> --tone <tone> --tz "<iana>" --git-name "<name>" --git-email "<email>" --areas "<csv>" --teammates "<id:role,...>" --prune-starters --sync-repos-vocab --json
 ```
+*(In `join` mode, omit `--areas`, `--prune-starters`, `--sync-repos-vocab`, and `--teammates`.)*
 
 ---
 
-## Stage 3/5 — Semantic Search (`qmd`) & External Ingestion Connectors
+## Stage 3/5 — Semantic Search & External Tool Connections (Optional)
 
-Run `./hey connector status --json` and inspect active host MCP/plugins, then present the `[Stage 3/5]` card:
-1. **Local semantic search (`qmd`):** `Skip for now (default)` vs `Enable now` (`./hey upgrade --with-optional`, ~318 MB one-time model download + `sqlite3` on macOS).
-2. **External ingestion connectors:** `Skip for now (default)` or pick from **GitHub**, **Slack**, **Google Drive**, **Notion**, **Gmail**, **Confluence** (preferring `--mode agent-mcp` when the host agent already has an authenticated plugin, or `--mode api-token`):
+Run `./hey connector status --json` and inspect active host MCP/plugins, then present `[Stage 3/5]` (default: skip both and start quickly):
+1. **External work tools:** Skip for now (default), or choose from **Slack**, **Google Drive**, **Notion**, **Gmail**, **Confluence**, and **GitHub**. In `plain` mode, describe `--mode agent-mcp` as *"이미 AI 앱에 연결된 계정 그대로 쓰기"* and `--mode api-token` as *"연결 키로 직접 연결하기"*.
    - **GitHub:** reuse `gh auth status` → `./hey connector discover github --json` → `configure github` → `test github`.
    - **Slack:** `./hey connector manifest slack --json` → `--set-env SLACK_BOT_TOKEN=...` → `discover slack` → `configure slack --channels "<csv>"` → `test slack`.
    - **Google Drive:** GCP service account JSON + Viewer share → `configure drive` → `discover drive` → `test drive`.
    - **Confluence:** `./hey connector configure confluence --mode api-token --spaces "<KEY1,KEY2>" --set-env ATLASSIAN_EMAIL=... --set-env ATLASSIAN_API_TOKEN=... --set-env ATLASSIAN_BASE_URL=https://<domain>.atlassian.net` → `test confluence`.
    - **Notion:** `--set-env NOTION_TOKEN=...` → `discover notion` → `configure notion --databases ...` → `test notion`.
    - **Gmail:** `--set-env GMAIL_CLIENT_ID=... --set-env GMAIL_CLIENT_SECRET=...` → `./hey connector oauth-url gmail --json` → `./hey connector oauth-exchange gmail --code "<code>" --json` → `test gmail`.
+2. **Long-doc meaning search (`qmd`):** `Skip for now (default)` vs `Enable now` (`./hey upgrade --with-optional`). In `plain` mode, describe simply as *"긴 문서를 단어가 달라도 뜻으로 찾아주는 기능 (필요할 때 나중에 켜기 가능)"*.
 
 ---
 
-## Stage 4/5 — Scheduling Topology & Cross-Repo Bridge Wiring
+## Stage 4/5 — Daily Auto-Sync Schedule & Surrounding Workspaces
 
-Present the `[Stage 4/5]` card:
-1. **Automation topology:**
-   - `Session-start catch-up (default)` — zero background jobs; `desk-daily` catches up stale connectors when you open a session.
-   - `AI Agent-Managed Cron` — render schedules via `./hey cron render --job all --member $MEMBER --json` and register in the host agent's native scheduler (never OS `launchd`/`crontab`).
-   - `Dedicated 24/7 Fisher host later` — see [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](docs/EXTERNAL_ACTIVITY_RUNTIME.md).
-2. **Cross-Repo Bridge wiring:** If sibling code repositories were detected in Stage 2 (or setup was launched from inside a code repo), confirm wiring `.mgmt-bridge.md` + harness pointer + `.git/info/exclude` per [`docs/CROSS_REPO_BRIDGE.md`](docs/CROSS_REPO_BRIDGE.md).
+Present `[Stage 4/5]`:
+1. **Daily prep & catch-up schedule:**
+   - `Session-start catch-up (default)` — *"앱을 켤 때마다 밀린 알림과 팀 변경 내용을 자동으로 정리합니다 (추가 설정 없음)"*
+   - `AI Agent-Managed Schedule` — render schedules via `./hey cron render --job all --member $MEMBER --json` and register in the host agent's native scheduler (never OS `launchd`/`crontab`).
+   - `Shared 24/7 host later` — see [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](docs/EXTERNAL_ACTIVITY_RUNTIME.md).
+2. **Cross-Repo Bridge wiring:** **Only** show this row when `sibling_git_repos.length > 0` (or setup was started inside a code repo). Confirm wiring `.mgmt-bridge.md` + harness pointer + `.git/info/exclude` per [`docs/CROSS_REPO_BRIDGE.md`](docs/CROSS_REPO_BRIDGE.md).
 
 ---
 
-## Stage 5/5 — Validation, Initial Commit/Push & Team Hand-off Card
+## Stage 5/5 — First Git Save, Validation & Team Invite Card
 
 1. Run `./hey validate --with-kg` and confirm `0` errors / `0` KG hard errors.
-2. In `init` mode, commit scoped initialization changes (`content/`, `workspace/`, `index/`, `.gitignore`, etc. — never `.env`) and push to `origin` if configured (`git push -u origin main`).
-3. Output the **Completion & Team Hand-off Card** using `teammate_join_prompt` and `bridge_prompt` from `./hey setup status --json` (or `./scripts/mgmt-sync.sh prompt --json`):
-   - **Desk Summary:** path, `MEMBER`, `TZ`, `origin`, `upstream` (`DISABLED` pushurl), validation result.
-   - **Teammate Join One-Liner:** ready-to-paste prompt for teammates to clone `<origin>` and run `--mode join`.
-   - **Cross-Repo Bridge One-Liner:** ready-to-paste prompt for working inside code repositories.
+2. In `init` mode, stage initialized files (never `.env`), commit (`git commit -m "Initialize desk workspace"`), and push (`git push -u origin main`) if `origin` is configured.
+3. Output the **Completion & Team Invite Card** using `teammate_join_prompt` and `bridge_prompt` from `./hey setup status --json`:
+   - **In `plain` mode:** Show folder path, save/sync mode (*"내 컴퓨터 Git 기록 + GitHub 팀 동기화"* or *"내 컴퓨터 Git 기록"*), validation status, and **easy teammate onboarding steps** (if on GitHub: ① GitHub 저장소 `Settings → Collaborators → Add people`에서 팀원 초대하기, ② 아래 `teammate_join_prompt.plain_ko` / `plain_en` 문구 전달하기), plus 3 sample things they can say right now (*"출근했어"*, *"오늘 회의 내용 정리해서 할 일 뽑아줘"*, *"퇴근할게"*).
+   - **In `developer` mode:** Show path, `MEMBER`, `TZ`, `origin`, `upstream` (`DISABLED` pushurl), `teammate_join_prompt.ko/en`, and `bridge_prompt` (when relevant).
 4. Immediately transition into `.agents/skills/desk-daily/SKILL.md` (`open` mode): run `./hey loop digest --member $MEMBER --record`, show today's starting brief, and ask what priority to start with.

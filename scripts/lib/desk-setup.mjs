@@ -30,11 +30,19 @@ export function isUpstreamTemplateRemote(remote) {
   return /jyterencekim\/hey-mgmt(?:\.git)?\/?$/i.test(raw);
 }
 
+export function resolveGitSyncMode(gitRemotes) {
+  if (!gitRemotes || !gitRemotes.is_git_repo) return 'not-git-repo';
+  if (!gitRemotes.origin_url) return 'local-git';
+  if (gitRemotes.origin_is_upstream_template) return 'unrehomed-template';
+  return 'team-remote';
+}
+
 export function inspectGitRemotes(repoRoot) {
   const root = resolve(repoRoot ?? process.cwd());
   if (!existsSync(resolve(root, '.git'))) {
     return {
       is_git_repo: false,
+      sync_mode: 'not-git-repo',
       branch: null,
       origin_url: null,
       origin_push_url: null,
@@ -57,7 +65,7 @@ export function inspectGitRemotes(repoRoot) {
   const branch = probe(['symbolic-ref', '--short', 'HEAD']);
   const originIsUpstream = isUpstreamTemplateRemote(originUrl);
 
-  return {
+  const info = {
     is_git_repo: true,
     branch: branch || 'main',
     origin_url: originUrl,
@@ -66,6 +74,10 @@ export function inspectGitRemotes(repoRoot) {
     upstream_push_url: upstreamPushUrl,
     origin_is_upstream_template: originIsUpstream,
     needs_rehome: originIsUpstream,
+  };
+  return {
+    ...info,
+    sync_mode: resolveGitSyncMode(info),
   };
 }
 
@@ -232,6 +244,8 @@ function probeRuntimeTools(repoRoot) {
   const nodeVersion = process.versions.node;
   const pnpm = runProbe('pnpm', ['--version'], repoRoot);
   const git = runProbe('git', ['--version'], repoRoot);
+  const gitUserName = git.ok ? runProbe('git', ['-C', repoRoot, 'config', 'user.name'], repoRoot) : { ok: false, output: '' };
+  const gitUserEmail = git.ok ? runProbe('git', ['-C', repoRoot, 'config', 'user.email'], repoRoot) : { ok: false, output: '' };
   const gh = runProbe('gh', ['--version'], repoRoot);
   const ghAuth = gh.ok ? runProbe('gh', ['auth', 'status'], repoRoot) : { ok: false, output: '' };
   const sqlite3 = runProbe('sqlite3', ['--version'], repoRoot);
@@ -252,6 +266,11 @@ function probeRuntimeTools(repoRoot) {
     git: {
       installed: git.ok,
       version: git.ok ? git.output.split('\n')[0] : null,
+      user_name: gitUserName.ok && gitUserName.output ? gitUserName.output : null,
+      user_email: gitUserEmail.ok && gitUserEmail.output ? gitUserEmail.output : null,
+      identity_configured: Boolean(
+        gitUserName.ok && gitUserName.output && gitUserEmail.ok && gitUserEmail.output,
+      ),
     },
     gh: {
       installed: gh.ok,
@@ -410,6 +429,8 @@ export function buildTeammateJoinPrompts(repoRoot) {
     clone_url: cloneRef,
     ko: `${cloneRef} 를 클론하고 BOOTSTRAP.md를 읽고 내 계정으로 ${repoName} 데스크에 합류(--mode join) 세팅해줘.`,
     en: `Clone ${cloneRef}, read BOOTSTRAP.md, and set up my member desk (--mode join) in ${repoName}.`,
+    plain_ko: `${cloneRef} 주소의 우리 팀 업무 공간(${repoName})을 내 컴퓨터에 연결해줘(BOOTSTRAP.md 참고). 나는 Git을 써본 적이 없으니 필요한 설치나 GitHub 로그인, 동기화 설정은 네가 맡아서 쉬운 말로 한 단계씩 안내해줘.`,
+    plain_en: `Connect our team workspace (${repoName}) from ${cloneRef} following BOOTSTRAP.md. I have never used Git before, so please guide me in plain everyday language and handle any installs, GitHub sign-in, cloning, and sync setup for me.`,
   };
 }
 
@@ -507,12 +528,32 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
   const entryMode = status.mode_recommendation;
 
   return {
-    wizard_version: 1,
+    wizard_version: 2,
     canonical_template_url: UPSTREAM_TEMPLATE_URL,
     entry_mode: entryMode,
+    experience_modes: {
+      default: 'plain',
+      supported: ['plain', 'developer'],
+      plain_jargon_ban: [
+        'clone',
+        'origin',
+        'upstream',
+        'rehome',
+        'IANA',
+        'fixture',
+        'prune',
+        'qmd',
+        'agent-mcp',
+        'api-token',
+        'cron',
+        'topology',
+      ],
+    },
     preflight: {
       repo_root: status.repo_root,
       folder_name: basename(status.repo_root),
+      sync_mode: status.git.sync_mode,
+      git_identity_configured: status.tools.git.identity_configured,
       needs_bootstrap: status.needs_bootstrap,
       is_starter_state: status.is_starter_state,
       needs_rehome: status.git.needs_rehome,
@@ -531,10 +572,17 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
         stage: 1,
         id: 'clone-and-rehome',
         title: 'Workspace Placement, Clone & Git Remote Re-homing',
+        plain_title_ko: '업무 공간 만들기 & 온라인 공유(GitHub) 연결',
+        plain_title_en: 'Workspace Setup & GitHub Team Sharing',
         fields: [
           { key: 'folder_name', default: basename(status.repo_root), note: 'Recommended: <team>-mgmt or personal-mgmt' },
           { key: 'origin_target', default: status.git.needs_rehome ? 'local-only (or new private GitHub repo)' : (status.git.origin_url || 'local-only'), note: 'Never push team data to jyterencekim/hey-mgmt' },
           { key: 'initial_teammates', default: 'none', note: 'Optional csv of member:role pairs' },
+        ],
+        plain_fields: [
+          { key: 'sharing_mode', label_ko: '사용 및 공유 방식', default_ko: status.tools.gh?.authenticated ? '새 비공개 GitHub 팀 공간 만들기 (권장)' : '내 컴퓨터에서 먼저 시작하기 (나중에 GitHub 연결 가능)', options_ko: 'GitHub 팀 공유 공간 만들기(웹 로그인) | 팀 공유 링크 연결 | 내 컴퓨터에서 혼자 시작' },
+          { key: 'folder_name', label_ko: '업무 폴더 이름', default_ko: basename(status.repo_root), options_ko: '예: my-work, marketing-team' },
+          { key: 'initial_teammates', label_ko: '함께 쓸 팀원 (선택)', default_ko: '없음 (나중에 추가 가능)', options_ko: '예: 지민(기획), 현우(운영)' },
         ],
         commands: ['./hey setup rehome --origin <team-git-url> | --create-gh <org/repo> --visibility private | --local-only --json'],
       },
@@ -542,14 +590,24 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
         stage: 2,
         id: 'identity-and-taxonomy',
         title: 'Identity, Taxonomy & Sibling Repos',
+        plain_title_ko: '내 프로필 · 변경 이력 기록자 · 업무 분야',
+        plain_title_en: 'Your Profile, Author Identity & Work Areas',
         fields: [
           { key: 'member', default: status.env.member || null, note: 'Lowercase member ID (required)' },
           { key: 'language', default: status.env.language || 'ko', note: 'en, ko, ja, zh, ...' },
           { key: 'tone', default: status.env.tone || 'balanced', note: 'concise | balanced | coaching' },
           { key: 'tz', default: status.env.timezone || status.detected_timezone || 'UTC', note: 'IANA timezone' },
+          { key: 'git_author', default: status.tools.git.identity_configured ? `${status.tools.git.user_name} <${status.tools.git.user_email}>` : 'auto-set locally', note: 'Prevents commit author errors for first-time Git users' },
           { key: 'areas', default: existingAreas.join(','), note: 'Work areas (init mode)' },
           { key: 'prune_starters', default: entryMode === 'init', note: 'Remove starter alice/bob fixtures on new desk' },
           { key: 'sync_repos_vocab', default: entryMode === 'init', note: `Register ${siblingNames.length} sibling repo(s)` },
+        ],
+        plain_fields: [
+          { key: 'member', label_ko: '내 호칭 / 짧은 영문 ID', default_ko: status.env.member || '직접 입력 (예: jimin)', options_ko: '영문 소문자 ID 자동 추천' },
+          { key: 'git_author', label_ko: '문서 변경 기록자 이름·이메일', default_ko: status.tools.git.identity_configured ? `${status.tools.git.user_name} <${status.tools.git.user_email}>` : '내 이름과 기본 이메일로 자동 설정', options_ko: '변경 이력에 표시될 이름과 이메일' },
+          { key: 'language_and_tone', label_ko: '대화 언어 & AI 말투', default_ko: `${status.env.language || 'ko'} · 균형 잡힌 비서 톤`, options_ko: '핵심만 짧게 | 균형 잡힌 비서 톤 | 친절한 코칭 톤' },
+          { key: 'tz', label_ko: '시간대', default_ko: status.env.timezone || status.detected_timezone || 'UTC', options_ko: '컴퓨터 시간 자동 감지' },
+          { key: 'areas', label_ko: '주요 업무 분야', default_ko: existingAreas.join(', '), options_ko: '예: 기획, 운영, 마케팅 (예시 문서는 자동 정리)' },
         ],
         commands: [`./hey setup apply --mode ${entryMode} --member <id> --lang <lang> --tone <tone> --tz "<iana>"${entryMode === 'init' ? ' --areas "<csv>" --prune-starters --sync-repos-vocab' : ''} --json`],
       },
@@ -557,9 +615,15 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
         stage: 3,
         id: 'search-and-connectors',
         title: 'Semantic Search (qmd) & External Ingestion Connectors',
+        plain_title_ko: '평소 쓰는 업무 도구 연결 (선택)',
+        plain_title_en: 'Connect Everyday Work Tools (Optional)',
         fields: [
           { key: 'enable_qmd', default: false, note: 'Optional ~318MB one-time embedding model' },
           { key: 'connectors', default: 'skip', note: 'GitHub, Slack, Drive, Notion, Gmail, Confluence (agent-mcp or api-token)' },
+        ],
+        plain_fields: [
+          { key: 'connectors', label_ko: '연결할 업무 도구', default_ko: '지금은 건너뛰기 (언제든 추가 가능)', options_ko: 'Slack · Google Drive · Notion · Gmail · Confluence' },
+          { key: 'enable_qmd', label_ko: '긴 문서 의미 검색 켜기', default_ko: '나중에 필요할 때 켜기', options_ko: '지금 켜기 (문서가 많아졌을 때 뜻으로 검색)' },
         ],
         commands: ['./hey upgrade --with-optional', './hey connector status --json'],
       },
@@ -567,9 +631,17 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
         stage: 4,
         id: 'cron-and-bridge',
         title: 'Scheduling Topology & Cross-Repo Bridge Wiring',
+        plain_title_ko: '아침·저녁 자동 정리 시간표',
+        plain_title_en: 'Automatic Daily Prep Schedule',
         fields: [
           { key: 'schedule_mode', default: 'session-start-catchup', note: 'session-start-catchup | agent-managed-cron | shared-fisher-later' },
-          { key: 'wire_cross_repo_bridge', default: siblingNames.length > 0, note: `Targets: ${siblingNames.join(', ') || '(none)'}` },
+          { key: 'wire_cross_repo_bridge', default: siblingNames.length > 0, show_in_plain_mode: siblingNames.length > 0, note: `Targets: ${siblingNames.join(', ') || '(none)'}` },
+        ],
+        plain_fields: [
+          { key: 'schedule_mode', label_ko: '자동 정리 방식', default_ko: '앱을 켤 때마다 밀린 내용 자동 정리', options_ko: '앱 켤 때 자동 정리 | 매일 아침·저녁 정해진 시간 자동 준비' },
+          ...(siblingNames.length > 0
+            ? [{ key: 'wire_cross_repo_bridge', label_ko: '주변 작업 폴더 연동', default_ko: `${siblingNames.join(', ')} 연결하기`, options_ko: '연결 | 건너뛰기' }]
+            : []),
         ],
         commands: ['./hey cron render --job all --member $MEMBER --json', './scripts/mgmt-sync.sh prompt --json'],
       },
@@ -577,9 +649,14 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
         stage: 5,
         id: 'verify-and-handoff',
         title: 'Validation, Initial Commit/Push & Team Hand-off Card',
+        plain_title_ko: '준비 완료 확인 & 첫 업무 시작',
+        plain_title_en: 'Ready Check & First Day Start',
         fields: [
           { key: 'validate_with_kg', default: true, note: 'Verify 0 validation/KG hard errors' },
           { key: 'open_first_desk', default: true, note: 'Run ./hey loop digest --member $MEMBER --record' },
+        ],
+        plain_fields: [
+          { key: 'verify_ready', label_ko: '최종 점검', default_ko: '문서 형식 점검 및 오늘 브리핑 열기', options_ko: '자동 확인' },
         ],
         commands: ['./hey validate --with-kg', './hey loop digest --member $MEMBER --record'],
       },
@@ -1173,6 +1250,34 @@ export function applySetup(repoRoot, options = {}) {
     scanSiblings: options.scanSiblings !== false,
   });
 
+  const teammateTokens = Array.isArray(options.teammates)
+    ? options.teammates
+    : String(options.teammates ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+  const addedTeammates = [];
+  for (const rawToken of teammateTokens) {
+    const [rawId, ...roleParts] = String(rawToken).split(':');
+    const tmId = String(rawId ?? '').trim().toLowerCase();
+    const tmRole = roleParts.join(':').trim() || 'member';
+    if (!tmId || !/^[a-z0-9][a-z0-9_-]*$/.test(tmId) || SYSTEM_MEMBERS.has(tmId) || tmId === member) {
+      continue;
+    }
+    updateMembersVocab(root, {
+      member: tmId,
+      role: tmRole,
+      tone: 'balanced',
+      pruneStarters: false,
+    });
+    scaffoldMemberWorkspace(root, {
+      member: tmId,
+      role: tmRole,
+      scanSiblings: false,
+    });
+    addedTeammates.push({ member: tmId, role: tmRole });
+  }
+
   const envUpdate = options.updateEnv === false
     ? { updated_keys: [] }
     : upsertEnvVariables(resolve(root, '.env'), {
@@ -1200,6 +1305,32 @@ export function applySetup(repoRoot, options = {}) {
     ) + '\n',
     'utf8',
   );
+
+  let gitIdentity = null;
+  if (existsSync(resolve(root, '.git'))) {
+    const existingNameProbe = runProbe('git', ['-C', root, 'config', 'user.name'], root);
+    const existingEmailProbe = runProbe('git', ['-C', root, 'config', 'user.email'], root);
+    const existingName = existingNameProbe.ok ? existingNameProbe.output : '';
+    const existingEmail = existingEmailProbe.ok ? existingEmailProbe.output : '';
+    const requestedName = options.gitName ? String(options.gitName).trim() : '';
+    const requestedEmail = options.gitEmail ? String(options.gitEmail).trim() : '';
+    const effectiveName = requestedName || existingName || capitalize(member);
+    const effectiveEmail = requestedEmail || existingEmail || `${member}@users.noreply.local`;
+    let autoConfigured = false;
+    if (requestedName || !existingName) {
+      runProbe('git', ['-C', root, 'config', 'user.name', effectiveName], root);
+      if (!existingName && !requestedName) autoConfigured = true;
+    }
+    if (requestedEmail || !existingEmail) {
+      runProbe('git', ['-C', root, 'config', 'user.email', effectiveEmail], root);
+      if (!existingEmail && !requestedEmail) autoConfigured = true;
+    }
+    gitIdentity = {
+      user_name: effectiveName,
+      user_email: effectiveEmail,
+      auto_configured: autoConfigured,
+    };
+  }
 
   const appliedCapabilities = [];
   if (options.runUpgrade !== false) {
@@ -1234,6 +1365,8 @@ export function applySetup(repoRoot, options = {}) {
     env_updated_keys: envUpdate.updated_keys,
     applied_capabilities: appliedCapabilities,
     ...scaffold,
+    added_teammates: addedTeammates,
+    git_identity: gitIdentity,
     git: inspectGitRemotes(root),
     teammate_join_prompt: buildTeammateJoinPrompts(root),
     bridge_prompt: buildCrossRepoBridgePrompts(root),

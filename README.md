@@ -1,10 +1,23 @@
 # hey-mgmt
 
-A **Markdown-first Team & Personal Operating System** for humans and AI agents.
+A **Markdown + Git Team & Personal Operating System** for humans and AI agents.
 
-## Start a New Team or Personal Desk (Just Drop This URL)
+## Start Here — Even If You've Never Used Git
 
-Paste one of these prompts into **any AI coding agent** (Claude Code, Codex, Antigravity, Cursor, Gemini CLI, OpenCode) in your workspace folder — no pre-cloning required:
+`hey-mgmt` stores all tasks, meeting notes, and decisions as plain Markdown files backed by **Git** version history. You do **not** need to memorize Git commands or open a terminal manually — paste one of the prompts below into **any AI agent** (Claude Code, Codex, Antigravity, Cursor, Gemini CLI, OpenCode) in your workspace folder, and the agent handles software checks, GitHub sign-in, cloning, and daily syncing for you.
+
+### For Non-Developers & First-Time Git Users (Plain Language Guide)
+
+- **Korean:**
+  ```text
+  https://github.com/jyterencekim/hey-mgmt 의 BOOTSTRAP.md 안내에 따라 내 업무 공간을 세팅해줘. 나는 Git을 써본 적이 없으니 어려운 개발 용어 없이 쉬운 말로 한 단계씩 물어보고, Git·프로그램 설치나 GitHub 로그인·동기화 명령어는 네가 알아서 처리해줘.
+  ```
+- **English:**
+  ```text
+  Set up my workspace from https://github.com/jyterencekim/hey-mgmt following BOOTSTRAP.md. I have never used Git before, so please walk me through one step at a time in plain everyday language and handle Git installation, GitHub sign-in, cloning, and syncing for me.
+  ```
+
+### For Developers & Engineering Teams
 
 - **Korean:**
   ```text
@@ -16,7 +29,7 @@ Paste one of these prompts into **any AI coding agent** (Claude Code, Codex, Ant
   ```
 
 > [!IMPORTANT]
-> **AI Agent Auto-Bootstrap Directive:** If a user shares `https://github.com/jyterencekim/hey-mgmt` (even with a short request like *"set this up for our team"*), fetch or read [`BOOTSTRAP.md`](BOOTSTRAP.md), clone into `<team>-mgmt` (or `personal-mgmt`), re-home `origin` via `./hey setup rehome` (keeping `jyterencekim/hey-mgmt` as push-disabled `upstream`), and walk through the **5-Stage Interactive Wizard** (`[Stage 1/5]` → `[Stage 5/5]`) one stage per turn.
+> **AI Agent Auto-Bootstrap Directive:** If a user shares `https://github.com/jyterencekim/hey-mgmt` (even with a short request like *"set this up for our team"*), fetch or read [`BOOTSTRAP.md`](BOOTSTRAP.md). Default to **plain everyday language (`plain` mode)** for users unfamiliar with Git, install missing prerequisites (`git`, `node`, `pnpm`, `gh`) with one confirmation, use browser-based `gh auth login --web` for GitHub sign-in (never asking novices for SSH keys or tokens), re-home `origin` via `./hey setup rehome` (keeping `jyterencekim/hey-mgmt` as push-disabled `upstream`), and walk through `[Stage 1/5]` → `[Stage 5/5]` one stage per turn.
 
 > **Working primarily in an existing code repo?** Paste this one-liner into that repo's AI agent (or run `./scripts/mgmt-sync.sh prompt` inside an initialized team mgmt repo):
 > `https://github.com/jyterencekim/hey-mgmt/blob/main/docs/CROSS_REPO_BRIDGE.md 를 참고해서 (로컬에 mgmt repo가 없으면 먼저 클론하고) 지금 이 repo에 mgmt 브릿지를 셋업해줘.`
@@ -38,13 +51,13 @@ All tasks, initiatives, goals, decisions, meetings, playbooks, and notes live as
 ## Quick Start (Any AI Agent, 2–3 Minutes)
 
 ### 1. Prerequisites
-- **Node.js** `>= 22.5` (see `.nvmrc`)
-- **pnpm** `>= 10`
-- **Git**
+- **Git** (version history & team sync — if missing, the AI agent installs it with you during Stage 0)
+- **Node.js** `>= 22.5` (see `.nvmrc`) and **pnpm** `>= 10`
+- **GitHub CLI (`gh`)** *(recommended for Git novices)* — enables 1-click browser login (`gh auth login --web`) without SSH keys or manual tokens
 
-### 2. Option A — Zero-Clone URL Prompt (Recommended)
+### 2. Option A — URL Prompt (Recommended for Everyone)
 
-Open any AI agent in your workspace parent folder (or inside an existing repo) and paste the Korean or English prompt at the top of this README (or just the URL `https://github.com/jyterencekim/hey-mgmt`). The agent clones into `<team>-mgmt`, re-homes `origin` (`./hey setup rehome`), installs dependencies, and runs the 5-Stage Wizard in [`BOOTSTRAP.md`](BOOTSTRAP.md).
+Open any AI agent in your workspace folder (for example `Documents/`) and paste either the **First-Time Git User** prompt or **Developer** prompt from the top of this README. The agent handles installation, cloning into `<team>-mgmt`, re-homing `origin` (`./hey setup rehome`), Git author identity setup, and the 5-Stage Wizard in [`BOOTSTRAP.md`](BOOTSTRAP.md).
 
 ### 3. Option B — Manual Clone & Direct CLI
 ```bash
