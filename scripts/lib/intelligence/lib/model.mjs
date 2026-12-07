@@ -1,13 +1,13 @@
-// Data model for the unified projection: namespaces, node/edge shapes,
-// relation vocabulary, reciprocal derivation, and the drift migration map.
-// Design: hey-mgmt workspace/charlie/notes/note_2026-09-14-knowledge-graph-v2-design.md
+// Data model for the self-contained hey-mgmt Knowledge Graph (v3):
+// namespaces, node/edge shapes, relation vocabulary, reciprocal derivation,
+// and legacy frontmatter drift migration map.
 
-export const NAMESPACES = ['mgmt', 'mem', 'ext', 'auditor', 'chain', 'proc', 'src', 'oa'];
+export const NAMESPACES = ['mgmt', 'skill', 'vocab', 'question', 'tacit', 'mem', 'ext', 'src', 'rule', 'proc', 'concept', 'frame'];
 
 export const ARTIFACT_TYPES = ['task', 'decision', 'meeting', 'playbook', 'note', 'initiative', 'goal'];
 export const ARTIFACT_ID_RE = /^(task|decision|meeting|playbook|note|initiative|goal)_[a-z0-9][a-z0-9-]{0,48}[a-z0-9]$/;
 
-// CoALA memory of each mgmt artifact type.
+// CoALA memory classification of each mgmt artifact type.
 export const MEMORY_OF_ARTIFACT = {
   task: 'episodic',
   meeting: 'episodic',
@@ -19,15 +19,25 @@ export const MEMORY_OF_ARTIFACT = {
 };
 
 export const RELATIONS = {
-  structural: ['parent_of', 'child_of', 'contributes_to', 'supersedes', 'superseded_by', 'duplicates', 'follows'],
-  semantic: [
-    'links_to', 'supports', 'implements', 'implemented_by', 'blocks', 'blocked_by',
-    'mentions', 'mentioned_in', 'evidenced_by', 'evidence_for', 'advanced_by',
+  structural: [
+    'parent_of', 'child_of', 'contributes_to', 'advanced_by',
+    'supersedes', 'superseded_by', 'follows', 'followed_by', 'duplicates',
+    'encodes', 'encoded_in',
   ],
-  procedural: ['LEADS_TO', 'TRIGGERS', 'PROVIDES_INPUT_FOR', 'CONVERGES_TO'],
+  semantic: [
+    'links_to', 'supports', 'supported_by', 'implements', 'implemented_by',
+    'blocks', 'blocked_by', 'mentions', 'mentioned_in',
+    'evidenced_by', 'evidence_for', 'governs', 'governed_by',
+    'routes_to', 'routed_from', 'depends_on_ext', 'used_by',
+    'spawns', 'spawned_from', 'has_arg', 'arg_of',
+  ],
+  procedural: [
+    'leads_to', 'led_from',
+    'triggers', 'triggered_by',
+    'provides_input_for', 'receives_input_from',
+    'converges_to', 'converged_from',
+  ],
 };
-
-export const PROCEDURAL_RELATIONS = new Set(RELATIONS.procedural);
 
 export const VALID_RELATIONS = new Set([
   ...RELATIONS.structural,
@@ -39,20 +49,45 @@ export const VALID_RELATIONS = new Set([
 export const INVERSE = {
   parent_of: 'child_of',
   child_of: 'parent_of',
-  blocks: 'blocked_by',
-  blocked_by: 'blocks',
-  implements: 'implemented_by',
-  implemented_by: 'implements',
+  contributes_to: 'advanced_by',
+  advanced_by: 'contributes_to',
   supersedes: 'superseded_by',
   superseded_by: 'supersedes',
+  follows: 'followed_by',
+  followed_by: 'follows',
+  encodes: 'encoded_in',
+  encoded_in: 'encodes',
+  supports: 'supported_by',
+  supported_by: 'supports',
+  implements: 'implemented_by',
+  implemented_by: 'implements',
+  blocks: 'blocked_by',
+  blocked_by: 'blocks',
   mentions: 'mentioned_in',
   mentioned_in: 'mentions',
   evidenced_by: 'evidence_for',
   evidence_for: 'evidenced_by',
+  governs: 'governed_by',
+  governed_by: 'governs',
+  routes_to: 'routed_from',
+  routed_from: 'routes_to',
+  depends_on_ext: 'used_by',
+  used_by: 'depends_on_ext',
+  spawns: 'spawned_from',
+  spawned_from: 'spawns',
+  has_arg: 'arg_of',
+  arg_of: 'has_arg',
+  leads_to: 'led_from',
+  led_from: 'leads_to',
+  triggers: 'triggered_by',
+  triggered_by: 'triggers',
+  provides_input_for: 'receives_input_from',
+  receives_input_from: 'provides_input_for',
+  converges_to: 'converged_from',
+  converged_from: 'converges_to',
 };
 
-// Off-vocabulary relation types found in mgmt on 2026-09-14 and their
-// canonical replacement. `invert` swaps src/dst.
+// Legacy off-vocabulary relation types and their canonical replacement.
 export const DRIFT_MAP = {
   depends_on: { rel: 'blocked_by' },
   relates_to: { rel: 'mentions' },
@@ -64,12 +99,16 @@ export const DRIFT_MAP = {
   extends: { rel: 'supports' },
   verifies: { rel: 'supports' },
   informed_by: { rel: 'supports', invert: true },
-  supported_by: { rel: 'supports', invert: true },
+  supported_by: { rel: 'supports' },
   produced_by: { rel: 'supports', invert: true },
+  LEADS_TO: { rel: 'leads_to' },
+  TRIGGERS: { rel: 'triggers' },
+  PROVIDES_INPUT_FOR: { rel: 'provides_input_for' },
+  CONVERGES_TO: { rel: 'converges_to' },
 };
 
-// member: a human in members.yml; agent: an LLM agent (may only propose or signal);
-// system: a deterministic pipeline with its own promotion gate (e.g. the auditor).
+// member: human in members.yml; agent: LLM agent (may only propose or signal);
+// system: deterministic pipeline.
 export const IDENTITY_RE = /^(member|agent|system):[a-z0-9_.-]+$/;
 
 export const STRENGTHS = ['routing_hint', 'source_asserted', 'verifier_confirmed', 'heuristic_signal'];

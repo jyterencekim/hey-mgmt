@@ -1,7 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { isNodePermitted, sanitizeGraph, exportFromDb } from '../intelligence/lib/sanitize.mjs';
+import { isNodePermitted, sanitizeGraph, exportFromDb, loadForbiddenPatterns } from '../intelligence/lib/sanitize.mjs';
 
 describe('intelligence export and sanitization', () => {
   const sampleNodes = [
@@ -29,7 +32,7 @@ describe('intelligence export and sanitization', () => {
       kind: 'task',
       memory: 'episodic',
       title: 'Personal Workspace Note',
-      source: 'workspace/charlie/tasks/task_personal.md',
+      source: 'workspace/terence/tasks/task_personal.md',
       tags: [],
     },
     {
@@ -42,12 +45,12 @@ describe('intelligence export and sanitization', () => {
       tags: ['Confidential'],
     },
     {
-      id: 'auditor:market_venue:aave',
-      ns: 'auditor',
-      kind: 'market_venue',
+      id: 'vocab:entity:Aave',
+      ns: 'vocab',
+      kind: 'entity',
       memory: 'semantic',
       title: 'Aave V3',
-      source: 'auditor:/api/protocol-knowledge/facts',
+      source: 'content/vocab/entities.yml',
       tags: [],
     },
     {
@@ -69,12 +72,30 @@ describe('intelligence export and sanitization', () => {
       tags: [],
     },
     {
-      id: 'oa:doc:insights/funding-arb',
-      ns: 'oa',
-      kind: 'insight',
-      memory: 'episodic',
-      title: 'Funding Arb',
-      source: 'onchain-analysis:insights/funding-arb.md',
+      id: 'concept:ergonomics',
+      ns: 'concept',
+      kind: 'concept',
+      memory: 'semantic',
+      title: 'ergonomics',
+      source: 'skills/defi-ui-craft/SKILL.md',
+      tags: [],
+    },
+    {
+      id: 'frame:skill__defi-ui-craft/bench_uniswap',
+      ns: 'frame',
+      kind: 'frame',
+      memory: 'semantic',
+      title: 'Benchmark Uniswap swap_sheet ergonomics',
+      source: 'skills/defi-ui-craft/SKILL.md',
+      tags: [],
+    },
+    {
+      id: 'frame:internal_partner/partner_alpha_distribution',
+      ns: 'frame',
+      kind: 'frame',
+      memory: 'semantic',
+      title: 'Embed VaultA inside PartnerAlpha miniapp',
+      source: 'content/notes/note_partner.md',
       tags: [],
     },
   ];
@@ -84,8 +105,8 @@ describe('intelligence export and sanitization', () => {
     {
       src: 'mgmt:decision_adr-goal-as-seventh-type',
       rel: 'supports',
-      dst: 'auditor:market_venue:aave',
-      asserted_by: 'member:charlie',
+      dst: 'vocab:entity:Aave',
+      asserted_by: 'member:terence',
       status: 'accepted',
       strength: 'verifier_confirmed',
     },
@@ -94,7 +115,7 @@ describe('intelligence export and sanitization', () => {
       src: 'mgmt:decision_adr-goal-as-seventh-type',
       rel: 'mentions',
       dst: 'mgmt:meeting_2026-09-10-internal-sync',
-      asserted_by: 'member:charlie',
+      asserted_by: 'member:terence',
       status: 'accepted',
       strength: 'source_asserted',
     },
@@ -103,7 +124,7 @@ describe('intelligence export and sanitization', () => {
       src: 'mgmt:task_workspace-personal-notes',
       rel: 'implements',
       dst: 'mgmt:decision_adr-goal-as-seventh-type',
-      asserted_by: 'member:charlie',
+      asserted_by: 'member:terence',
       status: 'accepted',
       strength: 'source_asserted',
     },
@@ -111,8 +132,8 @@ describe('intelligence export and sanitization', () => {
     {
       src: 'mgmt:note_confidential-deal',
       rel: 'supports',
-      dst: 'auditor:market_venue:aave',
-      asserted_by: 'member:charlie',
+      dst: 'vocab:entity:Aave',
+      asserted_by: 'member:terence',
       status: 'accepted',
       strength: 'source_asserted',
     },
@@ -125,12 +146,21 @@ describe('intelligence export and sanitization', () => {
       status: 'accepted',
       strength: 'heuristic_signal',
     },
-    // edge between proc and oa (both public)
+    // edge between frame and concept (both public)
     {
-      src: 'proc:deploy/check_balance',
-      rel: 'evidenced_by',
-      dst: 'oa:doc:insights/funding-arb',
-      asserted_by: 'member:charlie',
+      src: 'frame:skill__defi-ui-craft/bench_uniswap',
+      rel: 'has_arg',
+      dst: 'concept:ergonomics',
+      asserted_by: 'member:terence',
+      status: 'accepted',
+      strength: 'source_asserted',
+    },
+    // edge from internal partner frame (excluded in public scope by forbiddenPatterns)
+    {
+      src: 'frame:internal_partner/partner_alpha_distribution',
+      rel: 'has_arg',
+      dst: 'vocab:entity:Aave',
+      asserted_by: 'member:terence',
       status: 'accepted',
       strength: 'source_asserted',
     },
@@ -141,10 +171,12 @@ describe('intelligence export and sanitization', () => {
     assert.equal(isNodePermitted(sampleNodes[1], { scope: 'public' }), false); // internal meeting
     assert.equal(isNodePermitted(sampleNodes[2], { scope: 'public' }), false); // workspace task
     assert.equal(isNodePermitted(sampleNodes[3], { scope: 'public' }), false); // confidential tag
-    assert.equal(isNodePermitted(sampleNodes[4], { scope: 'public' }), true); // auditor venue
+    assert.equal(isNodePermitted(sampleNodes[4], { scope: 'public' }), true); // vocab entity Aave
     assert.equal(isNodePermitted(sampleNodes[5], { scope: 'public' }), false); // ext slack message
     assert.equal(isNodePermitted(sampleNodes[6], { scope: 'public' }), true); // proc check
-    assert.equal(isNodePermitted(sampleNodes[7], { scope: 'public' }), true); // oa doc
+    assert.equal(isNodePermitted(sampleNodes[7], { scope: 'public' }), true); // concept:ergonomics
+    assert.equal(isNodePermitted(sampleNodes[8], { scope: 'public', forbiddenPatterns: ['PartnerAlpha'] }), true); // public frame
+    assert.equal(isNodePermitted(sampleNodes[9], { scope: 'public', forbiddenPatterns: ['PartnerAlpha'] }), false); // forbidden_patterns match excluded
   });
 
   it('allows all nodes under scope: all', () => {
@@ -157,16 +189,16 @@ describe('intelligence export and sanitization', () => {
     const { nodes, edges, stats } = sanitizeGraph({
       nodes: sampleNodes,
       edges: sampleEdges,
-      options: { scope: 'public' },
+      options: { scope: 'public', forbiddenPatterns: ['PartnerAlpha'] },
     });
 
-    assert.equal(stats.total_nodes, 8);
-    assert.equal(stats.exported_nodes, 4); // decision, auditor venue, proc check, oa doc
-    assert.equal(stats.excluded_nodes, 4);
+    assert.equal(stats.total_nodes, 10);
+    assert.equal(stats.exported_nodes, 5); // decision, vocab:entity:Aave, proc check, concept:ergonomics, public frame
+    assert.equal(stats.excluded_nodes, 5);
 
-    assert.equal(stats.total_edges, 6);
+    assert.equal(stats.total_edges, 7);
     assert.equal(stats.exported_edges, 2); // only the 2 edges between public nodes remain
-    assert.equal(stats.excluded_edges, 4);
+    assert.equal(stats.excluded_edges, 5);
 
     const exportedNodeIds = new Set(nodes.map((n) => n.id));
     for (const e of edges) {
@@ -200,11 +232,30 @@ describe('intelligence export and sanitization', () => {
       insE.run(e.src, e.rel, e.dst, '{}', e.asserted_by, '2026-09-22', '[]', e.strength, e.status, null, 0, 'test');
     }
 
-    const { nodes, edges, stats } = exportFromDb(db, { scope: 'public' });
-    assert.equal(nodes.length, 4);
+    const { nodes, edges, stats } = exportFromDb(db, { scope: 'public', forbiddenPatterns: ['PartnerAlpha'] });
+    assert.equal(nodes.length, 5);
     assert.equal(edges.length, 2);
-    assert.equal(stats.exported_nodes, 4);
+    assert.equal(stats.exported_nodes, 5);
     assert.equal(stats.exported_edges, 2);
     db.close();
+  });
+
+  it('loads sanitization.forbidden_patterns from content/policies/governance.yml', () => {
+    const root = mkdtempSync(join(tmpdir(), 'hey-sanitize-gov-'));
+    try {
+      assert.deepEqual(loadForbiddenPatterns(root), []);
+      mkdirSync(join(root, 'content/policies'), { recursive: true });
+      writeFileSync(
+        join(root, 'content/policies/governance.yml'),
+        'version: 1\nsanitization:\n  forbidden_patterns:\n    - "PartnerAlpha"\n',
+        'utf8'
+      );
+      const patterns = loadForbiddenPatterns(root);
+      assert.equal(patterns.length, 1);
+      assert.equal(isNodePermitted(sampleNodes[9], { scope: 'public', mgmtRoot: root }), false);
+      assert.equal(isNodePermitted(sampleNodes[8], { scope: 'public', mgmtRoot: root }), true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

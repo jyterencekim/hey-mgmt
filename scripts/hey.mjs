@@ -30,7 +30,6 @@ import { compileMissionBrief, renderMissionMarkdown, writeMissionPack } from './
 import { formatScheduledActionPackets, listScheduledActionPackets } from './lib/scheduled-packets.mjs';
 import { listRunAttempts } from './lib/work-runs.mjs';
 import { compactLogs, listMembers, logStats } from './lib/log-compact.mjs';
-import { checkProposalFile, gateProposalFile } from './lib/procedure-gate.mjs';
 import { enrichReposVocab, formatReposList, formatSituationResolution, formatSituationsList, loadReposVocab, resolveSituations } from './lib/repos.mjs';
 import { pollSource, prepareCandidates, finalizeCandidatesFromAgent, getActivityCandidates, approveActivityCandidate, rejectActivityCandidateById } from './lib/activity-runner.mjs';
 import { loadFocusEvents, reconcileLifecycleEvent } from './lib/focus-events.mjs';
@@ -814,44 +813,10 @@ agent
     console.log(`Run scaffolded at ${runDir}`);
   });
 
-const procedure = program.command('procedure').description('Procedure-graph proposals (decision_adr-kg-v2-operating-decisions D2/D3)');
-
-procedure
-  .command('check')
-  .description('Structural check of a procedure-graph proposal against its playbook (read-only)')
-  .argument('<file>', 'Proposal YAML (workspace/<owner>/proposals/*.yml)')
-  .action(async (file) => {
-    const r = await checkProposalFile(repoRoot, file);
-    if (r.errors.length) { r.errors.forEach((e) => console.error(`✖ ${e}`)); process.exit(1); }
-    console.log(`ok: candidate ${r.candidate.nodes.length} nodes / ${r.candidate.edges.length} edges (base ${r.graph?.nodes?.length ?? 0} / ${r.graph?.edges?.length ?? 0}) for ${r.playbookPath}`);
-  });
-
-procedure
-  .command('gate')
-  .description('Accept or reject a proposal; accept writes the candidate graph into the playbook')
-  .argument('<file>', 'Proposal YAML')
-  .option('--accept', 'Accept the proposal')
-  .option('--reject', 'Reject the proposal')
-  .option('--reviewer <id>', 'member:<name> (defaults to member:$MEMBER)')
-  .option('--reason <text>', 'Decision reason (required for the owner gate)')
-  .option('--score <n>', 'Metric gate: candidate score')
-  .option('--baseline <n>', 'Metric gate: retained-graph score')
-  .option('--gate <kind>', 'owner | metric (inferred from --score when omitted)')
-  .action(async (file, options) => {
-    if (Boolean(options.accept) === Boolean(options.reject)) throw new Error('pass exactly one of --accept / --reject');
-    const reviewer = options.reviewer ?? (process.env.MEMBER ? `member:${process.env.MEMBER}` : null);
-    const r = await gateProposalFile(repoRoot, file, {
-      accept: Boolean(options.accept), reviewer, reason: options.reason,
-      score: options.score, baseline: options.baseline, gate: options.gate,
-    });
-    console.log(`${r.decision.outcome} by ${r.decision.by} via ${r.decision.gate} gate: ${r.decision.reason}`);
-    if (r.decision.outcome === 'accepted') {
-      validateRepository(repoRoot);
-      console.log(`wrote ${r.playbookPath} — review and commit it`);
-    }
-  });
-
-const graph = program.command('graph').description('Unified Knowledge Graph operations (projection, search, guidance, export)');
+const graph = program
+  .command('graph')
+  .alias('kg')
+  .description('Self-contained Knowledge Graph operations (projection, search, traversal, export)');
 
 graph
   .command('build')
@@ -864,28 +829,41 @@ graph
 graph
   .command('stats')
   .description('Display knowledge graph statistics and memory breakdown')
-  .action(async () => {
+  .option('--no-rebuild', 'Skip staleness auto-rebuild')
+  .action(async (options) => {
     const { runKg } = await import('./kg.mjs');
-    await runKg(['stats']);
+    const args = ['stats'];
+    if (options.rebuild === false) args.push('--no-rebuild');
+    await runKg(args);
   });
 
 graph
   .command('search')
   .description('Search nodes in the knowledge graph')
   .argument('<term>', 'Search query')
+  .option('--ns <namespace>', 'Filter by namespace (mgmt, skill, vocab, question, tacit, mem, ext, src)')
+  .option('--kind <kind>', 'Filter by node kind')
   .option('--limit <n>', 'Maximum results', '20')
+  .option('--no-rebuild', 'Skip staleness auto-rebuild')
   .action(async (term, options) => {
     const { runKg } = await import('./kg.mjs');
-    await runKg(['search', term, `--limit=${options.limit}`]);
+    const args = ['search', term, `--limit=${options.limit}`];
+    if (options.ns) args.push(`--ns=${options.ns}`);
+    if (options.kind) args.push(`--kind=${options.kind}`);
+    if (options.rebuild === false) args.push('--no-rebuild');
+    await runKg(args);
   });
 
 graph
   .command('node')
-  .description('Inspect a single node by ID')
-  .argument('<id>', 'Node ID (e.g. mgmt:task_..., auditor:..., proc:...)')
-  .action(async (id) => {
+  .description('Inspect a single node by ID (accepts bare IDs like task_x)')
+  .argument('<id>', 'Node ID (e.g. mgmt:task_..., skill:..., vocab:entity:...)')
+  .option('--no-rebuild', 'Skip staleness auto-rebuild')
+  .action(async (id, options) => {
     const { runKg } = await import('./kg.mjs');
-    await runKg(['node', id]);
+    const args = ['node', id];
+    if (options.rebuild === false) args.push('--no-rebuild');
+    await runKg(args);
   });
 
 graph
@@ -894,14 +872,18 @@ graph
   .argument('<id>', 'Node ID')
   .option('--hops <n>', 'Hop distance', '2')
   .option('--rel <types>', 'Comma-separated relation filter')
+  .option('--ns <namespaces>', 'Comma-separated namespace filter')
   .option('--dir <direction>', 'out | in | both', 'out')
   .option('--derived', 'Include derived reciprocal edges')
+  .option('--no-rebuild', 'Skip staleness auto-rebuild')
   .option('--json', 'Output raw JSON')
   .action(async (id, options) => {
     const { runKg } = await import('./kg.mjs');
     const args = ['neighborhood', id, `--hops=${options.hops}`, `--dir=${options.dir}`];
     if (options.rel) args.push(`--rel=${options.rel}`);
+    if (options.ns) args.push(`--ns=${options.ns}`);
     if (options.derived) args.push('--derived');
+    if (options.rebuild === false) args.push('--no-rebuild');
     if (options.json) args.push('--json');
     await runKg(args);
   });
@@ -910,22 +892,26 @@ graph
   .command('backlinks')
   .description('List incoming edges grouped by relation')
   .argument('<id>', 'Node ID')
+  .option('--no-rebuild', 'Skip staleness auto-rebuild')
   .option('--json', 'Output raw JSON')
   .action(async (id, options) => {
     const { runKg } = await import('./kg.mjs');
     const args = ['backlinks', id];
+    if (options.rebuild === false) args.push('--no-rebuild');
     if (options.json) args.push('--json');
     await runKg(args);
   });
 
 graph
   .command('children')
-  .description('List child nodes connected via parent_of')
+  .description('List child nodes connected via parent_of or advanced_by')
   .argument('<id>', 'Node ID')
+  .option('--no-rebuild', 'Skip staleness auto-rebuild')
   .option('--json', 'Output raw JSON')
   .action(async (id, options) => {
     const { runKg } = await import('./kg.mjs');
     const args = ['children', id];
+    if (options.rebuild === false) args.push('--no-rebuild');
     if (options.json) args.push('--json');
     await runKg(args);
   });
@@ -935,10 +921,14 @@ graph
   .description('Find shortest path between two nodes')
   .argument('<from>', 'Start node ID')
   .argument('<to>', 'Target node ID')
+  .option('--via-vocab', 'Allow traversing through intermediate vocab hubs')
+  .option('--no-rebuild', 'Skip staleness auto-rebuild')
   .option('--json', 'Output raw JSON')
   .action(async (from, to, options) => {
     const { runKg } = await import('./kg.mjs');
     const args = ['path', from, to];
+    if (options.viaVocab) args.push('--via-vocab');
+    if (options.rebuild === false) args.push('--no-rebuild');
     if (options.json) args.push('--json');
     await runKg(args);
   });
@@ -947,65 +937,184 @@ graph
   .command('isolated')
   .description('List nodes with zero authored edges')
   .option('--ns <namespace>', 'Filter by namespace')
+  .option('--no-rebuild', 'Skip staleness auto-rebuild')
   .option('--json', 'Output raw JSON')
   .action(async (options) => {
     const { runKg } = await import('./kg.mjs');
     const args = ['isolated'];
     if (options.ns) args.push(`--ns=${options.ns}`);
+    if (options.rebuild === false) args.push('--no-rebuild');
     if (options.json) args.push('--json');
-    await runKg(args);
-  });
-
-graph
-  .command('guidance')
-  .description('Retrieve execution guidance and pitfalls from playbook procedure graphs')
-  .argument('[playbook]', 'Playbook ID or filename')
-  .option('--tool <cmd>', 'Locate active procedure node by previous tool call')
-  .option('--at <node>', 'Active procedure node ID')
-  .option('--hops <n>', 'Guidance lookahead hops', '2')
-  .action(async (playbook, options) => {
-    const { runKg } = await import('./kg.mjs');
-    const args = ['guidance'];
-    if (playbook) args.push(playbook);
-    if (options.tool) args.push(`--tool=${options.tool}`);
-    if (options.at) args.push(`--at=${options.at}`);
-    if (options.hops) args.push(`--hops=${options.hops}`);
-    await runKg(args);
-  });
-
-graph
-  .command('import-auditor')
-  .description('Pull protocol-knowledge facts from Auditor API into imports/auditor.jsonl')
-  .option('--url <url>', 'Auditor API base URL')
-  .action(async (options) => {
-    const { runKg } = await import('./kg.mjs');
-    const args = ['import-auditor'];
-    if (options.url) args.push(`--url=${options.url}`);
     await runKg(args);
   });
 
 graph
   .command('export')
   .description('Export sanitized or full knowledge graph for external consumers')
-  .option('--scope <scope>', 'public (sanitized) | all (full) | protocol', 'public')
+  .option('--scope <scope>', 'public (sanitized) | all (full)', 'public')
   .option('--format <format>', 'jsonl | json | sqlite', 'jsonl')
   .option('--ns <namespaces>', 'Comma-separated namespace filter')
   .option('--out <path>', 'Output destination path')
+  .option('--no-rebuild', 'Skip staleness auto-rebuild')
   .action(async (options) => {
     const { runKg } = await import('./kg.mjs');
     const args = ['export', `--scope=${options.scope}`, `--format=${options.format}`];
     if (options.ns) args.push(`--ns=${options.ns}`);
     if (options.out) args.push(`--out=${options.out}`);
+    if (options.rebuild === false) args.push('--no-rebuild');
     await runKg(args);
   });
 
 graph
   .command('validate')
   .description('Validate knowledge graph source adapters and edge consistency')
+  .option('--strict', 'Treat missing, stale, or orphan kg-encoded YAML targets as hard errors')
   .option('--json', 'Output report as JSON')
   .action(async (options) => {
     const { runKg } = await import('./kg.mjs');
     const args = ['validate'];
+    if (options.strict) args.push('--strict');
+    if (options.json) args.push('--json');
+    await runKg(args);
+  });
+
+graph
+  .command('pending')
+  .description('List missing, stale, invalid, or orphan index/kg-encoded/*.yml targets')
+  .option('--json', 'Output as JSON')
+  .action(async (options) => {
+    const { runKg } = await import('./kg.mjs');
+    const args = ['pending'];
+    if (options.json) args.push('--json');
+    await runKg(args);
+  });
+
+graph
+  .command('stamp')
+  .description('Stamp source_sha256 and validate kg-encoded/v1 YAML file(s)')
+  .argument('<paths...>', 'Encoded YAML file path(s)')
+  .action(async (paths) => {
+    const { runKg } = await import('./kg.mjs');
+    await runKg(['stamp', ...paths]);
+  });
+
+graph
+  .command('scaffold')
+  .description('Create a skeleton kg-encoded/v1 YAML file for AI agent completion')
+  .argument('<target>', 'Source ID (e.g. playbook_x, skill:x), source path, or encoded path')
+  .option('--force', 'Overwrite existing file')
+  .action(async (target, options) => {
+    const { runKg } = await import('./kg.mjs');
+    const args = ['scaffold', target];
+    if (options.force) args.push('--force');
+    await runKg(args);
+  });
+
+graph
+  .command('prune-orphans')
+  .description('Remove orphan index/kg-encoded/*.yml files whose source was archived or removed')
+  .option('--dry-run', 'Preview orphans without deleting')
+  .option('--json', 'Output as JSON')
+  .action(async (options) => {
+    const { runKg } = await import('./kg.mjs');
+    const args = ['prune-orphans'];
+    if (options.dryRun) args.push('--dry-run');
+    if (options.json) args.push('--json');
+    await runKg(args);
+  });
+
+graph
+  .command('guidance')
+  .description('Show procedural DAG guidance and governing rules for a playbook, skill, or step')
+  .argument('<id>', 'Playbook, skill, or proc step ID')
+  .option('--at <step>', 'Active step ID or tool name')
+  .option('--hops <n>', 'Hop horizon', '2')
+  .option('--no-rebuild', 'Skip staleness auto-rebuild')
+  .option('--json', 'Output as JSON')
+  .action(async (id, options) => {
+    const { runKg } = await import('./kg.mjs');
+    const args = ['guidance', id, `--hops=${options.hops}`];
+    if (options.at) args.push(`--at=${options.at}`);
+    if (options.rebuild === false) args.push('--no-rebuild');
+    if (options.json) args.push('--json');
+    await runKg(args);
+  });
+
+graph
+  .command('rules')
+  .description('List active rule:* propositions governing or encoded by target')
+  .argument('[target]', 'Optional repo, entity, skill, or artifact ID')
+  .option('--kind <kind>', 'Filter by invariant | rule | claim')
+  .option('--no-rebuild', 'Skip staleness auto-rebuild')
+  .option('--json', 'Output as JSON')
+  .action(async (target, options) => {
+    const { runKg } = await import('./kg.mjs');
+    const args = ['rules'];
+    if (target) args.push(target);
+    if (options.kind) args.push(`--kind=${options.kind}`);
+    if (options.rebuild === false) args.push('--no-rebuild');
+    if (options.json) args.push('--json');
+    await runKg(args);
+  });
+
+graph
+  .command('frames')
+  .description('Query N-ary grammatical frames and run slot commutation (--vary)')
+  .option('--pred <verb>', 'Filter by atomic predicate verb')
+  .option('--stance <stances>', 'Comma-separated stances (active,pilot,candidate,superseded,rejected,observed)')
+  .option('--where <cond>', 'Slot filter theta[:subrole]=val (repeatable)', (val, prev) => [...prev, val], [])
+  .option('--vary <slot>', 'Run paradigmatic commutation across target slot (theta or theta:subrole)')
+  .option('--source <id>', 'Filter by source artifact/skill ID')
+  .option('--limit <n>', 'Maximum frames', '50')
+  .option('--no-rebuild', 'Skip staleness auto-rebuild')
+  .option('--json', 'Output as JSON')
+  .action(async (options) => {
+    const { runKg } = await import('./kg.mjs');
+    const args = ['frames', `--limit=${options.limit}`];
+    if (options.pred) args.push(`--pred=${options.pred}`);
+    if (options.stance) args.push(`--stance=${options.stance}`);
+    for (const w of options.where ?? []) args.push(`--where=${w}`);
+    if (options.vary) args.push(`--vary=${options.vary}`);
+    if (options.source) args.push(`--source=${options.source}`);
+    if (options.rebuild === false) args.push('--no-rebuild');
+    if (options.json) args.push('--json');
+    await runKg(args);
+  });
+
+graph
+  .command('analogues')
+  .description('Find paradigmatic analogues with FCA facet contrast and slot parity')
+  .argument('<id>', 'Seed node ID or alias (e.g. core-service, hey-mgmt)')
+  .option('--facet <facet>', 'Filter candidates by facet')
+  .option('--slot <slot>', 'Filter candidates filling grammatical slot')
+  .option('--kind <kind>', 'Filter candidates by node kind')
+  .option('--limit <n>', 'Maximum analogues', '10')
+  .option('--no-rebuild', 'Skip staleness auto-rebuild')
+  .option('--json', 'Output as JSON')
+  .action(async (id, options) => {
+    const { runKg } = await import('./kg.mjs');
+    const args = ['analogues', id, `--limit=${options.limit}`];
+    if (options.facet) args.push(`--facet=${options.facet}`);
+    if (options.slot) args.push(`--slot=${options.slot}`);
+    if (options.kind) args.push(`--kind=${options.kind}`);
+    if (options.rebuild === false) args.push('--no-rebuild');
+    if (options.json) args.push('--json');
+    await runKg(args);
+  });
+
+graph
+  .command('analogy')
+  .description('Solve proportional structural analogy A : B :: C : ? over N-ary frames')
+  .argument('<a>', 'Source A')
+  .argument('<b>', 'Target B')
+  .argument('<c>', 'Analogue base C')
+  .option('--limit <n>', 'Maximum answers', '5')
+  .option('--no-rebuild', 'Skip staleness auto-rebuild')
+  .option('--json', 'Output as JSON')
+  .action(async (a, b, c, options) => {
+    const { runKg } = await import('./kg.mjs');
+    const args = ['analogy', a, b, c, `--limit=${options.limit}`];
+    if (options.rebuild === false) args.push('--no-rebuild');
     if (options.json) args.push('--json');
     await runKg(args);
   });

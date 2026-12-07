@@ -1,17 +1,20 @@
 // hey-mgmt artifacts (content/** and workspace/*/**) -> mgmt: nodes,
-// typed edges from `relations:`, `mentions` edges from wikilinks and markdown
-// links, `evidenced_by` edges for sources that resolve (memory files, papers),
-// and procedural graphs from playbooks.
+// typed edges from `relations:`, `x_prd_doc`, `entities:`, `x_change_contract`,
+// `mentions` edges from wikilinks/markdown links/skill refs, and `evidenced_by`
+// edges from `sources:`.
 import { readdirSync, statSync, existsSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, basename } from 'node:path';
 import { ARTIFACT_TYPES, MEMORY_OF_ARTIFACT, makeNode, makeEdge, normalizeRel } from '../lib/model.mjs';
 import { readMarkdown, extractWikiLinks, extractMarkdownLinkStems, isArtifactId } from '../lib/frontmatter.mjs';
-import { projectProcedureGraph } from './procedures.mjs';
 
 const SKIP_DIRS = new Set([
   'memory', 'inbox', 'logs', 'raw', 'attachments', 'tmp', 'node_modules', 'assets',
-  'exports', 'debug', 'knowledge', 'observations', '.omc', '.hey', '.git', 'digests',
+  'exports', 'debug', 'knowledge', 'observations', '.omc', '.hey', '.kg', '.git',
+  'digests', 'questions', 'tacit', 'focus', 'proposals',
 ]);
+
+const SKILL_PATH_GLOBAL_RE = /(?:skills|\.claude\/skills|\.agents\/skills)\/([a-z0-9-]+)\/SKILL\.md/g;
+const GITHUB_SLUG_RE = /github\.com\/([a-z0-9_.-]+\/[a-z0-9_.-]+)/i;
 
 export function* walkMarkdown(dir) {
   if (!existsSync(dir)) return;
@@ -27,11 +30,10 @@ export function* walkMarkdown(dir) {
   }
 }
 
-export function loadMgmt(root, report) {
+export function loadMgmt(root, report, { entityLookup = new Map(), repoLookup = new Map(), skillSlugs = new Set() } = {}) {
   const nodes = [];
   const edges = [];
   const seen = new Map();
-  const procedureGraphs = [];
   const files = [...walkMarkdown(join(root, 'content')), ...walkMarkdown(join(root, 'workspace'))];
 
   for (const path of files) {
@@ -56,12 +58,19 @@ export function loadMgmt(root, report) {
       created_at: data.created_at, updated_at: data.updated_at,
       as_of: statSync(path).mtime.toISOString(), source: rel,
       meta: {
-        area: data.area ?? null, priority: data.priority ?? null, iteration: data.iteration ?? null,
-        due_date: data.due_date ?? null, x_kind: data.x_kind ?? null,
-        ...(data.x_procedure_graph ? { x_procedure_graph: data.x_procedure_graph } : {}),
+        area: data.area ?? null,
+        project: data.project ?? null,
+        priority: data.priority ?? null,
+        iteration: data.iteration ?? null,
+        due_date: data.due_date ?? null,
+        x_kind: data.x_kind ?? null,
+        x_initiative_kind: data.x_initiative_kind ?? null,
+        x_component: data.x_component ?? null,
+        has_change_contract: Boolean(data.x_change_contract),
       },
     }));
 
+    // 1. Frontmatter relations
     const relationTargets = new Set();
     for (const r of Array.isArray(data.relations) ? data.relations : []) {
       const raw = typeof r === 'string' ? { type: 'links_to', target: r } : r;
@@ -76,6 +85,62 @@ export function loadMgmt(root, report) {
       edges.push(makeEdge({ src: s, rel: norm.rel, dst: d, asserted_by: by, asserted_at: assertedAt, origin: 'frontmatter' }));
     }
 
+    // 2. Initiative x_prd_doc link
+    if (typeof data.x_prd_doc === 'string' && data.x_prd_doc.trim()) {
+      const stem = basename(data.x_prd_doc.trim()).replace(/\.md$/, '').replace(/^mgmt:/, '');
+      if (isArtifactId(stem)) {
+        const dst = `mgmt:${stem}`;
+        if (dst !== nid && !relationTargets.has(dst)) {
+          edges.push(makeEdge({ src: nid, rel: 'implements', dst, asserted_by: by, asserted_at: assertedAt, origin: 'frontmatter_prd' }));
+        }
+      }
+    }
+
+    // 3. Frontmatter entities (supports string or { name, type } objects)
+    if (Array.isArray(data.entities) && entityLookup.size > 0) {
+      const entityTargets = new Set();
+      for (const entry of data.entities) {
+        const name = typeof entry === 'string' ? entry.trim() : String(entry?.name ?? '').trim();
+        if (!name) continue;
+        const entityId = entityLookup.get(name.toLowerCase());
+        if (!entityId || entityTargets.has(entityId)) continue;
+        entityTargets.add(entityId);
+        edges.push(makeEdge({
+          src: nid, rel: 'mentions', dst: entityId,
+          asserted_by: by, asserted_at: assertedAt, origin: 'frontmatter_entity',
+        }));
+      }
+    }
+
+    // 4. x_change_contract governance edges (content/ artifacts)
+    if (data.x_change_contract && typeof data.x_change_contract === 'object' && !rel.startsWith('workspace/')) {
+      const cc = data.x_change_contract;
+      const governed = new Set();
+      const repoNames = [
+        ...(Array.isArray(cc.triggers?.repos) ? cc.triggers.repos : []),
+        ...(Array.isArray(cc.obligations) ? cc.obligations.flatMap((o) => (Array.isArray(o?.repos) ? o.repos : [])) : []),
+      ];
+      for (const rName of repoNames) {
+        const repoId = repoLookup.get(String(rName ?? '').trim().toLowerCase());
+        if (repoId && !governed.has(repoId)) {
+          governed.add(repoId);
+          edges.push(makeEdge({ src: nid, rel: 'governs', dst: repoId, asserted_by: by, asserted_at: assertedAt, origin: 'change_contract' }));
+        }
+      }
+      const entityNames = [
+        ...(Array.isArray(cc.triggers?.entities) ? cc.triggers.entities : []),
+        ...(Array.isArray(cc.obligations) ? cc.obligations.flatMap((o) => (Array.isArray(o?.entities) ? o.entities : [])) : []),
+      ];
+      for (const eName of entityNames) {
+        const entityId = entityLookup.get(String(eName ?? '').trim().toLowerCase());
+        if (entityId && !governed.has(entityId)) {
+          governed.add(entityId);
+          edges.push(makeEdge({ src: nid, rel: 'governs', dst: entityId, asserted_by: by, asserted_at: assertedAt, origin: 'change_contract' }));
+        }
+      }
+    }
+
+    // 5. Body wikilinks, markdown links, and skill references
     const mentioned = new Set();
     for (const t of [...extractWikiLinks(body), ...extractMarkdownLinkStems(body)]) {
       const target = t.replace(/^mgmt:/, '');
@@ -85,34 +150,53 @@ export function loadMgmt(root, report) {
       mentioned.add(dst);
       edges.push(makeEdge({ src: nid, rel: 'mentions', dst, asserted_by: by, asserted_at: assertedAt, strength: 'heuristic_signal', origin: 'wikilink' }));
     }
+    if (skillSlugs.size > 0) {
+      for (const m of body.matchAll(SKILL_PATH_GLOBAL_RE)) {
+        const slug = m[1];
+        if (!slug || !skillSlugs.has(slug)) continue;
+        const dst = `skill:${slug}`;
+        if (mentioned.has(dst)) continue;
+        mentioned.add(dst);
+        edges.push(makeEdge({ src: nid, rel: 'mentions', dst, asserted_by: by, asserted_at: assertedAt, strength: 'heuristic_signal', origin: 'wikilink' }));
+      }
+    }
 
+    // 6. Frontmatter sources
     for (const s of Array.isArray(data.sources) ? data.sources : []) {
-      const mem = /workspace\/([a-z0-9-]+)\/memory\/([^/\s]+)\.md$/.exec(String(s?.ref ?? ''));
+      const ref = String(s?.ref ?? s?.url ?? '');
+      if (!ref) continue;
+      const mem = /workspace\/([a-z0-9-]+)\/memory\/([^/\s#]+)\.md/.exec(ref);
       if (mem) {
         edges.push(makeEdge({ src: nid, rel: 'evidenced_by', dst: `mem:${mem[1]}/${mem[2]}`, asserted_by: by, asserted_at: assertedAt, origin: 'sources' }));
         continue;
       }
-      if (s?.kind !== 'paper') continue;
-      const m = /arxiv:\s*(\d{4}\.\d{4,5})(v\d+)?/i.exec(String(s.ref ?? ''));
-      if (!m) continue;
-      const sid = `src:arxiv:${m[1]}`;
-      if (!seen.has(sid)) {
-        seen.set(sid, rel);
-        nodes.push(makeNode({ id: sid, kind: 'paper', memory: 'episodic', title: s.title ?? s.ref, source: rel, meta: { ref: s.ref } }));
+      if (s?.kind === 'paper') {
+        const m = /arxiv:\s*(\d{4}\.\d{4,5})(v\d+)?/i.exec(ref);
+        if (m) {
+          const sid = `src:arxiv:${m[1]}`;
+          if (!seen.has(sid)) {
+            seen.set(sid, rel);
+            nodes.push(makeNode({ id: sid, kind: 'paper', memory: 'semantic', title: s.title ?? ref, source: rel, meta: { ref } }));
+          }
+          edges.push(makeEdge({ src: nid, rel: 'evidenced_by', dst: sid, asserted_by: by, asserted_at: assertedAt, origin: 'sources' }));
+          continue;
+        }
       }
-      edges.push(makeEdge({ src: nid, rel: 'evidenced_by', dst: sid, asserted_by: by, asserted_at: assertedAt, origin: 'sources' }));
-    }
-
-    if (data.x_procedure_graph && type === 'playbook') {
-      procedureGraphs.push({ playbookId: nid, owner, assertedAt, graph: data.x_procedure_graph });
+      const localStem = basename(ref).replace(/\.md$/, '').replace(/^mgmt:/, '');
+      if (isArtifactId(localStem) && localStem !== id) {
+        edges.push(makeEdge({ src: nid, rel: 'evidenced_by', dst: `mgmt:${localStem}`, asserted_by: by, asserted_at: assertedAt, origin: 'sources' }));
+        continue;
+      }
+      const gh = GITHUB_SLUG_RE.exec(ref);
+      if (gh) {
+        const slug = gh[1].replace(/\.git$/i, '').toLowerCase();
+        const repoId = repoLookup.get(slug);
+        if (repoId) {
+          edges.push(makeEdge({ src: nid, rel: 'mentions', dst: repoId, asserted_by: by, asserted_at: assertedAt, strength: 'heuristic_signal', origin: 'sources' }));
+        }
+      }
     }
   }
 
-  for (const pg of procedureGraphs) {
-    const r = projectProcedureGraph(pg);
-    if (r.errors.length) { report.procedureErrors.push(...r.errors); continue; }
-    nodes.push(...r.nodes);
-    edges.push(...r.edges);
-  }
   return { nodes, edges };
 }
