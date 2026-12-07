@@ -20,7 +20,7 @@ function config(overrides = {}) {
     },
     members: {
       alice: { confluence_names: ['Alice Lee'] },
-      charlie: { confluence_names: ['Charlie Kim'] },
+      bob: { confluence_names: ['Bob Kim'] },
     },
     ...overrides,
   };
@@ -68,11 +68,11 @@ describe('ConfluenceCollector', () => {
           json: async () => ({
             id: '200000001',
             title: 'Partner Notes',
-            body: { storage: { value: '<p>Charlie updated assumptions</p>' } },
+            body: { storage: { value: '<p>Bob updated assumptions</p>' } },
             history: {
               lastUpdated: {
                 when: '2026-03-17T01:00:00.000Z',
-                by: { displayName: 'Charlie Kim' },
+                by: { displayName: 'Bob Kim' },
               },
             },
             version: { number: 2 },
@@ -104,7 +104,7 @@ describe('ConfluenceCollector', () => {
       ingestedEvents.map((event) => [event.object_id, event.workspace_owner]),
       [
         ['149783426', 'alice'],
-        ['200000001', 'charlie'],
+        ['200000001', 'bob'],
       ]
     );
   });

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { externalActivityConfigPath, loadExternalActivityConfig } from './activity-config.mjs';
@@ -18,6 +18,10 @@ import {
 export const CONNECTOR_SOURCES = ['github', 'slack', 'drive', 'notion', 'gmail', 'confluence'];
 
 const DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive.readonly'];
+const GMAIL_OAUTH_SCOPES = [
+  'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/documents.readonly',
+];
 
 function loadMergedEnv(repoRoot) {
   const fisherEnv = parseEnvFile(
@@ -90,6 +94,67 @@ export function recordConnectorWatermark(repoRoot, source, meta = {}) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(current, null, 2)}\n`, 'utf8');
   return current.sources[normalizedSource];
+}
+
+function updateMaxTimestamp(map, source, candidateIso) {
+  if (!source || !candidateIso) return;
+  const ms = Date.parse(candidateIso);
+  if (!Number.isFinite(ms)) return;
+  const prev = map[source];
+  if (!prev || ms > prev.ms) {
+    map[source] = { iso: new Date(ms).toISOString(), ms };
+  }
+}
+
+function collectTailLines(filePath, maxLines = 300) {
+  if (!existsSync(filePath)) return [];
+  const lines = readFileSync(filePath, 'utf8').trim().split('\n').filter(Boolean);
+  return lines.slice(-maxLines);
+}
+
+/**
+ * Derive latest known observation/poll timestamps per source across:
+ *   1) connector-watermarks.json
+ *   2) tail of .hey/external-activity/events.jsonl
+ *   3) tail of latest workspace/fisher/knowledge/YYYY-MM.jsonl files
+ */
+function gatherLatestSourceTimestamps(repoRoot, policyRaw) {
+  const maxBySource = {};
+
+  const watermarks = loadConnectorWatermarks(repoRoot).sources;
+  for (const [src, entry] of Object.entries(watermarks)) {
+    updateMaxTimestamp(maxBySource, src.toLowerCase(), entry?.last_polled_at);
+  }
+
+  const stateDir = policyRaw?.runtime?.state_dir ?? '.hey/external-activity';
+  const eventsPath = resolve(repoRoot, stateDir, 'events.jsonl');
+  for (const line of collectTailLines(eventsPath, 300)) {
+    try {
+      const ev = JSON.parse(line);
+      updateMaxTimestamp(maxBySource, String(ev.source ?? '').toLowerCase(), ev.changed_at);
+    } catch { /* skip malformed */ }
+  }
+
+  const knowledgeDir = resolve(repoRoot, 'workspace', 'fisher', 'knowledge');
+  if (existsSync(knowledgeDir)) {
+    try {
+      const files = readdirSync(knowledgeDir)
+        .filter((name) => /^\d{4}-\d{2}\.jsonl$/.test(name))
+        .sort()
+        .reverse()
+        .slice(0, 2);
+      for (const file of files) {
+        for (const line of collectTailLines(resolve(knowledgeDir, file), 300)) {
+          try {
+            const entry = JSON.parse(line);
+            updateMaxTimestamp(maxBySource, String(entry.source ?? '').toLowerCase(), entry.changed_at);
+          } catch { /* skip malformed */ }
+        }
+      }
+    } catch { /* ignore unreadable dir */ }
+  }
+
+  return maxBySource;
 }
 
 function readRawYaml(filePath) {
@@ -193,7 +258,7 @@ function resolveConnectorList(repoRoot, { maxAgeMinutes = 120, now = Date.now() 
   const fisherCfg = loadExternalActivityRuntimeConfig(root);
   const meetingCfg = loadMeetingIngestionConfig(root);
   const env = loadMergedEnv(root);
-  const watermarks = loadConnectorWatermarks(root).sources;
+  const latestBySource = gatherLatestSourceTimestamps(root, policyRaw);
 
   return CONNECTOR_SOURCES.map((source) => {
     const policySource = policyRaw?.sources?.[source] ?? {};
@@ -205,6 +270,7 @@ function resolveConnectorList(repoRoot, { maxAgeMinutes = 120, now = Date.now() 
       enabled = enabled || Boolean(fisherRaw?.github?.enabled);
       targets = policySource.repos?.length ? policySource.repos : (fisherCfg?.github?.repos ?? []);
     } else if (source === 'slack') {
+      enabled = enabled || Boolean(fisherRaw?.collector?.enabled);
       targets = policySource.channels?.length
         ? policySource.channels
         : (fisherCfg?.collector?.channels ?? []).map((c) => (typeof c === 'string' ? c : c.id)).filter(Boolean);
@@ -234,15 +300,17 @@ function resolveConnectorList(repoRoot, { maxAgeMinutes = 120, now = Date.now() 
     }
 
     const configuredMode = policySource.x_mode
-      || (enabled ? (creds.ready ? 'api-token' : 'agent-mcp') : 'unconfigured');
+      || (enabled ? (creds.ready ? 'api-token' : 'shared-host-or-unset') : 'unconfigured');
+    const normalizedMode = configuredMode === 'shared-host-or-unset' ? 'api-token' : configuredMode;
+    const localRunnable = normalizedMode === 'agent-mcp' ? true : creds.ready;
+    const executionOwner = enabled && !localRunnable ? 'shared-host' : 'local';
 
-    const wm = watermarks[source] ?? null;
-    const lastPolledAt = wm?.last_polled_at ?? null;
-    const lastMs = lastPolledAt ? Date.parse(lastPolledAt) : NaN;
-    const ageMinutes = Number.isFinite(lastMs) ? Math.max(0, Math.round((now - lastMs) / 60_000)) : null;
+    const latest = latestBySource[source] ?? null;
+    const lastPolledAt = latest?.iso ?? null;
+    const ageMinutes = latest ? Math.max(0, Math.round((now - latest.ms) / 60_000)) : null;
     const staleReason = !enabled
       ? null
-      : !lastPolledAt || !Number.isFinite(lastMs)
+      : !latest
         ? 'never_polled'
         : ageMinutes > maxAgeMinutes
           ? 'stale'
@@ -251,7 +319,9 @@ function resolveConnectorList(repoRoot, { maxAgeMinutes = 120, now = Date.now() 
     return {
       source,
       enabled,
-      mode: configuredMode,
+      mode: enabled ? normalizedMode : 'unconfigured',
+      execution_owner: executionOwner,
+      local_runnable: localRunnable,
       credentials_ready: creds.ready,
       required_env_keys: creds.required_env_keys,
       present_env_keys: creds.present_env_keys,
@@ -266,11 +336,13 @@ function resolveConnectorList(repoRoot, { maxAgeMinutes = 120, now = Date.now() 
 }
 
 export function checkStaleConnectors(repoRoot, options = {}) {
+  const includeSharedHost = Boolean(options.includeSharedHost);
   return resolveConnectorList(repoRoot, options)
-    .filter((item) => item.enabled && item.stale)
+    .filter((item) => item.enabled && item.stale && (includeSharedHost || item.local_runnable))
     .map((item) => ({
       source: item.source,
       mode: item.mode,
+      execution_owner: item.execution_owner,
       last_polled_at: item.last_polled_at,
       age_minutes: item.age_minutes,
       stale_reason: item.stale_reason,
@@ -284,7 +356,10 @@ export function inspectConnectorsStatus(repoRoot, options = {}) {
     repo_root: root,
     connectors,
     enabled_sources: connectors.filter((c) => c.enabled).map((c) => c.source),
-    stale_sources: connectors.filter((c) => c.enabled && c.stale).map((c) => c.source),
+    local_runnable_sources: connectors.filter((c) => c.enabled && c.local_runnable).map((c) => c.source),
+    stale_sources: connectors
+      .filter((c) => c.enabled && c.stale && c.local_runnable)
+      .map((c) => c.source),
   };
 }
 
@@ -363,7 +438,9 @@ export async function discoverConnectorTargets(repoRoot, source, options = {}) {
       limit: 200,
     });
     const users = await client.users.list({ limit: 200 });
-    const roster = listMemberEntries(root).filter((m) => !['team', 'fisher', 'agent'].includes(m.name));
+    const roster = listMemberEntries(root).filter(
+      (m) => !['team', 'fisher', 'agent'].includes(m.name) && !String(m.role ?? '').startsWith('external'),
+    );
     const activeUsers = (users.members ?? []).filter((u) => !u.deleted && !u.is_bot);
     const suggestedMembers = roster.map((member) => {
       const match = activeUsers.find((u) => {
@@ -494,19 +571,11 @@ export function configureConnector(repoRoot, source, options = {}) {
   const spaces = parseCsvList(options.spaces);
   const databases = parseCsvList(options.databases);
 
-  if (['github', 'slack', 'drive', 'confluence'].includes(normalizedSource)) {
-    policy.sources[normalizedSource] = {
-      ...(policy.sources[normalizedSource] ?? {}),
-      enabled,
-      x_mode: mode,
-    };
-  } else {
-    policy.sources[normalizedSource] = {
-      ...(policy.sources[normalizedSource] ?? {}),
-      enabled,
-      x_mode: mode,
-    };
-  }
+  policy.sources[normalizedSource] = {
+    ...(policy.sources[normalizedSource] ?? {}),
+    enabled,
+    x_mode: mode,
+  };
 
   if (normalizedSource === 'github') {
     if (repos) policy.sources.github.repos = repos;
@@ -702,4 +771,64 @@ export async function testConnector(repoRoot, source) {
   }
 
   throw new Error(`Unsupported source: ${normalizedSource}`);
+}
+
+export async function renderGmailOAuthUrl(repoRoot, { redirectUri } = {}) {
+  const root = resolve(repoRoot ?? process.cwd());
+  const env = loadMergedEnv(root);
+  if (!env.GMAIL_CLIENT_ID || !env.GMAIL_CLIENT_SECRET) {
+    throw new Error('Missing GMAIL_CLIENT_ID or GMAIL_CLIENT_SECRET in .env');
+  }
+  const resolvedRedirectUri = String(redirectUri || env.GMAIL_REDIRECT_URI || 'http://localhost').trim();
+  const { google } = await import('googleapis');
+  const oauth2 = new google.auth.OAuth2(
+    env.GMAIL_CLIENT_ID,
+    env.GMAIL_CLIENT_SECRET,
+    resolvedRedirectUri,
+  );
+  const authUrl = oauth2.generateAuthUrl({
+    access_type: 'offline',
+    prompt: 'consent',
+    scope: GMAIL_OAUTH_SCOPES,
+  });
+  return {
+    ok: true,
+    source: 'gmail',
+    redirect_uri: resolvedRedirectUri,
+    scopes: GMAIL_OAUTH_SCOPES,
+    auth_url: authUrl,
+  };
+}
+
+export async function exchangeGmailOAuthCode(repoRoot, { code, redirectUri } = {}) {
+  const root = resolve(repoRoot ?? process.cwd());
+  const cleanCode = String(code ?? '').trim();
+  if (!cleanCode) {
+    throw new Error('Missing authorization code (--code)');
+  }
+  const env = loadMergedEnv(root);
+  if (!env.GMAIL_CLIENT_ID || !env.GMAIL_CLIENT_SECRET) {
+    throw new Error('Missing GMAIL_CLIENT_ID or GMAIL_CLIENT_SECRET in .env');
+  }
+  const resolvedRedirectUri = String(redirectUri || env.GMAIL_REDIRECT_URI || 'http://localhost').trim();
+  const { google } = await import('googleapis');
+  const oauth2 = new google.auth.OAuth2(
+    env.GMAIL_CLIENT_ID,
+    env.GMAIL_CLIENT_SECRET,
+    resolvedRedirectUri,
+  );
+  const { tokens } = await oauth2.getToken(cleanCode);
+  if (!tokens?.refresh_token) {
+    throw new Error('Google OAuth did not return a refresh_token. Re-authorize with prompt=consent or revoke prior app access.');
+  }
+  const envResult = upsertEnvVariables(resolve(root, '.env'), {
+    GMAIL_REFRESH_TOKEN: tokens.refresh_token,
+  });
+  return {
+    ok: true,
+    source: 'gmail',
+    redirect_uri: resolvedRedirectUri,
+    env_updated_keys: envResult.updated_keys,
+    has_refresh_token: true,
+  };
 }

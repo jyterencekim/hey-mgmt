@@ -109,12 +109,12 @@ Example:
 
 ```yaml
 x_external_refs:
-  - jira:SUPER-321
+  - jira:ISSUE-321
   - source: confluence
     object_id: "149783426"
   - github:hey-mgmt-io/core-service/pull/31
   - source: github
-    object_id: "kaiachain/app-frontend/pull/268"
+    object_id: "example-org/app-frontend/pull/268"
 ```
 
 #### Shorthand vs structured form
@@ -125,7 +125,7 @@ Both forms are equivalent for all sources:
 |-----------|-----------|
 | `github:hey-mgmt-io/repo/pull/42` | `{ source: github, object_id: "hey-mgmt-io/repo/pull/42" }` |
 | `github:hey-mgmt-io/repo/issues/7` | `{ source: github, object_id: "hey-mgmt-io/repo/issues/7" }` |
-| `jira:SUPER-321` | `{ source: jira, object_id: "SUPER-321" }` |
+| `jira:ISSUE-321` | `{ source: jira, object_id: "ISSUE-321" }` |
 
 #### GitHub `object_id` format
 

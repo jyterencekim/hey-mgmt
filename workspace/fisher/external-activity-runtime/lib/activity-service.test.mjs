@@ -17,7 +17,7 @@ function makeConfig() {
         slack_user_id: 'U07EPER3998',
         slack_dm_id: 'D07E8TSQB1V',
       },
-      charlie: {
+      bob: {
         slack_user_id: 'U098SMD9TBJ',
         slack_dm_id: 'D098Y4RTL9X',
       },
@@ -25,7 +25,7 @@ function makeConfig() {
   };
 }
 
-function writeMembersVocab(repoRoot, members = ['alice', 'charlie', 'bob']) {
+function writeMembersVocab(repoRoot, members = ['alice', 'bob']) {
   const vocabDir = resolve(repoRoot, 'content', 'vocab');
   mkdirSync(vocabDir, { recursive: true });
   writeFileSync(
@@ -48,8 +48,8 @@ function makeCandidate(overrides = {}) {
     updated_at: '2026-03-16T00:00:00Z',
     events: [{
       source: 'jira',
-      object_title: 'SUPER-321 Oracle fallback',
-      object_url: 'https://jira.example/SUPER-321',
+      object_title: 'ISSUE-321 Oracle fallback',
+      object_url: 'https://jira.example/ISSUE-321',
       summary: 'Status changed to in_progress',
       kst_date: '2026-03-16',
     }],
@@ -123,8 +123,8 @@ describe('ActivityApprovalService', () => {
       updated_at: '2026-03-16T01:00:00Z',
       events: [{
         source: 'jira',
-        object_title: 'SUPER-321 Oracle fallback',
-        object_url: 'https://jira.example/SUPER-321',
+        object_title: 'ISSUE-321 Oracle fallback',
+        object_url: 'https://jira.example/ISSUE-321',
         summary: 'Comment added',
         kst_date: '2026-03-16',
       }],
@@ -217,7 +217,7 @@ describe('ActivityApprovalService', () => {
       },
     };
 
-    const response = await service.handleCandidateAction('candidate_1', 'U0OLIVER999', 'approve', webClient);
+    const response = await service.handleCandidateAction('candidate_1', 'U0BOB999999', 'approve', webClient);
 
     assert.equal(client.approved.length, 1);
     assert.match(response, /반영 완료/);

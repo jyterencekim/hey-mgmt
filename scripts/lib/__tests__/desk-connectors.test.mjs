@@ -1,5 +1,6 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -9,10 +10,16 @@ import {
   configureConnector,
   extractDriveFolderId,
   inspectConnectorsStatus,
+  renderGmailOAuthUrl,
   renderSlackAppManifest,
   testConnector,
 } from '../desk-connectors.mjs';
 import { pushAgentActivityEvents } from '../activity-runner.mjs';
+import {
+  detectGitRemoteAndBranch,
+  gitCommitAndPush,
+  gitPull,
+} from '../../../workspace/fisher/external-activity-runtime/lib/git-sync.mjs';
 
 let tmpRoot;
 
@@ -156,5 +163,97 @@ describe('desk-connectors', () => {
     });
     assert.equal(staleLater.length, 1);
     assert.equal(staleLater[0].stale_reason, 'stale');
+  });
+
+  it('distinguishes local_runnable vs shared-host execution_owner and gathers latest timestamps', () => {
+    configureConnector(tmpRoot, 'slack', {
+      mode: 'api-token',
+      enabled: true,
+      channels: 'C111',
+      envUpdates: ['SLACK_BOT_TOKEN=xoxb-local-secret'],
+    });
+    // Drive enabled without credentials -> shared-host
+    configureConnector(tmpRoot, 'drive', {
+      mode: 'api-token',
+      enabled: true,
+      folders: 'FolderXYZ',
+    });
+
+    const eventsTs = '2026-12-01T10:00:00.000Z';
+    const knowledgeTs = '2026-12-01T11:30:00.000Z';
+    write(
+      resolve(tmpRoot, '.hey', 'external-activity', 'events.jsonl'),
+      `${JSON.stringify({ source: 'slack', changed_at: eventsTs })}\n`,
+    );
+    write(
+      resolve(tmpRoot, 'workspace', 'fisher', 'knowledge', '2026-12.jsonl'),
+      `${JSON.stringify({ source: 'drive', changed_at: knowledgeTs })}\n`,
+    );
+
+    const status = inspectConnectorsStatus(tmpRoot, {
+      maxAgeMinutes: 120,
+      now: Date.parse('2026-12-01T12:00:00.000Z'),
+    });
+
+    const slack = status.connectors.find((c) => c.source === 'slack');
+    assert.equal(slack.local_runnable, true);
+    assert.equal(slack.execution_owner, 'local');
+    assert.equal(slack.last_polled_at, eventsTs);
+    assert.equal(slack.age_minutes, 120);
+    assert.equal(slack.stale, false);
+
+    const drive = status.connectors.find((c) => c.source === 'drive');
+    assert.equal(drive.local_runnable, false);
+    assert.equal(drive.execution_owner, 'shared-host');
+    assert.equal(drive.last_polled_at, knowledgeTs);
+    assert.equal(drive.age_minutes, 30);
+
+    assert.deepEqual(status.local_runnable_sources, ['slack']);
+  });
+
+  it('renders Gmail OAuth URL with required scopes without leaking client secret', async () => {
+    write(
+      resolve(tmpRoot, '.env'),
+      'GMAIL_CLIENT_ID=test-client-id.apps.googleusercontent.com\nGMAIL_CLIENT_SECRET=super-secret-value\n',
+    );
+    const out = await renderGmailOAuthUrl(tmpRoot, { redirectUri: 'http://localhost:8080/callback' });
+    assert.equal(out.ok, true);
+    assert.equal(out.source, 'gmail');
+    assert.equal(out.redirect_uri, 'http://localhost:8080/callback');
+    assert.ok(out.auth_url.includes('accounts.google.com'));
+    assert.ok(out.auth_url.includes('access_type=offline'));
+    assert.ok(out.auth_url.includes('prompt=consent'));
+    assert.ok(out.auth_url.includes('gmail.readonly'));
+    assert.ok(out.auth_url.includes('documents.readonly'));
+    assert.equal(JSON.stringify(out).includes('super-secret-value'), false);
+  });
+
+  it('commits locally in a git-init repo with no origin remote without throwing', async () => {
+    execFileSync('git', ['init', '-b', 'main'], { cwd: tmpRoot });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: tmpRoot });
+    execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: tmpRoot });
+    execFileSync('git', ['add', 'content/'], { cwd: tmpRoot });
+    execFileSync('git', ['commit', '-m', 'init'], { cwd: tmpRoot });
+
+    const remoteInfo = detectGitRemoteAndBranch(tmpRoot);
+    assert.equal(remoteInfo.hasOrigin, false);
+    assert.equal(remoteInfo.remote, null);
+    assert.equal(remoteInfo.branch, 'main');
+
+    const logs = [];
+    const logger = { log: (m) => logs.push(m), error: (m) => logs.push(m) };
+
+    const pullOk = await gitPull(tmpRoot, logger);
+    assert.equal(pullOk, true);
+
+    write(resolve(tmpRoot, 'workspace', 'alice', 'note.md'), '# local note\n');
+    const committed = gitCommitAndPush(tmpRoot, 'activity: local test', logger);
+    assert.equal(committed, true);
+
+    const lastMsg = execFileSync('git', ['log', '-1', '--pretty=%s'], {
+      cwd: tmpRoot,
+      encoding: 'utf8',
+    }).trim();
+    assert.equal(lastMsg, 'activity: local test');
   });
 });

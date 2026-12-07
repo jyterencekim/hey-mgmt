@@ -13,10 +13,10 @@ import {
 
 describe('repoSlugFromRemote & buildRepoRegistry', () => {
   it('extracts owner/repo from HTTPS, standard SSH, and SSH host-alias remotes', () => {
-    assert.equal(repoSlugFromRemote('https://github.com/superearn-io/superearn-auditor'), 'superearn-io/superearn-auditor');
-    assert.equal(repoSlugFromRemote('https://github.com/superearn-io/onchain-analysis.git'), 'superearn-io/onchain-analysis');
-    assert.equal(repoSlugFromRemote('git@github.com:onrampto/cdp-monorepo.git'), 'onrampto/cdp-monorepo');
-    assert.equal(repoSlugFromRemote('git@github.com-superearn:superearn-io/jpyc-swapper.git'), 'superearn-io/jpyc-swapper');
+    assert.equal(repoSlugFromRemote('https://github.com/example-org/data-auditor'), 'example-org/data-auditor');
+    assert.equal(repoSlugFromRemote('https://github.com/example-org/onchain-analysis.git'), 'example-org/onchain-analysis');
+    assert.equal(repoSlugFromRemote('git@github.com:example-partner/cdp-monorepo.git'), 'example-partner/cdp-monorepo');
+    assert.equal(repoSlugFromRemote('git@github.com-work:example-org/core-service.git'), 'example-org/core-service');
     assert.equal(repoSlugFromRemote(null), null);
     assert.equal(repoSlugFromRemote(''), null);
   });
@@ -25,17 +25,17 @@ describe('repoSlugFromRemote & buildRepoRegistry', () => {
     const registry = buildRepoRegistry({
       repos: [
         {
-          name: 'superearn-core',
-          remote: 'git@github.com-superearn:superearn-io/superearn-core.git',
-          local_dir: 'private-superearn-contract',
+          name: 'core-contracts',
+          remote: 'git@github.com-work:example-org/core-contracts.git',
+          local_dir: 'private-core-contract',
           aliases: ['contracts', 'origin-vault'],
         },
       ],
     });
-    const entry = registry.get('superearn-core');
+    const entry = registry.get('core-contracts');
     assert.ok(entry);
-    assert.equal(entry.slug, 'superearn-io/superearn-core');
-    assert.ok(entry.search_terms.includes('private-superearn-contract'));
+    assert.equal(entry.slug, 'example-org/core-contracts');
+    assert.ok(entry.search_terms.includes('private-core-contract'));
     assert.ok(entry.search_terms.includes('contracts'));
     assert.ok(entry.search_terms.includes('origin-vault'));
   });

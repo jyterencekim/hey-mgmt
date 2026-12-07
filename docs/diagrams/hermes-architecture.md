@@ -45,7 +45,7 @@ graph LR
     LEGACY["run.mjs + app.mjs<br/>full Slack bot + setInterval loops"] --> FALLBACK["Break-glass only"]
 ```
 
-`run.mjs` is intentionally gated by `SUPEREARN_ENABLE_LEGACY_ACTIVITY_RUNTIME=1`.
+`run.mjs` is intentionally gated by `HEY_ENABLE_LEGACY_ACTIVITY_RUNTIME=1`.
 
 ## Key Differences from the Legacy Runtime
 

@@ -25,13 +25,13 @@ function config(overrides = {}) {
     },
     members: {
       alice: { slack_user_id: 'U07EPER3998', slack_dm_id: 'D07E8TSQB1V' },
-      charlie: { slack_user_id: 'U098SMD9TBJ', slack_dm_id: 'D098Y4RTL9X' },
+      bob: { slack_user_id: 'U098SMD9TBJ', slack_dm_id: 'D098Y4RTL9X' },
     },
     ...overrides,
   };
 }
 
-function writeMembersVocab(repoRoot, members = ['alice', 'charlie', 'bob']) {
+function writeMembersVocab(repoRoot, members = ['alice', 'bob']) {
   const vocabDir = resolve(repoRoot, 'content', 'vocab');
   mkdirSync(vocabDir, { recursive: true });
   writeFileSync(
@@ -398,7 +398,6 @@ describe('SlackCollector', () => {
     const collectorConfig = config({
       members: {
         alice: { slack_user_id: 'U07EPER3998', slack_dm_id: 'D07E8TSQB1V' },
-        charlie: { slack_user_id: 'U098SMD9TBJ', slack_dm_id: 'D098Y4RTL9X' },
         bob: {},
       },
       collector: {
@@ -424,7 +423,7 @@ describe('SlackCollector', () => {
             ok: true,
             messages: [{
               ts: '1710000000.000100',
-              user: 'U0OLIVER999',
+              user: 'U0BOB999999',
               text: 'Need a repo summary',
             }],
             response_metadata: {},

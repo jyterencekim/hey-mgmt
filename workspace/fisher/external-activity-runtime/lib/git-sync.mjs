@@ -52,7 +52,45 @@ function resolveConflictsKeepBoth(repoRoot) {
   return true;
 }
 
+export function detectGitRemoteAndBranch(repoRoot) {
+  let hasOrigin = false;
+  try {
+    const remoteUrl = git(repoRoot, ['remote', 'get-url', 'origin']);
+    hasOrigin = Boolean(remoteUrl);
+  } catch {
+    hasOrigin = false;
+  }
+
+  let currentBranch = '';
+  try {
+    const head = git(repoRoot, ['rev-parse', '--abbrev-ref', 'HEAD']);
+    if (head && head !== 'HEAD') currentBranch = head;
+  } catch { /* ignore */ }
+
+  if (!hasOrigin) {
+    return { hasOrigin: false, remote: null, branch: currentBranch || 'main' };
+  }
+
+  let branch = '';
+  try {
+    const sym = git(repoRoot, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']);
+    branch = sym.replace(/^origin\//, '').trim();
+  } catch { /* ignore */ }
+
+  if (!branch) {
+    branch = currentBranch || 'main';
+  }
+
+  return { hasOrigin: true, remote: 'origin', branch };
+}
+
 export async function gitPull(repoRoot, logger = console) {
+  const { hasOrigin, branch } = detectGitRemoteAndBranch(repoRoot);
+  if (!hasOrigin) {
+    logger.log?.('[git-sync] local-only repo (no origin remote); skipping pull');
+    return true;
+  }
+
   try {
     git(repoRoot, ['fetch', '--prune'], { timeout: 30_000 });
   } catch (err) {
@@ -62,14 +100,14 @@ export async function gitPull(repoRoot, logger = console) {
 
   // Fast-forward when possible
   try {
-    git(repoRoot, ['merge', '--ff-only', 'origin/main']);
+    git(repoRoot, ['merge', '--ff-only', `origin/${branch}`]);
     logger.log?.('[git-sync] pulled latest (fast-forward)');
     return true;
   } catch { /* not fast-forwardable */ }
 
   // Try rebase
   try {
-    git(repoRoot, ['pull', '--rebase', 'origin', 'main']);
+    git(repoRoot, ['pull', '--rebase', 'origin', branch]);
     logger.log?.('[git-sync] pulled latest (rebase)');
     return true;
   } catch {
@@ -78,7 +116,7 @@ export async function gitPull(repoRoot, logger = console) {
 
   // Fall back to merge, resolve conflicts keeping both sides
   try {
-    git(repoRoot, ['merge', 'origin/main', '--no-edit']);
+    git(repoRoot, ['merge', `origin/${branch}`, '--no-edit']);
     logger.log?.('[git-sync] pulled latest (merge)');
     return true;
   } catch {
@@ -106,17 +144,23 @@ export function gitCommitAndPush(repoRoot, message, logger = console) {
   git(repoRoot, ['commit', '-m', message]);
   logger.log?.(`[git-sync] committed: ${message}`);
 
+  const { hasOrigin, branch } = detectGitRemoteAndBranch(repoRoot);
+  if (!hasOrigin) {
+    logger.log?.('[git-sync] local-only repo (no origin remote); committed locally without push');
+    return true;
+  }
+
   // Rebase on remote before push
   try {
     git(repoRoot, ['fetch', '--prune'], { timeout: 30_000 });
   } catch { /* offline is okay, push will fail below */ }
 
   try {
-    git(repoRoot, ['rebase', 'origin/main']);
+    git(repoRoot, ['rebase', `origin/${branch}`]);
   } catch {
     git(repoRoot, ['rebase', '--abort'], { ignoreError: true });
     try {
-      git(repoRoot, ['merge', 'origin/main', '--no-edit']);
+      git(repoRoot, ['merge', `origin/${branch}`, '--no-edit']);
     } catch {
       if (resolveConflictsKeepBoth(repoRoot)) {
         git(repoRoot, ['commit', '--no-edit'], { ignoreError: true });
@@ -128,7 +172,7 @@ export function gitCommitAndPush(repoRoot, message, logger = console) {
   }
 
   try {
-    git(repoRoot, ['push', 'origin', 'main'], { timeout: 30_000 });
+    git(repoRoot, ['push', 'origin', branch], { timeout: 30_000 });
     logger.log?.('[git-sync] pushed to remote');
   } catch (err) {
     logger.error?.(`[git-sync] push failed: ${err.message}`);
