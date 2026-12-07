@@ -405,7 +405,7 @@ export function renderSlackAppManifest({ botName = 'hey-desk' } = {}) {
     instructions: [
       'Open https://api.slack.com/apps?new_app=1 and choose "From an app manifest".',
       'Paste the JSON manifest below, install to your workspace, and copy the Bot User OAuth Token (xoxb-...).',
-      'Run `./hey connector secret slack` in your terminal (or paste `SLACK_BOT_TOKEN=` into `.env` after `./hey connector secret slack --check`) and then run `./hey connector discover slack --json`.',
+      'Run `./hey connector secret slack --web` (guided local browser form) or `./hey connector secret slack` in your terminal, then run `./hey connector discover slack --json`.',
     ],
     manifest,
   };
@@ -906,11 +906,12 @@ export function prepareConnectorSecretSlots(repoRoot, source) {
     ? Boolean(afterEnv.GMAIL_CLIENT_ID && afterEnv.GMAIL_CLIENT_SECRET)
     : undefined;
 
+  const webCommand = `./hey connector secret ${normalizedSource} --web`;
   const ttyCommand = `./hey connector secret ${normalizedSource}`;
   const instructions = creds.ready
     ? [`Credentials for '${normalizedSource}' are ready.`]
     : [
-        `Run \`${ttyCommand}\` in your terminal, or fill the empty key(s) in ${envPath} directly.`,
+        `Open the guided local browser form via \`${webCommand}\` (or run \`${ttyCommand}\` in your terminal, or fill ${envPath} directly).`,
         ...(normalizedSource === 'gmail' && oauthClientReady && !creds.ready
           ? ['Once GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET are set, run `./hey connector oauth-url gmail --json` and `./hey connector oauth-exchange gmail --code "<code>" --json`.']
           : []),
@@ -926,6 +927,7 @@ export function prepareConnectorSecretSlots(repoRoot, source) {
     required_env_keys: creds.required_env_keys,
     present_env_keys: creds.present_env_keys,
     missing_env_keys: creds.missing_env_keys,
+    web_command: webCommand,
     tty_command: ttyCommand,
     instructions,
   };

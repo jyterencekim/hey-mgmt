@@ -95,21 +95,23 @@ Link **GitHub**, **Slack**, **Google Drive**, **Notion**, **Gmail**, or **Conflu
 ./hey connector configure confluence --mode agent-mcp --spaces "ENG,PROD" --json
 
 # Example B1: Slack via Bot Token (keep secrets out of AI chat)
-./hey connector manifest slack --json         # Prints Slack App Manifest + setup URL
-./hey connector secret slack                  # Prompts in your terminal (masked) and writes .env
+./hey connector secret slack --web            # Opens guided 127.0.0.1 browser card (with Manifest copy & live check)
 ./hey connector discover slack --json         # Lists channels & member ID suggestions
 ./hey connector configure slack --mode api-token --channels "C0123456789"
 ./hey connector test slack --json
 
 # Example B2: Confluence via Atlassian API Token (always pass --spaces via CLI)
-./hey connector configure confluence --mode api-token --spaces "ENG,PROD" --prepare-env
-./hey connector secret confluence             # Prompts in your terminal for email/token/base URL
+./hey connector secret confluence --web       # Prompts email/base URL/token in browser card
+./hey connector configure confluence --mode api-token --spaces "ENG,PROD"
 
 # Example B3: Gmail via OAuth
-./hey connector secret gmail                  # Enter GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET in terminal
+./hey connector secret gmail --web            # Enter GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET in browser card
 ./hey connector oauth-url gmail --json
 ./hey connector oauth-exchange gmail --code "<auth-code>" --json
 ./hey connector test gmail --json
+
+# Example B4: Any custom secret key via local browser card
+./hey connector secret custom --key MY_WEBHOOK_SECRET --question "Enter the webhook signing secret" --web
 ```
 
 If a member's Slack user ID or Confluence display name differs from their `members.yml` slug, add `slack_user_id` or `confluence_names` under `members.<id>` in [`workspace/fisher/config/external-activity.yml`](../workspace/fisher/config/external-activity.yml). Full details for all 6 sources live in [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md).

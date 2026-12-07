@@ -739,7 +739,7 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
         ],
         commands: [
           './hey connector status --json',
-          './hey connector secret <source> --check --json',
+          './hey connector secret <source> --web --json',
           './hey upgrade --with-optional',
           './hey setup wizard --complete-stage 3 --json   # or --skip-stage 3 --json',
         ],

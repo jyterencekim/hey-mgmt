@@ -3614,14 +3614,93 @@ connectorCmd
 
 connectorCmd
   .command('secret <source>')
-  .description('Prepare empty .env slots or enter connector credentials out-of-band in your terminal (never in chat)')
+  .description('Enter connector or custom credentials out-of-band via ephemeral local web UI (--web) or terminal')
+  .option('--web', 'Launch an ephemeral 127.0.0.1 web form with guided questions and optional live verification')
+  .option('--spawn', 'Run --web in a detached self-closing background worker and return the local URL immediately')
+  .option('--wait', 'Block until the user submits, cancels, or times out in --web mode')
+  .option('--no-open', 'Do not auto-open the browser in --web mode (still prints/returns the local URL)')
+  .option('--timeout <seconds>', 'Ephemeral web form lifetime in seconds', '600')
+  .option('--lang <code>', 'Initial UI language for --web (ko | en)')
+  .option('--key <ENV_KEY>', 'Target .env key(s) when <source> is custom', collect, [])
+  .option('--title <text>', 'Custom web form title when <source> is custom')
+  .option('--question <text>', 'Custom question prompt explaining what the secret is for when <source> is custom')
+  .option('--hint <text>', 'Custom issuance/format hint when <source> is custom')
+  .option('--doc-url <url>', 'Optional reference link button when <source> is custom')
   .option('--check', 'Non-interactive: scaffold empty .env key slots and report boolean readiness only')
   .option('--all-keys', 'Prompt for all credential keys in TTY mode, even if already set')
-  .option('--json', 'Output JSON (forces non-interactive --check mode)')
+  .option('--json', 'Output JSON')
   .action(async (source, options) => {
     try {
       const { getConnectorPromptKeys, prepareConnectorSecretSlots } = await import('./lib/desk-connectors.mjs');
-      const { upsertEnvVariables } = await import('./lib/desk-setup.mjs');
+      const { parseEnvFile, upsertEnvVariables } = await import('./lib/desk-setup.mjs');
+
+      if (options.web) {
+        const { spawnDetachedSecretServer, startEphemeralSecretServer } = await import('./lib/desk-secret-ui.mjs');
+        const uiOpts = {
+          source,
+          timeoutSeconds: Number(options.timeout),
+          openBrowser: options.open !== false,
+          lang: options.lang,
+          customKeys: options.key,
+          title: options.title,
+          question: options.question,
+          hint: options.hint,
+          docUrl: options.docUrl,
+        };
+        const useSpawn = options.wait ? false : (Boolean(options.spawn) || Boolean(options.json) || !input.isTTY);
+        if (useSpawn) {
+          const started = await spawnDetachedSecretServer(repoRoot, uiOpts);
+          if (options.json) {
+            console.log(JSON.stringify(started, null, 2));
+          } else {
+            console.log(`Local secret form ready (${started.source}): ${started.url}`);
+            console.log(`  browser_opened: ${started.browser_opened} | expires_at: ${started.expires_at}`);
+            console.log(`  verify readiness afterward: ${started.check_command}`);
+          }
+          return;
+        }
+
+        const srv = await startEphemeralSecretServer(repoRoot, uiOpts);
+        console.error(`Opened local secret form (${srv.source}): ${srv.url}`);
+        console.error(`Waiting for submission in browser (expires ${srv.expires_at})...`);
+        const outcome = await srv.waitForCompletion;
+        if (options.json) {
+          console.log(JSON.stringify(outcome, null, 2));
+        } else if (outcome.ok) {
+          console.log(`Saved ${outcome.saved_keys.join(', ') || '(unchanged)'} to .env (credentials_ready=${outcome.credentials_ready}).`);
+          if (outcome.verification_detail) console.log(`  verified: ${outcome.verification_detail}`);
+        } else {
+          console.log(`Secret form closed without saving (status=${outcome.status}).`);
+        }
+        if (!outcome.ok) process.exitCode = 1;
+        return;
+      }
+
+      if (String(source).trim().toLowerCase() === 'custom') {
+        const keys = (options.key ?? []).map((k) => String(k).trim()).filter(Boolean);
+        if (keys.length === 0) {
+          throw new Error("Source 'custom' requires --key <ENV_KEY> (or use --web).");
+        }
+        const envPath = resolve(repoRoot, '.env');
+        const env = parseEnvFile(envPath);
+        const missing = keys.filter((k) => !env[k]);
+        const payload = {
+          ok: true,
+          source: 'custom',
+          env_path: envPath,
+          credentials_ready: missing.length === 0,
+          present_env_keys: keys.filter((k) => Boolean(env[k])),
+          missing_env_keys: missing,
+          web_command: `./hey connector secret custom ${keys.map((k) => `--key ${k}`).join(' ')} --web`,
+        };
+        if (options.json) {
+          console.log(JSON.stringify(payload, null, 2));
+        } else {
+          console.log(`Custom secret keys credentials_ready=${payload.credentials_ready} (missing: ${missing.join(', ') || 'none'})`);
+        }
+        return;
+      }
+
       const checkResult = prepareConnectorSecretSlots(repoRoot, source);
 
       if (options.check || options.json || !input.isTTY) {
@@ -3635,7 +3714,7 @@ connectorCmd
         }
         if (checkResult.missing_env_keys.length > 0) {
           console.log(`  missing: ${checkResult.missing_env_keys.join(', ')}`);
-          console.log(`  run '${checkResult.tty_command}' in an interactive terminal or fill ${checkResult.env_path}`);
+          console.log(`  run '${checkResult.web_command}' (browser) or '${checkResult.tty_command}' (terminal)`);
         }
         return;
       }

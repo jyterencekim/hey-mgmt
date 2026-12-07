@@ -46,7 +46,7 @@ Every artifact requires `id`, `type`, `title`, `created_at`, `updated_at`, `stat
 ./hey question <log|list|show|curate|promote|weekly>              # human question ledger
 ./hey tacit <capture|list|show|promote|evaluate|mine|weekly>      # tacit standard & taste loop
 ./hey work <candidates|claim --next|complete --task ID|fail --task ID --reason "..."|status|runs>
-./hey setup <status|wizard --next-only|rehome|apply> · ./hey connector <status|secret|configure|test> · ./hey upgrade [--from-upstream]
+./hey setup <status|wizard --next-only|rehome|apply> · ./hey connector <status|secret --web|configure|test> · ./hey upgrade [--from-upstream]
 ```
 
 ## Notifications & Domain Routing
