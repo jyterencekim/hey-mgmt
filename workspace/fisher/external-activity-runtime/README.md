@@ -1,6 +1,6 @@
 # External Activity Runtime
 
-> **Note:** Collector libraries in this directory power both **laptop-only execution** (`./hey activity poll <source>`, `./hey cron render`) and **optional shared runners** (GitHub Actions, Linux VM cron, or Hermes). See [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](../../../docs/EXTERNAL_ACTIVITY_RUNTIME.md) and [`docs/recipes/README.md`](../../../docs/recipes/README.md).
+> **Note:** Collector libraries in this directory power both **laptop-only execution** (`./hey activity poll <source>`, `./hey cron render`) and **optional always-on AI agent hosts** (such as the built-in Hermes adapter). See [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](../../../docs/EXTERNAL_ACTIVITY_RUNTIME.md) and [`docs/recipes/README.md`](../../../docs/recipes/README.md).
 
 Collector libraries used by the `hey activity poll <source>` CLI command.
 
@@ -58,9 +58,9 @@ action block in the original threaded message and adds a `white_check_mark`
 reaction. A failed/forbidden Ack leaves Slack untouched; an update or reaction
 failure is reported ephemerally without rolling back the already-completed inbox
 operation. The bot needs Slack `reactions:write` permission to add the emoji.
-Return the command's `text` as an ephemeral Slack response. For full shared-runner
+Return the command's `text` as an ephemeral Slack response. For full shared-host
 setup and Hermes `cron` examples, see
-[`docs/recipes/hermes-shared-runner-advanced.md`](../../../docs/recipes/hermes-shared-runner-advanced.md).
+[`docs/recipes/hermes-advanced.md`](../../../docs/recipes/hermes-advanced.md).
 
 ## Local Testing
 

@@ -1,6 +1,6 @@
 # Ceremony Crons (Optional Scheduled Pipeline)
 
-Reference runbook for running scheduled ceremony jobs (`loop digest`, `log scaffold`, `iteration prepackage`, `initiative alert`) via your AI agent scheduler (`./hey cron render --job all --json`) or an optional team shared runner (CI cron, Linux VM, container).
+Reference runbook for running scheduled ceremony jobs (`loop digest`, `log scaffold`, `iteration prepackage`, `initiative alert`) via your desktop AI agent scheduler (`./hey cron render --job all --json`) or an optional always-on AI agent host (see [`docs/recipes/hermes-advanced.md`](../../docs/recipes/hermes-advanced.md)).
 
 ## Boundary
 

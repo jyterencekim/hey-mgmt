@@ -16,9 +16,9 @@ This document describes the architecture of the built-in external activity colle
 | Observations | AI reflection (second pass) | `workspace/fisher/observations/{YYYY-MM-DD}.md` | Delete noise |
 | Team knowledge | AI auto-promotion | `workspace/fisher/knowledge/{YYYY-MM}.jsonl` + `content/` artifacts | Revoke bad promotions |
 
-## Optional Shared Runner / Custom Chat Integration
+## Optional Shared AI Agent Host Integration
 
-Teams that choose to run an always-on Linux VM, container, CI cron, or custom Slack/Discord/Teams bot can invoke:
+Teams that choose to run an always-on AI agent host (such as the built-in Hermes adapter; see [`docs/recipes/README.md`](../../docs/recipes/README.md)) can invoke:
 - `./hey activity poll <source>` + `prepare-candidates` + `finalize-reflections`
 - `./hey search "<query>" --include-knowledge`
 - `./hey activity auto-compact-knowledge`

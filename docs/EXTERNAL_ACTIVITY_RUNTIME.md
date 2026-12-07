@@ -53,21 +53,21 @@ If multiple team members work on laptops without a shared 24/7 host, avoid havin
 - **Option A (Recommended for mixed teams):** Each member enables `--mode agent-mcp` for their own relevant feeds and pushes to their own `workspace/$MEMBER/`.
 - **Option B (Single designated poller):** Designate **one** member's desk to run `activity-sync` in `api-token` mode for shared channels/spaces and push to `main`; teammates receive updates via `git pull --rebase`.
 
-### Topology 3 — Optional 24/7 Shared Runner or Custom Chat Bot (Bring Your Own Runtime)
+### Topology 3 — Optional 24/7 Shared AI Agent Host (Bring Your Own Runtime)
 
-Teams running their own always-on runner (cloud VM, container, CI cron, or custom Slack/Discord/Teams bot) can wire it to the standard `./hey` CLI surface:
+Because external ingestion relies on an **LLM agent turn** (`./hey activity prepare-candidates` → 2-pass LLM `classify` + `reflect` → `./hey activity finalize-reflections`), a 24/7 shared runner MUST be an AI agent host (such as the built-in Hermes adapter):
 
 | Responsibility | Owner |
 | --- | --- |
-| Scheduled polling / candidate prep / finalize | Team's shared runner (`./hey activity poll`, `prepare-candidates`, `finalize-reflections`) |
-| Optional chat Q&A or digest delivery | Team's own chat bot or webhook calling `./hey search --include-knowledge` / `./hey loop digest` |
+| Scheduled polling + LLM classification & reflection | Team's shared AI agent host (`./hey activity poll`, `prepare-candidates`, `finalize-reflections`) |
+| Optional chat Q&A or digest delivery | Team's own chat bot calling `./hey search --include-knowledge` / `./hey loop digest` |
 | Canonical mutations | `node scripts/hey.mjs activity *` |
 
-#### Shared Runner Recipes (Basic vs. Advanced)
+#### Shared AI Agent Host Recipes (Basic vs. Advanced)
 
 - [`docs/recipes/README.md`](recipes/README.md) — Overview and selection table
-- **Basic:** [`docs/recipes/shared-runner-basic.md`](recipes/shared-runner-basic.md) — Stateless scheduled sync via GitHub Actions or Linux VM/container cron (zero bot gateways)
-- **Advanced:** [`docs/recipes/hermes-shared-runner-advanced.md`](recipes/hermes-shared-runner-advanced.md) — 24/7 conversational Slack bot, interactive inbox buttons, and scheduled AI reflection using `hey-mgmt`'s built-in Hermes adapter
+- **Basic:** [`docs/recipes/hermes-basic.md`](recipes/hermes-basic.md) — 24/7 LLM activity collection, 2-pass knowledge reflection & compaction, and basic Slack search Q&A via the built-in Hermes adapter
+- **Advanced:** [`docs/recipes/hermes-advanced.md`](recipes/hermes-advanced.md) — Interactive Slack inbox buttons (`Ack`/`Discard`), DM vs. channel write-safety governance, opt-in ceremony scaffolds, and SSH/Tailscale operator access
 
 #### Scheduled maintenance (shared runner)
 

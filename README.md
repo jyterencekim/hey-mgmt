@@ -85,7 +85,7 @@ pnpm install
 `hey-mgmt` works **without** any always-on server:
 - **Zero-Scheduler (Session-Start Catch-Up):** Opening your daily desk automatically checks `./hey connector status --json` and catches up any stale connector (within the 7-day lookback window).
 - **Laptop Agent-Managed Cron:** Register `./hey cron render --job all --json` inside your AI agent's native scheduler (Antigravity, Claude, Codex) — no OS `launchd`/`crontab` required. For multi-member teams without a shared runner, either use per-member `agent-mcp` mode or designate one member's desk for shared `api-token` polling.
-- **Optional Shared Runner / Custom Chat Integration:** Teams that want continuous background polling or custom chat-bot Q&A (Slack, Discord, Teams, etc.) can run `./hey activity` and `./hey cron` on any CI runner, cloud VM, or container. See [`docs/ONBOARDING.md`](docs/ONBOARDING.md) and [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](docs/EXTERNAL_ACTIVITY_RUNTIME.md).
+- **Optional Shared AI Agent Host:** Teams that want 24/7 LLM activity classification/reflection or custom chat-bot Q&A (Slack, Discord, Teams, etc.) can run an always-on AI agent host. See [`docs/ONBOARDING.md`](docs/ONBOARDING.md) and [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](docs/EXTERNAL_ACTIVITY_RUNTIME.md).
 
 ### 5. Working in Another Repo? (Cross-Repo Bridge)
 

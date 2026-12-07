@@ -149,7 +149,7 @@ You do **not** need an always-on server:
    ./hey cron render --job all --member $MEMBER --json
    ```
    `./hey cron preflight` prevents duplicate runs across laptop sleep. For multi-member teams without a shared runner, either have each member use `agent-mcp` mode or designate **one** member's desk to run `api-token` polling for shared channels/spaces.
-3. **Optional Shared Runner / Custom Bot (Bring Your Own Runtime):** Teams that want continuous background polling or custom chat-bot integration (Slack, Discord, Teams, etc.) can run `./hey activity` and `./hey cron` on any Linux VM, GitHub Actions workflow, or container. See [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md).
+3. **Optional Shared AI Agent Host (Bring Your Own Runtime):** Teams that want continuous 24/7 LLM classification, knowledge reflection, or custom chat-bot Q&A can run an always-on AI agent host. See [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md).
 
 ---
 

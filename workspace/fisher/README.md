@@ -2,7 +2,7 @@
 
 `workspace/fisher/` is the built-in external activity collector and background-pipeline workspace (`role: agent-runtime` in `content/vocab/members.yml`).
 
-> **Teams Operate Differently:** Teams without a dedicated server run external ingestion and daily routines directly from member laptops using `./hey connector`, `./hey activity poll <source>`, and `./hey cron render` (see [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](../../docs/EXTERNAL_ACTIVITY_RUNTIME.md)). Teams that run their own shared server, CI runner, or custom chat bot can wire it to the same `./hey` commands.
+> **Teams Operate Differently:** Teams without a dedicated server run external ingestion and daily routines directly from member laptops using `./hey connector`, `./hey activity poll <source>`, and `./hey cron render` (see [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](../../docs/EXTERNAL_ACTIVITY_RUNTIME.md)). Teams that run an always-on AI agent host (such as the built-in Hermes adapter) can wire it to the same `./hey` commands.
 
 ## Runtime Surface
 

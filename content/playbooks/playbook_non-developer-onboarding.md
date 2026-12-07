@@ -50,8 +50,8 @@ During setup, the agent checks `git`, `node`, `pnpm`, and `gh`, installs missing
    Keep the `Documents/<team>-mgmt` window open like a dedicated work assistant chat room and talk naturally (*"출근했어"*, *"방금 회의 내용 정리해줘"*, *"퇴근할게"*).
 2. **Pattern B — Folder-Free Global Routing (`./hey setup global-link --apply`):**
    During Stage 4 (or anytime via `./hey setup global-link --apply`), the agent writes a `<!-- hey-mgmt:global-desk:start -->` pointer block into the member's global AI instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.agents/AGENTS.md`). Afterwards, opening the AI app from `~` or `Desktop` still routes daily work, tasks, and meeting notes straight to `hey-mgmt`.
-3. **Pattern C — Local Web Board or Team-Specific Chat/Runner Integration:**
-   Members or external collaborators who prefer a visual UI over an AI chat window can use the built-in **Web Board** (`pnpm dev` → `http://localhost:4321`) for Kanban, roadmaps, and document editing. Teams that operate their own shared server, CI workflow, or custom chat bot (Slack, Discord, Microsoft Teams, webhooks) can connect those workflows to `./hey` commands (see [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](../../docs/EXTERNAL_ACTIVITY_RUNTIME.md)).
+3. **Pattern C — Local Web Board or Shared AI Agent / Chat Integration:**
+   Members or external collaborators who prefer a visual UI over an AI chat window can use the built-in **Web Board** (`pnpm dev` → `http://localhost:4321`) for Kanban, roadmaps, and document editing. Teams that operate their own always-on AI agent host or team chat bot (Slack, Discord, Microsoft Teams) can connect those workflows to `./hey` commands (see [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](../../docs/EXTERNAL_ACTIVITY_RUNTIME.md)).
 
 ## 4. Ready-to-Send Teammate Invitation Template (For Team Leads)
 
