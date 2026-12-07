@@ -28,15 +28,15 @@ Open your AI agent in the repository root and paste (or simply say *"set up my d
 
 Or drive the same deterministic CLI directly:
 
-- **Starting a brand-new team or personal desk (`init`):** Use `--prune-starters` to reassign starter artifacts and remove `alice`/`bob` sample workspaces:
+- **Starting a brand-new team or personal desk (`init`):** Use `--prune-starters` to reassign starter artifacts and remove `alice`/`bob` sample workspaces, `--tz` to set `TZ` in `.env`, and `--sync-repos-vocab` to sync discovered sibling repos into `content/vocab/repos.yml`:
   ```bash
   ./hey setup status --json
-  ./hey setup apply --mode init --member <you> --lang en --tone balanced --areas "Product,Core,App,Infra,Team" --prune-starters --json
+  ./hey setup apply --mode init --member <you> --lang en --tone balanced --tz "Asia/Seoul" --areas "Product,Core,App,Infra,Team" --prune-starters --sync-repos-vocab --json
   ```
 - **Joining an existing team repository (`join`):**
   ```bash
   ./hey setup status --json
-  ./hey setup apply --mode join --member <you> --lang en --tone balanced --json
+  ./hey setup apply --mode join --member <you> --lang en --tone balanced --tz "Asia/Seoul" --json
   ```
 
 This safely updates `.env` (preserving existing secrets), registers your member entry in `content/vocab/members.yml`, scaffolds `workspace/$MEMBER/`, scans sibling git clones for `workspace/$MEMBER/repos.yml`, configures `.githooks/` (`pre-commit` validation), builds indexes + SQLite catalog + Knowledge Graph, and runs `./hey validate`.
@@ -72,10 +72,16 @@ Link **GitHub**, **Slack**, **Google Drive**, **Notion**, **Gmail**, or **Conflu
   --set-env ATLASSIAN_EMAIL=you@company.com \
   --set-env ATLASSIAN_API_TOKEN=your-token \
   --set-env ATLASSIAN_BASE_URL=https://your-domain.atlassian.net
-./hey connector test confluence --json
+# Example B3: Gmail via OAuth
+./hey connector configure gmail --mode api-token --set-env GMAIL_CLIENT_ID=... --set-env GMAIL_CLIENT_SECRET=...
+./hey connector gmail oauth-url --json
+./hey connector gmail oauth-exchange --code "<auth-code>" --json
+./hey connector test gmail --json
 ```
 
 If a member's Slack user ID or Confluence display name differs from their `members.yml` slug, add `slack_user_id` or `confluence_names` under `members.<id>` in [`workspace/fisher/config/external-activity.yml`](../workspace/fisher/config/external-activity.yml). Full details for all 6 sources live in [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md).
+
+Note: `hey-mgmt` uses local-only git sync (`git pull --rebase` / `git push`) and a self-contained Knowledge Graph v3.1 (`./hey graph build` / `./hey kg search`), plus passive `./hey where` (`## Plan` compass), `./hey question`, `./hey tacit`, and `./hey inbox flag-gap`.
 
 ---
 

@@ -49,12 +49,16 @@ Use this when no host MCP exists or headless CLI polling is preferred:
   1. Guide user to create a Google Cloud Service Account JSON key (Drive API + Docs/Sheets/Slides APIs enabled) and share target Drive folders with that `client_email` as **Viewer** (no Workspace domain-wide delegation required for shared folders).
   2. Accept the JSON file path and folder URL(s), then run `./hey connector configure drive --mode api-token --folders "<url-or-id>" --set-env GOOGLE_SERVICE_ACCOUNT_JSON_PATH="<path>"` (the CLI extracts folder IDs automatically).
   3. Run `./hey connector discover drive --json` and `./hey connector test drive --json`.
-- **Notion / Gmail:**
-  1. Configure token/OAuth credentials via `--set-env` (`NOTION_TOKEN` or `GMAIL_*`), run `discover` where supported (`notion`), set targets (`--databases`, `--query`), and run `./hey connector test <source>`.
+- **Notion:**
+  1. Configure `NOTION_TOKEN` via `--set-env`, run `./hey connector discover notion --json`, set target `--databases`, and run `./hey connector test notion --json`.
+- **Gmail:**
+  1. Set `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET` via `./hey connector configure gmail --mode api-token --set-env GMAIL_CLIENT_ID=... --set-env GMAIL_CLIENT_SECRET=...`.
+  2. Generate the consent URL with `./hey connector gmail oauth-url --json`, have the user authorize in their browser, then exchange the code with `./hey connector gmail oauth-exchange --code "<auth-code>" --json` (which stores `GMAIL_REFRESH_TOKEN` in `.env`).
+  3. Set optional `--query` and verify with `./hey connector test gmail --json`.
 
 ## 3. Multi-Member Coordination Without a Dedicated Host
 
-When no always-on Hermes host (`Fisher`) is running, avoid having multiple laptops poll the same shared Slack channels or Confluence spaces in `api-token` mode simultaneously:
+When an always-on host (`Fisher`) is running (`execution_owner: "shared-host"`, `local_runnable: false`), personal desks skip polling those shared-host sources locally and pull them via Git instead. When no always-on host is running, avoid having multiple laptops poll the same shared Slack channels or Confluence spaces in `api-token` mode simultaneously:
 - Prefer **per-member `agent-mcp`** for individual feeds, OR
 - Designate **one** member's desk to run `api-token` polling for shared channels/spaces and push to `main` while teammates pull via Git.
 
@@ -67,5 +71,5 @@ Do **NOT** edit macOS `launchd` plists or system `crontab` for member desks. Ins
    ./hey cron render --job all --member $MEMBER --json
    ```
 2. Inspect the current AI agent runtime's scheduling capability:
-   - **If the host agent has a scheduling tool/skill** (e.g., Antigravity `automation` skill/`/automation`, Claude Scheduled Tasks/`CronCreate`, Hermes `cron`): ask the user which jobs (`activity-sync`, `desk-morning-prep`, `desk-evening-scaffold`) and cadence they want, then create the native scheduled jobs using `cron_with_tz` / `cron`, `cwd`, and `prompt`.
+   - **If the host agent has a scheduling tool/skill** (e.g., Antigravity `automation` skill/`/automation`, Claude Scheduled Tasks/`CronCreate`, Hermes `cron`): ask the user which jobs (`activity-sync`, `desk-morning-prep`, `desk-midday-compass`, `desk-evening-scaffold`) and cadence they want, then create the native scheduled jobs using `cron_with_tz` / `cron`, `cwd`, and `prompt`.
    - **If the host agent configures automations via UI** (e.g., Codex App Automations): output a clean copy-paste card per job containing `[Job Name | Working Directory (cwd) | Schedule (cron_with_tz) | Stateless Prompt]`, then offer to run step 2+ of `activity-sync` once right now as a live smoke test.

@@ -2015,6 +2015,54 @@ inbox
   });
 
 inbox
+  .command('flag-gap')
+  .description('Flag stale, missing, or drifted team knowledge/skills for Fisher or domain-owner curation')
+  .option('--from <member>', 'Sender member name (defaults to $MEMBER from .env)')
+  .option('--to <member>', 'Curator recipient (defaults to fisher)', 'fisher')
+  .requiredOption('--title <title>', 'Short gap summary')
+  .requiredOption('--kind <kind>', 'Gap kind (stale-doc, missing-rule, schema-drift, skill-fix)')
+  .requiredOption('--target <target>', 'Target artifact ID, repo-relative path, or skill name')
+  .requiredOption('--observed <text>', 'Sanitized factual mismatch or missing rule (no raw private prompts)')
+  .option('--suggested <text>', 'Proposed wording or fix')
+  .option('--evidence <ref>', 'Supporting file:line, commit hash, endpoint, or command')
+  .option('--task-ref <taskId>', 'Related task ID')
+  .option('--task <taskId>', 'Alias for --task-ref')
+  .option('--reply', 'Request an inbox reply receipt when Fisher completes curation')
+  .action(async (options) => {
+    const { flagKnowledgeGap } = await import('./lib/inbox.mjs');
+    const sender = options.from || process.env.MEMBER;
+    if (!sender) {
+      console.error('error: --from <member> is required when MEMBER is not set in .env');
+      process.exitCode = 1;
+      return;
+    }
+    const result = flagKnowledgeGap({
+      repoRoot,
+      from: sender,
+      to: options.to,
+      title: options.title,
+      kind: options.kind,
+      target: options.target,
+      observed: options.observed,
+      suggested: options.suggested ?? null,
+      evidence: options.evidence ?? null,
+      taskRef: options.taskRef ?? options.task ?? null,
+      reply: Boolean(options.reply),
+    });
+
+    console.log(JSON.stringify({
+      flagged: true,
+      id: result.item.id,
+      from: sender,
+      to: options.to,
+      kind: options.kind,
+      target: options.target,
+      ...(options.to === 'fisher' ? { cmd: 'curate-knowledge' } : {}),
+      path: result.path.replace(`${repoRoot}/`, ''),
+    }, null, 2));
+  });
+
+inbox
   .command('promote')
   .description('Promote an inbox item into a structured artifact')
   .requiredOption('--workspace <member>', 'Source workspace member')
@@ -3295,7 +3343,7 @@ cronCmd
 cronCmd
   .command('render')
   .description('Render stateless schedule + prompt for your AI agent scheduler (no OS launchd/crontab)')
-  .option('--job <id>', 'Job id (activity-sync | desk-morning-prep | desk-evening-scaffold | all)', 'all')
+  .option('--job <id>', 'Job id (activity-sync | desk-morning-prep | desk-midday-compass | desk-evening-scaffold | all)', 'all')
   .option('--member <member>', 'Member override')
   .option('--tz <iana>', 'IANA timezone (e.g. Asia/Seoul)')
   .option('--schedule <cron>', '5-field cron schedule override (single job)')
@@ -3373,19 +3421,140 @@ cronCmd
     }
   });
 
+const collectPlanArg = (val, prev = []) => [...prev, val];
+
 program
   .command('where')
-  .description('Show bounded-breadth focus slots, structural MAP, DFS traversal PATH, and drift status')
+  .description('Show one-line turn summary + daily log snap, manage ## Plan anchors, or inspect bounded-breadth focus MAP/PATH')
   .option('--member <member>', 'Member name (defaults to $MEMBER)')
   .option('--plane <plane>', 'Plane: work | inbox')
   .option('--breadth <n>', 'Override bounded breadth (1..8)')
   .option('--today <date>', 'Override today (YYYY-MM-DD)')
+  .option('--now <iso>', 'Override current timestamp (ISO 8601) for deterministic testing')
   .option('--both-planes', 'Return both work and inbox planes (JSON)')
+  .option('--tree', 'Render concise, human-readable Markdown bullet-point focus summary for explicit Where-Am-I inspection')
+  .option('--current <label>', 'Short active work label for this turn in --tree output')
+  .option('--task <taskId>', 'Active task ID for timeline/anchor alignment tracking')
+  .option('--cause <text>', 'Cause & purpose for one-line turn summary and daily log snap')
+  .option('--result <text>', 'Result & effect for one-line turn summary and daily log snap')
+  .option('--summary <text>', 'Pre-formatted one-line turn summary (alternative to --cause / --result)')
+  .option('--off-spine', 'Mark --current as an off-spine side thread in --tree output')
+  .option('--off-plan', 'Explicitly mark this turn as outside today/weekly plan anchors')
+  .option('--plan-add <item>', 'Append a `- [ ]` anchor item (task ID or text) to today\'s ## Plan (repeatable)', collectPlanArg, [])
+  .option('--plan-replace <item>', 'Replace open `- [ ]` items in today\'s ## Plan while keeping `- [x]` items (repeatable)', collectPlanArg, [])
+  .option('--plan-done <match>', 'Check off matching `- [ ]` item in today\'s ## Plan as `- [x]` (repeatable)', collectPlanArg, [])
+  .option('--snooze-compass', 'Snooze timeline compass reminders for the rest of today')
+  .option('--no-compass', 'Skip timeline compass evaluation on this call')
+  .option('--lang <lang>', 'Language for summary/--tree output: ko | en (defaults to $LANGUAGE or en)')
+  .option('--snap', 'Record one-line summary or conversation location under ## Log in workspace/<member>/logs/YYYY-MM-DD.md')
+  .option('--no-snap', 'Skip automatic daily log snap when summary flags or --tree --current are used')
+  .option('--repo <name>', 'Optional repository name to record in the daily log snap entry')
+  .option('--session <ref>', 'Optional conversation/session ref to record in the daily log snap entry')
   .option('--json', 'Output JSON')
-  .action((options) => {
+  .action(async (options) => {
     try {
       const member = options.member ?? process.env.MEMBER;
       if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+
+      const {
+        appendWhereAmISnapLog,
+        buildFocusSwitchPrompt,
+        countRecentOffSpineSnaps,
+        formatTurnSummaryBlock,
+        formatTurnSummaryLine,
+        formatWhereAmITree,
+      } = await import('./lib/focus-locus.mjs');
+      const { evaluateTurnCompass, mutateDailyPlan } = await import('./lib/timeline-compass.mjs');
+
+      const lang = options.lang ?? process.env.LANGUAGE ?? 'en';
+      const hasSummary = Boolean(options.summary || options.cause || options.result);
+      const planAdd = options.planAdd ?? [];
+      const planReplace = options.planReplace ?? [];
+      const planDone = options.planDone ?? [];
+      const hasPlanMutation = planAdd.length > 0 || planReplace.length > 0 || planDone.length > 0;
+
+      if ((hasSummary || hasPlanMutation || options.snoozeCompass) && !options.tree && !options.bothPlanes) {
+        let planMutation = null;
+        if (hasPlanMutation) {
+          if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+          planMutation = mutateDailyPlan(repoRoot, {
+            member,
+            today: options.today ?? null,
+            add: planAdd,
+            replace: planReplace,
+            done: planDone,
+          });
+        }
+
+        const shouldSnap = hasSummary && options.snap !== false;
+        const snapResult = shouldSnap
+          ? appendWhereAmISnapLog(repoRoot, null, {
+              member,
+              summary: options.summary ?? null,
+              cause: options.cause ?? null,
+              result: options.result ?? null,
+              lang,
+              repo: options.repo ?? null,
+              session: options.session ?? null,
+              today: options.today ?? null,
+              now: options.now ?? null,
+            })
+          : null;
+
+        let compass = null;
+        if (options.compass !== false && (shouldSnap || hasPlanMutation || options.snoozeCompass)) {
+          if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+          compass = evaluateTurnCompass(repoRoot, {
+            member,
+            today: options.today ?? null,
+            now: options.now ?? null,
+            lang,
+            task: options.task ?? null,
+            cause: options.cause ?? null,
+            result: options.result ?? null,
+            summary: options.summary ?? null,
+            offPlan: Boolean(options.offPlan || options.offSpine),
+            snooze: Boolean(options.snoozeCompass),
+            planJustCompleted: Boolean(planMutation?.changed && planDone.length > 0),
+            planJustUpdated: Boolean(planMutation?.changed && (planAdd.length > 0 || planReplace.length > 0)),
+          });
+        }
+
+        const summaryLine = formatTurnSummaryLine({
+          summary: options.summary ?? null,
+          cause: options.cause ?? null,
+          result: options.result ?? null,
+          lang,
+        });
+        const formatted = formatTurnSummaryBlock({
+          summary: options.summary ?? null,
+          cause: options.cause ?? null,
+          result: options.result ?? null,
+          lang,
+        });
+        if (options.json) {
+          console.log(
+            JSON.stringify(
+              {
+                member,
+                lang,
+                summary: summaryLine,
+                formatted,
+                snap: snapResult,
+                ...(planMutation ? { plan: planMutation } : {}),
+                ...(compass ? { compass } : {}),
+              },
+              null,
+              2
+            )
+          );
+        } else {
+          const outLines = [compass?.compass_line, formatted].filter(Boolean);
+          console.log(outLines.join('\n\n'));
+        }
+        return;
+      }
+
       if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
 
       if (options.bothPlanes) {
@@ -3404,7 +3573,52 @@ program
         breadth: options.breadth ?? null,
         today: options.today ?? null,
       });
-      console.log(options.json ? JSON.stringify(view, null, 2) : formatWhereAmI(view));
+      const shouldSnap = options.snap === true || (options.snap !== false && Boolean(hasSummary || (options.tree && options.current)));
+      if (shouldSnap) {
+        appendWhereAmISnapLog(repoRoot, view, {
+          member,
+          current: options.current ?? null,
+          summary: options.summary ?? null,
+          cause: options.cause ?? null,
+          result: options.result ?? null,
+          offSpine: Boolean(options.offSpine),
+          lang,
+          repo: options.repo ?? null,
+          session: options.session ?? null,
+          today: options.today ?? null,
+        });
+      }
+      const snapStats = countRecentOffSpineSnaps(repoRoot, member, {
+        today: view.today,
+        includeCurrentOffSpine: !shouldSnap && Boolean(options.offSpine),
+      });
+      const switchPrompt = buildFocusSwitchPrompt(view, {
+        offSpine: Boolean(options.offSpine),
+        offSpineStreak: snapStats.streak,
+        lang,
+      });
+      const jsonView = options.json
+        ? {
+            ...view,
+            off_spine_streak: snapStats.streak,
+            ...(switchPrompt ? { switch_prompt: switchPrompt } : {}),
+          }
+        : null;
+      const output = options.json
+        ? JSON.stringify(jsonView, null, 2)
+        : options.tree
+          ? formatWhereAmITree(view, {
+              current: options.current ?? null,
+              offSpine: Boolean(options.offSpine),
+              lang,
+              offSpineStreak: snapStats.streak,
+              switchPrompt,
+            })
+          : formatWhereAmI(view, {
+              offSpine: Boolean(options.offSpine),
+              offSpineStreak: snapStats.streak,
+            });
+      console.log(output);
     } catch (err) {
       console.error(JSON.stringify({ error: err.message }));
       process.exitCode = 1;
@@ -3797,6 +4011,514 @@ focusCmd
           ? JSON.stringify(result, null, 2)
           : `${result.member}: work=${result.work}, inbox=${result.inbox}`
       );
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+const questionCmd = program
+  .command('question')
+  .alias('questions')
+  .description('Human question & upstream context ledger (passive capture + weekly ritual)');
+
+questionCmd
+  .command('log')
+  .alias('add')
+  .alias('capture')
+  .description('Record a substantive human question and its upstream background context')
+  .requiredOption('-q, --question <text>', 'The human question asked')
+  .requiredOption('-b, --background <text>', 'Upstream context: what prompted asking this question now')
+  .option('-k, --kind <kind>', 'Question kind (why | premise | tradeoff | counterfactual | architecture | risk | priority)', 'why')
+  .option('--origin <text>', 'Concise upstream origin phrase or theme')
+  .option('--locus <id>', 'Active task/initiative/artifact ID in focus (pass "none" to skip auto-inference)')
+  .option('--no-locus', 'Disable automatic focus locus attachment')
+  .option('--off-spine', 'Mark question as raised outside current focus spine (skips auto-locus binding)')
+  .option('--ref <id>', 'Referenced artifact ID (repeatable)', collect, [])
+  .option('--led-to <id>', 'Downstream artifact ID spawned by this question (repeatable)', collect, [])
+  .option('--outcome <text>', 'Brief synthesis of what this question uncovered or changed')
+  .option('--star', 'Star this question as a weekly upstream highlight')
+  .option('--starred <bool>', 'Set starred status (true | false)')
+  .option('--source <source>', 'Capture source (agent-passive | cli | ritual | board)', 'cli')
+  .option('--member <member>', 'Member who asked the question (defaults to $MEMBER)')
+  .option('--consent', 'Explicit authorization when the member has #prompt-privacy enabled in profile.md')
+  .option('--asked-at <iso>', 'Override timestamp (ISO 8601 or YYYY-MM-DD)')
+  .option('--json', 'Output JSON')
+  .action(async (options) => {
+    try {
+      const { logQuestion } = await import('./lib/questions.mjs');
+      const member = options.member ?? process.env.MEMBER;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      const starred =
+        options.starred !== undefined
+          ? String(options.starred).toLowerCase() === 'true'
+          : Boolean(options.star);
+      const res = logQuestion(repoRoot, {
+        member,
+        question: options.question,
+        background: options.background,
+        kind: options.kind,
+        origin: options.origin ?? null,
+        locus: options.locus === false ? 'none' : (options.locus ?? null),
+        refs: options.ref ?? [],
+        ledTo: options.ledTo ?? [],
+        outcome: options.outcome ?? null,
+        starred,
+        source: options.source,
+        consent: Boolean(options.consent),
+        offSpine: Boolean(options.offSpine),
+        ts: options.askedAt ?? null,
+      });
+      if (options.json) {
+        console.log(JSON.stringify(res, null, 2));
+      } else {
+        const tag = res.deduped ? 'Already logged (deduped within 24h)' : 'Logged upstream question';
+        console.log(`${tag}: ${res.question.id} (${res.question.member} · ${res.question.kind})`);
+        console.log(`  Q: ${res.question.question}`);
+        console.log(`  Background: ${res.question.background}`);
+      }
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+questionCmd
+  .command('list')
+  .alias('ls')
+  .description('List recorded questions for a member or across the team')
+  .option('--member <member>', 'Member name (defaults to $MEMBER unless --all-members)')
+  .option('--all-members', 'Include questions across all workspaces')
+  .option('--since <date>', 'Start date inclusive (YYYY-MM-DD)')
+  .option('--until <date>', 'End date inclusive (YYYY-MM-DD)')
+  .option('--starred', 'Only show starred questions')
+  .option('--status <status>', 'Filter status (open | answered | promoted | archived | all)')
+  .option('--kind <kind>', 'Filter kind (why | premise | tradeoff | counterfactual | architecture | risk | priority)')
+  .option('--limit <n>', 'Maximum items to return', '50')
+  .option('--json', 'Output JSON')
+  .action(async (options) => {
+    try {
+      const { formatQuestionsList, listQuestions } = await import('./lib/questions.mjs');
+      const member = options.allMembers ? null : (options.member ?? process.env.MEMBER);
+      if (!options.allMembers && !member) {
+        throw new Error('--member <member> or --all-members is required when MEMBER is not set in .env');
+      }
+      const items = listQuestions(repoRoot, {
+        member,
+        allMembers: Boolean(options.allMembers),
+        since: options.since ?? null,
+        until: options.until ?? null,
+        starredOnly: Boolean(options.starred),
+        status: options.status ?? null,
+        kind: options.kind ?? null,
+        limit: Number(options.limit),
+      });
+      console.log(options.json ? JSON.stringify(items, null, 2) : formatQuestionsList(items));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+questionCmd
+  .command('show <id>')
+  .description('Show a single recorded question by ID')
+  .option('--member <member>', 'Optional member hint')
+  .option('--json', 'Output JSON')
+  .action(async (id, options) => {
+    try {
+      const { findQuestionById, formatQuestionsList } = await import('./lib/questions.mjs');
+      const item = findQuestionById(repoRoot, id, options.member ?? process.env.MEMBER ?? null);
+      console.log(options.json ? JSON.stringify(item, null, 2) : formatQuestionsList([item]));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+questionCmd
+  .command('curate [id]')
+  .description('Curate a question during weekly ritual or from Board UI (star, origin, outcome, status, lineage)')
+  .option('--id <id>', 'Question ID (alternative to positional [id])')
+  .option('--member <member>', 'Optional member hint')
+  .option('--star', 'Mark as starred weekly highlight')
+  .option('--unstar', 'Remove starred highlight')
+  .option('--starred <bool>', 'Explicit boolean starred state (true | false)')
+  .option('--origin <text>', 'Set or update concise upstream origin label')
+  .option('--locus <id>', 'Set active locus artifact ID (or "none" to clear)')
+  .option('--kind <kind>', 'Update question kind (why | premise | tradeoff | counterfactual | architecture | risk | priority)')
+  .option('--question <text>', 'Refine question wording')
+  .option('--background <text>', 'Refine upstream background context')
+  .option('--outcome <text>', 'Record what asking this question uncovered or unlocked')
+  .option('--ref <id>', 'Add referenced artifact ID (repeatable)', collect, [])
+  .option('--led-to <id>', 'Add spawned artifact ID (repeatable)', collect, [])
+  .option('--status <status>', 'Set status (open | answered | promoted | archived)')
+  .option('--json', 'Output JSON')
+  .action(async (idArg, options) => {
+    try {
+      const { curateQuestion, formatQuestionsList } = await import('./lib/questions.mjs');
+      const targetId = idArg ?? options.id;
+      if (!targetId) throw new Error('Question ID is required (pass <id> or --id <id>)');
+      let starred;
+      if (options.starred !== undefined) {
+        starred = String(options.starred).toLowerCase() === 'true';
+      } else if (options.star) {
+        starred = true;
+      } else if (options.unstar) {
+        starred = false;
+      }
+      const res = curateQuestion(repoRoot, {
+        id: targetId,
+        member: options.member ?? process.env.MEMBER ?? null,
+        starred,
+        origin: options.origin,
+        locus: options.locus,
+        kind: options.kind,
+        question: options.question,
+        background: options.background,
+        outcome: options.outcome,
+        refs: options.ref?.length ? options.ref : undefined,
+        ledTo: options.ledTo?.length ? options.ledTo : undefined,
+        status: options.status,
+      });
+      console.log(options.json ? JSON.stringify(res, null, 2) : formatQuestionsList([res.question]));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+questionCmd
+  .command('promote [id]')
+  .description('Promote an upstream question into a canonical note, task, decision, playbook, or initiative')
+  .option('--id <id>', 'Question ID (alternative to positional [id])')
+  .option('--member <member>', 'Optional member hint')
+  .option('--type <type>', 'Target artifact type (note | task | decision | playbook | initiative)', 'note')
+  .option('--title <title>', 'Artifact title (defaults to question text)')
+  .option('--area <area>', 'Area from content/vocab/areas.yml')
+  .option('--owner <owner>', 'Artifact owner (defaults to question asker)')
+  .option('--priority <priority>', 'Priority (do | plan | routine | drop)')
+  .option('--iteration <week>', 'Iteration YYYY-WNN (for tasks)')
+  .option('--target-workspace <member>', 'Promote into workspace/<member>/ instead of shared content/')
+  .option('--field <pair>', 'Extra frontmatter key=val (repeatable)', collect, [])
+  .option('--json', 'Output JSON')
+  .action(async (idArg, options) => {
+    try {
+      const { promoteQuestion } = await import('./lib/questions.mjs');
+      const targetId = idArg ?? options.id;
+      if (!targetId) throw new Error('Question ID is required (pass <id> or --id <id>)');
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+      const extraFields = parseExtraFields(options.field ?? []);
+      if (options.area) extraFields.area = options.area;
+      if (options.owner) extraFields.owner = options.owner;
+      if (options.priority) extraFields.priority = options.priority;
+      if (options.iteration) extraFields.iteration = options.iteration;
+
+      const res = promoteQuestion(repoRoot, {
+        id: targetId,
+        member: options.member ?? process.env.MEMBER ?? null,
+        type: options.type,
+        title: options.title ?? null,
+        extraFields,
+        targetWorkspace: options.targetWorkspace ?? null,
+      });
+      if (options.json) {
+        console.log(JSON.stringify(res, null, 2));
+      } else {
+        console.log(`Promoted ${res.question.id} → ${res.artifact.id} (${res.artifact.path})`);
+      }
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+questionCmd
+  .command('weekly')
+  .alias('ritual')
+  .alias('digest')
+  .description('Generate weekly upstream question digest')
+  .option('--since <date>', 'Window start YYYY-MM-DD (defaults to until - 7 days)')
+  .option('--until <date>', 'Window end YYYY-MM-DD (defaults to today)')
+  .option('--today <date>', 'Reference date YYYY-MM-DD')
+  .option('--member <member>', 'Filter to a single member')
+  .option('--json', 'Output deterministic JSON')
+  .action(async (options) => {
+    try {
+      const { buildWeeklyQuestionsReport, formatWeeklyQuestionsReport } = await import('./lib/questions.mjs');
+      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
+      const report = buildWeeklyQuestionsReport(repoRoot, {
+        today: options.today ?? null,
+        since: options.since ?? null,
+        until: options.until ?? null,
+        member: options.member ?? null,
+      });
+      console.log(options.json ? JSON.stringify(report, null, 2) : formatWeeklyQuestionsReport(report));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+const tacitCmd = program
+  .command('tacit')
+  .alias('taste')
+  .description('Tacit instruction, standard, taste & skill feedback loop (capture -> distill -> propagate -> evaluate)');
+
+tacitCmd
+  .command('capture')
+  .alias('add')
+  .description('Capture a tacit pattern or reinforce an existing one (supports --drift)')
+  .option('-p, --pattern <text>', 'Concise statement of the instruction, standard, taste, or skill')
+  .option('-e, --evidence <text>', 'Concrete session quote, artifact, or correction context', '')
+  .option('-k, --kind <kind>', 'Tacit kind (instruction | standard | taste | skill)', 'taste')
+  .option('-l, --layer <layer>', 'Target layer (personal | know-how | team-standard)', 'personal')
+  .option('--severity <level>', 'Signal severity (low | normal | high)', 'normal')
+  .option('--ref <id>', 'Related artifact ID (repeatable)', collect, [])
+  .option('--watch <term>', 'Keyword for post-promotion drift pre-screening (repeatable)', collect, [])
+  .option('--source <source>', 'Capture source (agent-passive | transcript-mine | cli | ritual)', 'cli')
+  .option('--member <member>', 'Member whose tacit preference is captured (defaults to $MEMBER)')
+  .option('--consent', 'Explicit authorization when member has #prompt-privacy in profile.md')
+  .option('--drift', 'Mark as re-violation / drift against an already codified rule')
+  .option('--id <id>', 'Existing tacit ID to reinforce directly')
+  .option('--note <text>', 'Optional note on reinforcement or drift')
+  .option('--ts <iso>', 'Override timestamp (ISO 8601)')
+  .option('--json', 'Output JSON')
+  .action(async (options) => {
+    try {
+      const { captureTacit } = await import('./lib/tacit.mjs');
+      const member = options.member ?? process.env.MEMBER;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      const res = captureTacit(repoRoot, {
+        member,
+        pattern: options.pattern ?? '',
+        evidence: options.evidence ?? '',
+        kind: options.kind,
+        layer: options.layer,
+        severity: options.severity,
+        refs: options.ref ?? [],
+        watchTerms: options.watch ?? [],
+        source: options.source,
+        consent: Boolean(options.consent),
+        drift: Boolean(options.drift),
+        reinforceId: options.id ?? null,
+        note: options.note ?? null,
+        ts: options.ts ?? null,
+      });
+      if (options.json) {
+        console.log(JSON.stringify(res, null, 2));
+      } else {
+        const tag = res.deduped
+          ? 'Already captured (deduped within 24h)'
+          : res.reinforced
+            ? `Reinforced tacit pattern (x${res.item.occurrences}${res.item.drift_count ? `, drift:${res.item.drift_count}` : ''})`
+            : 'Captured tacit pattern';
+        console.log(`${tag}: ${res.item.id} (${res.item.member} · ${res.item.kind} · ${res.item.status})`);
+        console.log(`  Pattern: ${res.item.pattern}`);
+      }
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+tacitCmd
+  .command('list')
+  .alias('ls')
+  .description('List recorded tacit patterns for a member or across the team')
+  .option('--member <member>', 'Member name (defaults to $MEMBER unless --all-members)')
+  .option('--all-members', 'Include tacit patterns across all workspaces')
+  .option('--kind <kind>', 'Filter kind (instruction | standard | taste | skill)')
+  .option('--layer <layer>', 'Filter layer (personal | know-how | team-standard)')
+  .option('--status <status>', 'Filter status (captured | candidate | promoted | adopted | personal-only | rejected | archived | active | all)')
+  .option('--since <date>', 'Updated on or after YYYY-MM-DD')
+  .option('--limit <n>', 'Maximum items to return', '50')
+  .option('--json', 'Output JSON')
+  .action(async (options) => {
+    try {
+      const { formatTacitList, listTacit } = await import('./lib/tacit.mjs');
+      const member = options.allMembers ? null : (options.member ?? process.env.MEMBER);
+      if (!options.allMembers && !member) {
+        throw new Error('--member <member> or --all-members is required when MEMBER is not set in .env');
+      }
+      const items = listTacit(repoRoot, {
+        member,
+        allMembers: Boolean(options.allMembers),
+        kind: options.kind ?? null,
+        layer: options.layer ?? null,
+        status: options.status ?? null,
+        since: options.since ?? null,
+        limit: Number(options.limit),
+      });
+      console.log(options.json ? JSON.stringify(items, null, 2) : formatTacitList(items));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+tacitCmd
+  .command('show <id>')
+  .description('Show a single tacit pattern by ID')
+  .option('--member <member>', 'Optional member hint')
+  .option('--json', 'Output JSON')
+  .action(async (id, options) => {
+    try {
+      const { findTacitById, formatTacitList } = await import('./lib/tacit.mjs');
+      const item = findTacitById(repoRoot, id, options.member ?? process.env.MEMBER ?? null);
+      console.log(options.json ? JSON.stringify(item, null, 2) : formatTacitList([item]));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+tacitCmd
+  .command('promote [id]')
+  .description('Promote a tacit pattern to a rule, skill, or proposed team ADR')
+  .option('--id <id>', 'Tacit ID (alternative to positional [id])')
+  .option('--member <member>', 'Optional member hint')
+  .option('--layer <layer>', 'Target layer (personal | know-how | team-standard)', 'know-how')
+  .option('--target <ref>', 'Target path or artifact ID (e.g. .agents/skills/foo/SKILL.md)')
+  .option('--graduation <kind>', 'Graduation target (rule | skill | adr | deterministic-guard)')
+  .option('--watch <term>', 'Keyword for post-promotion drift pre-screening (repeatable)', collect, [])
+  .option('--scaffold-decision', 'Scaffold a proposed ADR decision_* when promoting to team-standard')
+  .option('--area <area>', 'Area from content/vocab/areas.yml when scaffolding a decision', 'Team')
+  .option('--ref <id>', 'Additional related artifact ID (repeatable)', collect, [])
+  .option('--note <text>', 'Promotion rationale')
+  .option('--json', 'Output JSON')
+  .action(async (idArg, options) => {
+    try {
+      const { promoteTacit } = await import('./lib/tacit.mjs');
+      const targetId = idArg ?? options.id;
+      if (!targetId) throw new Error('Tacit ID is required (pass <id> or --id <id>)');
+      const res = promoteTacit(repoRoot, {
+        id: targetId,
+        member: options.member ?? process.env.MEMBER ?? null,
+        layer: options.layer,
+        targetRef: options.target ?? null,
+        graduation: options.graduation ?? null,
+        watchTerms: options.watch ?? [],
+        refs: options.ref ?? [],
+        note: options.note ?? null,
+        scaffoldDecision: Boolean(options.scaffoldDecision),
+        area: options.area ?? 'Team',
+      });
+      if (options.json) {
+        console.log(JSON.stringify(res, null, 2));
+      } else {
+        console.log(`Promoted ${res.item.id} (${res.item.layer}) → ${res.item.target_ref}`);
+      }
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+tacitCmd
+  .command('evaluate [id]')
+  .alias('eval')
+  .description('Record a team evaluation verdict on a promoted tacit rule/skill')
+  .option('--id <id>', 'Tacit ID (alternative to positional [id])')
+  .option('--member <member>', 'Optional owner hint')
+  .option('--evaluator <member>', 'Evaluating member (defaults to $MEMBER)')
+  .requiredOption('--verdict <verdict>', 'Evaluation verdict (adopt | revise | personal-only | reject)')
+  .option('--layer <layer>', 'Optional updated layer (personal | know-how | team-standard)')
+  .option('--note <text>', 'Evaluation rationale or revision note')
+  .option('--json', 'Output JSON')
+  .action(async (idArg, options) => {
+    try {
+      const { evaluateTacit, formatTacitList } = await import('./lib/tacit.mjs');
+      const targetId = idArg ?? options.id;
+      if (!targetId) throw new Error('Tacit ID is required (pass <id> or --id <id>)');
+      const evaluator = options.evaluator ?? process.env.MEMBER;
+      if (!evaluator) throw new Error('--evaluator <member> is required when MEMBER is not set in .env');
+      const res = evaluateTacit(repoRoot, {
+        id: targetId,
+        member: options.member ?? null,
+        evaluator,
+        verdict: options.verdict,
+        layer: options.layer,
+        note: options.note ?? null,
+      });
+      console.log(options.json ? JSON.stringify(res, null, 2) : formatTacitList([res.item]));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+tacitCmd
+  .command('archive [id]')
+  .description('Archive a tacit pattern')
+  .option('--id <id>', 'Tacit ID (alternative to positional [id])')
+  .option('--member <member>', 'Optional member hint')
+  .option('--note <text>', 'Archive reason')
+  .option('--json', 'Output JSON')
+  .action(async (idArg, options) => {
+    try {
+      const { archiveTacit, formatTacitList } = await import('./lib/tacit.mjs');
+      const targetId = idArg ?? options.id;
+      if (!targetId) throw new Error('Tacit ID is required (pass <id> or --id <id>)');
+      const res = archiveTacit(repoRoot, {
+        id: targetId,
+        member: options.member ?? process.env.MEMBER ?? null,
+        note: options.note ?? null,
+      });
+      console.log(options.json ? JSON.stringify(res, null, 2) : formatTacitList([res.item]));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+tacitCmd
+  .command('weekly')
+  .alias('digest')
+  .description('Summarize tacit candidates, items awaiting team evaluation, and rule-drift alerts')
+  .option('--since <date>', 'Window start YYYY-MM-DD (defaults to until - 7 days)')
+  .option('--until <date>', 'Window end YYYY-MM-DD (defaults to today)')
+  .option('--today <date>', 'Reference date YYYY-MM-DD')
+  .option('--member <member>', 'Filter to a single member')
+  .option('--json', 'Output JSON')
+  .action(async (options) => {
+    try {
+      const { buildWeeklyTacitSummary, formatWeeklyTacitText } = await import('./lib/tacit.mjs');
+      const summary = buildWeeklyTacitSummary(repoRoot, {
+        today: options.today ?? null,
+        since: options.since ?? null,
+        until: options.until ?? null,
+        member: options.member ?? null,
+      });
+      console.log(options.json ? JSON.stringify(summary, null, 2) : formatWeeklyTacitText(summary));
+    } catch (err) {
+      console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+tacitCmd
+  .command('mine')
+  .description('Deterministically extract recent Antigravity/Claude correction turns and suspected drifts (read-only)')
+  .option('--days <n>', 'Lookback window in days', '7')
+  .option('--since <date>', 'Override start date inclusive (YYYY-MM-DD)')
+  .option('--member <member>', 'Member whose transcripts are mined (defaults to $MEMBER)')
+  .option('--limit <n>', 'Maximum candidate turns to return', '60')
+  .option('--consent', 'Explicit authorization when member has #prompt-privacy in profile.md')
+  .option('--json', 'Output JSON')
+  .action(async (options) => {
+    try {
+      const { formatTacitMineReport, mineLocalTranscripts } = await import('./lib/tacit.mjs');
+      const member = options.member ?? process.env.MEMBER;
+      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
+      const report = mineLocalTranscripts(repoRoot, {
+        member,
+        days: Number(options.days),
+        since: options.since ?? null,
+        limit: Number(options.limit),
+        consent: Boolean(options.consent),
+      });
+      console.log(options.json ? JSON.stringify(report, null, 2) : formatTacitMineReport(report));
     } catch (err) {
       console.error(JSON.stringify({ error: err.message }));
       process.exitCode = 1;

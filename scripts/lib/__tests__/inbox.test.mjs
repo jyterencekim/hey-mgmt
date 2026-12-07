@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { acknowledgeInboxItem, captureInboxItem, getInboxItem, listInboxItems, promoteInboxItem, sendInboxItem } from '../inbox.mjs';
+import { acknowledgeInboxItem, captureInboxItem, flagKnowledgeGap, getInboxItem, listInboxItems, promoteInboxItem, sendInboxItem } from '../inbox.mjs';
 
 let tmpRoot;
 
@@ -304,5 +304,60 @@ describe('cross-member inbox send', () => {
     assert.ok(result.artifact.id.startsWith('note_'));
     const raw = readFileSync(resolve(root, result.artifact.path), 'utf8');
     assert.ok(raw.includes('x_inbox_item_id'));
+  });
+});
+
+describe('flagKnowledgeGap', () => {
+  let root;
+
+  beforeEach(() => {
+    root = setupTmpRepoWithMembers();
+    mkdirSync(resolve(root, 'workspace', 'fisher'), { recursive: true });
+    writeFileSync(
+      resolve(root, 'content', 'vocab', 'members.yml'),
+      'members:\n  - name: alice\n    role: lead\n  - name: charlie\n    role: engineer\n  - name: fisher\n    role: agent-runtime\n',
+      'utf8'
+    );
+  });
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it('flags a knowledge gap to fisher with curate-knowledge metadata', () => {
+    const { item } = flagKnowledgeGap({
+      repoRoot: root,
+      from: 'charlie',
+      title: 'Update connector docs for --tz',
+      kind: 'stale-doc',
+      target: 'docs/ONBOARDING.md',
+      observed: 'ONBOARDING.md does not mention --tz flag.',
+      suggested: 'Document --tz flag under setup.',
+      evidence: 'scripts/hey.mjs:3300',
+      reply: true,
+    });
+
+    assert.equal(item.workspace, 'fisher');
+    assert.equal(item.title, '[Gap:stale-doc] Update connector docs for --tz');
+    assert.equal(item.metadata.x_fisher_command, 'curate-knowledge');
+    assert.equal(item.metadata.x_gap_kind, 'stale-doc');
+    assert.equal(item.metadata.x_gap_target, 'docs/ONBOARDING.md');
+    assert.equal(item.metadata.x_gap_evidence, 'scripts/hey.mjs:3300');
+    assert.equal(item.metadata.x_reply_on_complete, true);
+    assert.match(item.body, /## Observed Reality/);
+    assert.match(item.body, /## Suggested Update/);
+  });
+
+  it('rejects invalid gap kind', () => {
+    assert.throws(
+      () =>
+        flagKnowledgeGap({
+          repoRoot: root,
+          from: 'charlie',
+          title: 'Bad kind',
+          kind: 'unknown-kind',
+          target: 'README.md',
+          observed: 'Something',
+        }),
+      /Invalid gap kind/
+    );
   });
 });

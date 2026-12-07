@@ -57,10 +57,12 @@ Weekly iteration logs (`note` with `tags: [IterationLog]`, `x_iteration: YYYY-WN
 ./hey repos <list|situations|resolve "query">                     # inspect repo registry and situational routing
 ./hey deps check "<intent>"                                       # check change-impact contracts
 ./hey index build && ./hey db build                               # rebuild indexes and SQLite DB
-./hey graph <build|guidance|context|export>                       # knowledge graph commands
+./hey graph <build|stats|validate|pending|scaffold|stamp|prune-orphans|guidance|rules|frames|analogues|analogy|search|node|neighborhood|backlinks|children|path|isolated|export|context> # self-contained KG v3.1 (alias: ./hey kg)
 ./hey loop <brief|board|horizon|digest>                           # loop control views
-./hey where [--member $MEMBER] [--plane work|inbox]               # bounded-breadth focus & Where-Am-I view
+./hey where [--member $MEMBER] [--lang ko|en] [--cause "..." --result "..." | --summary "..."] [--plan-add "..." | --plan-replace "..." | --plan-done "..."] [--snap|--no-snap] [--tree] # one-line summary + ## Plan compass + focus view
 ./hey focus <status|dive|ascend|swap|pin|park|fold|unfold|bridge|plane|suggest|log> # width-B DFS & non-destructive fold
+./hey question <log|list|show|curate|promote|weekly>              # human question & upstream context ledger
+./hey tacit <capture|list|show|promote|evaluate|mine|weekly>      # tacit instruction, standard, taste & skill loop
 ./hey work <candidates|claim --next|complete --task ID|fail --task ID --reason "..."|status|runs>
 ```
 
@@ -75,7 +77,7 @@ Weekly iteration logs (`note` with `tags: [IterationLog]`, `x_iteration: YYYY-WN
 - A blocker needs another member's action → send with blocker details.
 - New or imported `meeting` in `content/meetings/` → MUST run `./hey meeting notify <meeting-id-or-path>` after writing final content so all internal members in `content/vocab/members.yml` receive an inbox item (hooks and importers deduplicate via ledger).
 
-**Do NOT send** for routine status updates, to an owner who already knows, or to copy the iteration log (new meetings still notify all internal members). Recipients manage items with `./hey inbox <list|promote|discard>`.
+**Do NOT send** for routine status updates, to an owner who already knows, or to copy the iteration log (new meetings still notify all internal members). Recipients manage items with `./hey inbox <list|promote|discard|flag-gap>` (use `./hey inbox flag-gap` when execution reveals stale docs, missing rules, schema drift, or skill fixes).
 
 ## Core Rules & Session Workflows
 
@@ -84,6 +86,7 @@ Weekly iteration logs (`note` with `tags: [IterationLog]`, `x_iteration: YYYY-WN
 3. **Validation & Principles (`GP1–7`, `OP2–4`):** Use values from `content/vocab/` (`GP2`, `GP7`). Cite `sources` on decisions and claims (`GP1`, `GP6`). Run `./hey search` before creating to prevent duplicates (`GP3`). Keep one 1-week topic per artifact (`GP4`, `OP2`) and link related items via `relations` (`GP5`). Send raw external input to `inbox/`, but create user-requested artifacts directly with `./hey new` (`OP3`). Run `./hey validate` after every artifact change (see `.claude/skills/mgmt-principles/SKILL.md`, `playbook_golden-principles`, `playbook_operating-philosophy`, `ARCHITECTURE.md`; mark open gaps with `<!-- PRINCIPLE GAP: ... -->`).
 4. **Task Status & Tree Hygiene:** Keep task and initiative statuses current, and update connected items whenever a task changes status — see [Task Status Hygiene](#task-status-hygiene).
 5. **Explanatory Integrity:** End every non-trivial response with a 2–4 sentence plain-language summary (`**👵 옆집 할머니도 알아들을 수 있게 요약**` or `**👵 Plain-Language Summary**`). Explain what changed, why it matters, and what limit or trade-off remains for a smart non-specialist. Replace jargon with real cause-and-effect; avoid childish metaphors or oversimplification. Skip only for one-line replies, raw command/SQL output, or simple yes/no answers (`.claude/skills/explanatory-integrity/SKILL.md`).
+6. **Turn Summary, `## Plan` Compass & Daily Log (`where-am-i`):** Do NOT output the detailed multi-bullet `지금 위치` / `Where Am I` focus tree passively on every turn (explicit `./hey where --tree` / `./hey focus` remains available on demand). Instead, place a single `---` divider at the end of the response and put any sparse `🎯`/`🧭` timeline compass line emitted by `./hey where`, the single-line summary (`**📝 한 줄 요약:** ... → ...` or `**📝 One-Line Summary:** ... → ...`), and the Explanatory Integrity summary together **below** that divider, logging that same line as `- HH:MM — ...` under `## Log` in `workspace/$MEMBER/logs/YYYY-MM-DD.md` via `./hey where --member $MEMBER --lang <ko|en> --cause "..." --result "..." [--task <taskId>] [--plan-add|--plan-replace|--plan-done "..."] --repo "<repo>" --snap` (honoring `workspace/<member>/profile.md` `#prompt-privacy` rules). Skip only for one-line replies, raw command/SQL output, or simple yes/no answers (`.agents/skills/where-am-i/SKILL.md`).
 
 ### Session Start
 
@@ -111,6 +114,9 @@ In free conversation (disable during `/morning`, `/night`, `/snap`, `/sync`, `/s
 - **Idea (`/idea`):** New insight, risk, strategy, recurring theme, or decision rule → save to `workspace/$MEMBER/ideas/`.
 - **Promote (`/promote`):** "Share with the team", "this should be a decision/playbook/task/note", or team policy statements → promote to `content/` (`decision_ideas-and-promote-workflow`).
 - **Task (`/task`):** Offer only when there is both a clear commitment ("I'll…", "we need to…") and a specific deliverable or deadline.
+- **Knowledge Gap (`./hey inbox flag-gap`):** When execution reveals out-of-scope doc/skill drift or a repeatable correction (honoring `#prompt-privacy`), flag it via `./hey inbox flag-gap` rather than dropping it.
+- **Upstream Question (`./hey question log`, passive):** When a member asks a substantive epistemic, strategic, diagnostic, or premise-challenging question (honoring `#prompt-privacy`), silently log the question and its upstream background via `./hey question log --source agent-passive ...` (`.agents/skills/upstream-questions/SKILL.md`).
+- **Tacit Knowledge & Taste Loop (`tacit-distill`, passive):** When a member gives a generalizable correction, taste preference, standard, or rule (or re-corrects a codified rule with `--drift`), check `./hey tacit list --member $MEMBER --json` and silently capture/reinforce via `./hey tacit capture --source agent-passive ...` (honoring `#prompt-privacy`). Keep rhetorical copy taste (such as avoiding `"is A, not B"`) strictly as guidelines, never regex lints (`.agents/skills/tacit-distill/SKILL.md`).
 
 ### Goal Authoring
 

@@ -43,7 +43,7 @@ The agent will run `./hey setup status --json` and guide you step by step:
 ### 3. Direct CLI Path (Optional)
 ```bash
 ./hey setup status --json
-./hey setup apply --mode init --member yourname --lang en --tone balanced --prune-starters --json
+./hey setup apply --mode init --member yourname --lang en --tone balanced --tz Asia/Seoul --prune-starters --sync-repos-vocab --json
 ./hey connector status --json
 ./hey cron render --job all --json
 ./hey validate
@@ -81,18 +81,25 @@ See [`docs/CROSS_REPO_BRIDGE.md`](docs/CROSS_REPO_BRIDGE.md) for the Hard Rules 
 ./hey task list --status ready
 ./hey task plan task_complete-team-onboarding --date today
 
-# Search, Repo Routing & Knowledge Graph
+# Search, Repo Routing & Self-Contained Knowledge Graph (v3.1)
 ./hey search "onboarding"
 ./hey repos list
 ./hey repos resolve "metrics audit"
 ./hey deps check "change frontmatter schema"
-./hey graph build
+./hey graph build                 # alias: ./hey kg build
+./hey kg search "onboarding"
 ./hey graph context task_complete-team-onboarding
 ./hey graph guidance "commit and push changes"
 
-# Member Inbox
+# Member Inbox & Knowledge Gaps
 ./hey inbox list --workspace alice
 ./hey inbox send --to bob --title "Review API schema" --body "See [[decision_simplify-frontmatter]]"
+./hey inbox flag-gap --title "Update stale doc" --kind stale-doc --target docs/ONBOARDING.md --observed "..."
+
+# One-Line Turn Summary, ## Plan Compass, Questions & Tacit Taste Loop
+./hey where --member alice --lang en --cause "..." --result "..." --plan-add task_complete-team-onboarding --snap
+./hey question log --member alice --kind premise --question "..." --background "..."
+./hey tacit capture --member alice --kind taste --pattern "..." --evidence "..."
 
 # Loop Control & Hygiene
 ./hey loop brief

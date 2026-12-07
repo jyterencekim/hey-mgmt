@@ -17,13 +17,13 @@ Run `./hey setup status --json`.
 - Note whether `is_starter_state` is `true` (`init` mode for a fresh desk) or `false` (`join` mode for an existing team repo).
 
 ### Step 2 — Configure Desk Identity & Sibling Repos
-- **`init` mode (new personal/team desk):** Ask for (1) member ID (lowercase), (2) preferred language (`en`, `ko`, `ja`, `zh`, ...), (3) tone (`concise` | `balanced` | `coaching`), (4) primary work areas (or confirm defaults), and (5) whether to prune starter `alice`/`bob` fixtures (`--prune-starters`). Then run:
+- **`init` mode (new personal/team desk):** Ask for (1) member ID (lowercase), (2) preferred language (`en`, `ko`, `ja`, `zh`, ...), (3) tone (`concise` | `balanced` | `coaching`), (4) IANA timezone (`--tz`, e.g. `Asia/Seoul`, `America/New_York`; defaults to host OS timezone and writes `TZ` to `.env`), (5) primary work areas (or confirm defaults), (6) whether to prune starter `alice`/`bob` fixtures (`--prune-starters`), and (7) whether to sync discovered sibling repos into `content/vocab/repos.yml` (`--sync-repos-vocab`). Then run:
   ```bash
-  ./hey setup apply --mode init --member <id> --lang <lang> --tone <tone> --areas "<csv>" [--prune-starters] --json
+  ./hey setup apply --mode init --member <id> --lang <lang> --tone <tone> --tz "<iana>" --areas "<csv>" [--prune-starters] [--sync-repos-vocab] --json
   ```
-- **`join` mode (existing team repo):** List existing members from `members.human`, confirm whether selecting an existing member or adding a new one plus `language`/`tone`, and run:
+- **`join` mode (existing team repo):** List existing members from `members.human`, confirm whether selecting an existing member or adding a new one plus `language`/`tone`/`tz`, and run:
   ```bash
-  ./hey setup apply --mode join --member <id> --lang <lang> --tone <tone> --json
+  ./hey setup apply --mode join --member <id> --lang <lang> --tone <tone> --tz "<iana>" [--sync-repos-vocab] --json
   ```
 - Show detected `sibling_git_repos` written to `workspace/$MEMBER/repos.yml` and ask if any paths need adjustment.
 - If `semantic-search` (`qmd`) is off, briefly offer `./hey upgrade --with-optional` (default skip).
@@ -36,11 +36,12 @@ Run `./hey connector status --json` and inspect what MCP/plugins are already act
    - **Slack:** `./hey connector manifest slack --json` → user creates app, installs, and `/invite`s the bot → `./hey connector configure slack --mode api-token --set-env SLACK_BOT_TOKEN=...` → `./hey connector discover slack --json` to list channels & member IDs → `./hey connector configure slack --mode api-token --channels "<csv>"` → `test slack` (map any mismatched `slack_user_id` in `workspace/fisher/config/external-activity.yml`).
    - **Google Drive:** create GCP service account JSON, share target Drive folders with `client_email` as Viewer (no Workspace Admin DWD required), paste folder URL(s) + JSON path → `./hey connector configure drive ...` → `discover drive` → `test drive`.
    - **Confluence:** create Atlassian API token → `./hey connector configure confluence --mode api-token --spaces "<KEY1,KEY2>" --set-env ATLASSIAN_EMAIL=... --set-env ATLASSIAN_API_TOKEN=... --set-env ATLASSIAN_BASE_URL=https://<domain>.atlassian.net` → `./hey connector test confluence --json` (never hand-write bare string arrays into `confluence.spaces`; add display names to `members.<id>.confluence_names` in `workspace/fisher/config/external-activity.yml` if needed).
-   - **Notion / Gmail:** configure credentials via `--set-env` (`NOTION_TOKEN` or `GMAIL_*`), select targets (`--databases` / `--query`), and run `./hey connector test <source>`.
+   - **Notion:** configure `NOTION_TOKEN` via `--set-env`, run `./hey connector discover notion --json`, select `--databases`, and run `./hey connector test notion --json`.
+   - **Gmail:** set `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET` via `--set-env`, generate a consent link via `./hey connector gmail oauth-url --json`, exchange the auth code via `./hey connector gmail oauth-exchange --code "<code>" --json`, and run `./hey connector test gmail --json`.
 
 ### Step 4 — Register Agent-Managed Cron (No OS `launchd` / `crontab`)
 Run `./hey cron render --job all --member $MEMBER --json`.
-- If the host agent has a native scheduler (`automation` skill, Claude Scheduled Tasks/`CronCreate`, Hermes `cron`), offer to register `activity-sync`, `desk-morning-prep`, and `desk-evening-scaffold` directly using the rendered schedule and stateless prompt.
+- If the host agent has a native scheduler (`automation` skill, Claude Scheduled Tasks/`CronCreate`, Hermes `cron`), offer to register `activity-sync`, `desk-morning-prep`, `desk-midday-compass`, and `desk-evening-scaffold` directly using the rendered schedule and stateless prompt.
 - Otherwise print a clean copy-paste card (`cwd`, `cron_with_tz`, `prompt`) for the user's agent automation UI (e.g., Codex Automations) and run a one-time smoke check right away.
 
 ### Step 5 — Open Your First Work Desk

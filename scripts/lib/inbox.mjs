@@ -445,3 +445,64 @@ export function discardInboxItem({ repoRoot, workspace, itemId, reason = null })
   writeItem(targetPath, updatedItem);
   return updatedItem;
 }
+
+export const VALID_GAP_KINDS = ['stale-doc', 'missing-rule', 'schema-drift', 'skill-fix'];
+
+export function flagKnowledgeGap({
+  repoRoot,
+  from,
+  to = 'fisher',
+  title,
+  kind,
+  target,
+  observed,
+  suggested = null,
+  evidence = null,
+  taskRef = null,
+  reply = false,
+}) {
+  if (!VALID_GAP_KINDS.includes(kind)) {
+    throw new Error(`Invalid gap kind "${kind}". Valid kinds: ${VALID_GAP_KINDS.join(', ')}`);
+  }
+  const cleanTitle = String(title ?? '').trim();
+  const cleanTarget = String(target ?? '').trim();
+  const cleanObserved = String(observed ?? '').trim();
+  if (!cleanTitle) throw new Error('Gap title is required.');
+  if (!cleanTarget) throw new Error('Gap target is required.');
+  if (!cleanObserved) throw new Error('Gap observed reality is required.');
+
+  const cleanEvidence = evidence && String(evidence).trim() ? String(evidence).trim() : null;
+  const cleanSuggested = suggested && String(suggested).trim() ? String(suggested).trim() : null;
+
+  const summaryLines = [
+    '## Gap Summary',
+    `- **Kind:** \`${kind}\``,
+    `- **Target:** \`${cleanTarget}\``,
+  ];
+  if (cleanEvidence) {
+    summaryLines.push(`- **Evidence:** \`${cleanEvidence}\``);
+  }
+  summaryLines.push('', '## Observed Reality', cleanObserved);
+  if (cleanSuggested) {
+    summaryLines.push('', '## Suggested Update', cleanSuggested);
+  }
+
+  const formattedTitle = cleanTitle.startsWith('[Gap:') ? cleanTitle : `[Gap:${kind}] ${cleanTitle}`;
+  const metadata = {
+    ...(to === 'fisher' ? { x_fisher_command: 'curate-knowledge' } : {}),
+    x_gap_kind: kind,
+    x_gap_target: cleanTarget,
+    ...(cleanEvidence ? { x_gap_evidence: cleanEvidence } : {}),
+    ...(reply ? { x_reply_on_complete: true } : {}),
+  };
+
+  return sendInboxItem({
+    repoRoot,
+    from,
+    to,
+    title: formattedTitle,
+    body: summaryLines.join('\n'),
+    taskRef,
+    metadata,
+  });
+}

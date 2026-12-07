@@ -25,18 +25,19 @@ Ask **one concise turn** based on `mode_recommendation`:
 - **If `mode_recommendation === "init"`** (fresh template checkout with starter `alice`/`bob` fixtures):
   1. Ask for:
      - **Member ID** (lowercase, e.g. `alex`, `mina`) and optional role
-     - **Preferred response language** (`en`, `ko`, `ja`, `zh`, etc.) and tone (`concise` | `balanced` | `coaching`)
+     - **Preferred response language** (`en`, `ko`, `ja`, `zh`, etc.), tone (`concise` | `balanced` | `coaching`), and **IANA timezone** (`--tz`, e.g. `Asia/Seoul`, `America/New_York`; defaults to host OS timezone)
      - **Desk scope**: personal solo desk vs team desk, and primary work **areas** (suggest keeping `Product,Core,App,Infra,Team` or customizing)
      - **Prune starter fixtures?** Offer `--prune-starters` (default yes on a new org/personal desk) so `alice`/`bob` samples are cleanly reassigned and removed.
+     - **Sync discovered repos into `content/vocab/repos.yml`?** Pass `--sync-repos-vocab` if sibling git repos should be registered team-wide.
   2. Run:
      ```bash
-     ./hey setup apply --mode init --member <id> --role "<role>" --lang <lang> --tone <tone> --areas "<csv>" [--prune-starters] --json
+     ./hey setup apply --mode init --member <id> --role "<role>" --lang <lang> --tone <tone> --tz "<iana>" --areas "<csv>" [--prune-starters] [--sync-repos-vocab] --json
      ```
 - **If `mode_recommendation === "join"`** (already active team repository):
-  1. Show existing `members.human` from `setup status` and ask whether they are selecting an existing member or adding a new member, plus preferred `language` and `tone`.
+  1. Show existing `members.human` from `setup status` and ask whether they are selecting an existing member or adding a new member, plus preferred `language`, `tone`, and `tz`.
   2. Run:
      ```bash
-     ./hey setup apply --mode join --member <id> --lang <lang> --tone <tone> --json
+     ./hey setup apply --mode join --member <id> --lang <lang> --tone <tone> --tz "<iana>" [--sync-repos-vocab] --json
      ```
 
 Confirm discovered `sibling_git_repos` (written to `workspace/$MEMBER/repos.yml`) so the user can adjust paths if any working repo lives elsewhere.
