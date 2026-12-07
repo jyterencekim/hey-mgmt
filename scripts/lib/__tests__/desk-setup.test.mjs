@@ -12,7 +12,9 @@ import {
   inspectSetupStatus,
   isUpstreamTemplateRemote,
   parseEnvFile,
+  readTeamSetupStamp,
   rehomeGitRemotes,
+  updateWizardState,
   upsertEnvVariables,
 } from '../desk-setup.mjs';
 
@@ -278,12 +280,14 @@ describe('desk-setup', () => {
     execFileSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/jyterencekim/hey-mgmt.git'], { stdio: 'ignore' });
 
     const wizardBefore = buildSetupWizardSpec(repo, { scanParent: false });
-    assert.equal(wizardBefore.wizard_version, 2);
+    assert.equal(wizardBefore.wizard_version, 3);
     assert.equal(wizardBefore.experience_modes.default, 'plain');
     assert.equal(typeof wizardBefore.stages[0].plain_title_ko, 'string');
     assert.ok(Array.isArray(wizardBefore.stages[1].plain_fields));
     assert.equal(wizardBefore.entry_mode, 'init');
     assert.equal(wizardBefore.preflight.needs_rehome, true);
+    assert.equal(wizardBefore.state.next_stage_number, 1);
+    assert.equal(wizardBefore.state.day2_mode, false);
     assert.equal(wizardBefore.stages.length, 5);
     assert.equal(wizardBefore.stages[0].stage, 1);
     assert.equal(wizardBefore.stages[4].stage, 5);
@@ -425,5 +429,63 @@ describe('desk-setup', () => {
       if (prevGlobal === undefined) delete process.env.GIT_CONFIG_GLOBAL;
       else process.env.GIT_CONFIG_GLOBAL = prevGlobal;
     }
+  });
+
+  it('tracks stateful 5-stage wizard progress, stamps x_team_setup in governance.yml, and supports join + --next-only', () => {
+    const repo = resolve(sandboxDir, 'stateful-mgmt');
+    buildStarterFixture(repo);
+    execFileSync('git', ['init', '-b', 'main', repo], { stdio: 'ignore' });
+    execFileSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/jyterencekim/hey-mgmt.git'], { stdio: 'ignore' });
+
+    const s0 = buildSetupWizardSpec(repo, { scanParent: false });
+    assert.equal(s0.state.next_stage_number, 1);
+    assert.equal(s0.state.day2_mode, false);
+
+    rehomeGitRemotes(repo, { localOnly: true });
+    const s1 = buildSetupWizardSpec(repo, { scanParent: false, nextOnly: true });
+    assert.deepEqual(s1.state.completed_stages, [1]);
+    assert.equal(s1.state.next_stage_number, 2);
+    assert.equal(s1.stages.length, 1);
+    assert.equal(s1.stages[0].stage, 2);
+
+    applySetup(repo, {
+      mode: 'init',
+      member: 'alice',
+      lang: 'ko',
+      tone: 'balanced',
+      tz: 'Asia/Seoul',
+      pruneStarters: true,
+      scanSiblings: false,
+      runUpgrade: false,
+    });
+
+    const teamStamp = readTeamSetupStamp(repo);
+    assert.ok(teamStamp);
+    assert.equal(teamStamp.initialized_by, 'alice');
+
+    // Even after Stage 2 apply flips needs_bootstrap=false, Stages 3-5 remain pending until completed/skipped
+    const s2 = buildSetupWizardSpec(repo, { scanParent: false });
+    assert.deepEqual(s2.state.completed_stages, [1, 2]);
+    assert.equal(s2.state.next_stage_number, 3);
+    assert.equal(s2.state.day2_mode, false);
+
+    updateWizardState(repo, { skipStages: [3] });
+    updateWizardState(repo, { completeStages: [4, 5] });
+    const s5 = buildSetupWizardSpec(repo, { scanParent: false });
+    assert.equal(s5.state.is_complete, true);
+    assert.equal(s5.state.day2_mode, true);
+    assert.equal(s5.state.next_stage_number, null);
+    assert.equal(s5.state.next_stage, null);
+
+    // Teammate cloning an already-initialized repo (no local .env, founder named alice) still detects join mode
+    rmSync(resolve(repo, '.env'), { force: true });
+    rmSync(resolve(repo, '.hey'), { recursive: true, force: true });
+    const joinStatus = inspectSetupStatus(repo, { scanParent: false, skipRemoteCheck: true });
+    assert.equal(joinStatus.is_starter_state, false);
+    assert.equal(joinStatus.mode_recommendation, 'join');
+    const joinSpec = buildSetupWizardSpec(repo, { scanParent: false });
+    assert.equal(joinSpec.entry_mode, 'join');
+    assert.ok(joinSpec.state.completed_stages.includes(1));
+    assert.equal(joinSpec.state.next_stage_number, 2);
   });
 });

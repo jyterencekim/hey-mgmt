@@ -201,7 +201,46 @@ program
   .option('--yes', 'Non-interactive: auto-apply core, skip optional')
   .option('--with-optional', 'Also apply optional capabilities (e.g. semantic search) without prompting')
   .option('--changelog', 'Print the capability changelog and exit')
+  .option('--from-upstream', 'Sync engine-managed paths (scripts, skills, hooks, docs, apps) from upstream template without touching content/ or workspace/')
+  .option('--upstream <remote>', 'Upstream remote name for --from-upstream', 'upstream')
+  .option('--branch <branch>', 'Upstream branch name for --from-upstream', 'main')
+  .option('--dry-run', 'Preview --from-upstream engine changes without writing files')
+  .option('--no-fetch', 'Skip git fetch before --from-upstream comparison/checkout')
+  .option('--install', 'Run pnpm install automatically if --from-upstream updates dependencies')
+  .option('--json', 'Output JSON (for --from-upstream)')
   .action(async (options) => {
+    if (options.fromUpstream) {
+      try {
+        const { syncUpstreamEngine } = await import('./lib/upstream-upgrade.mjs');
+        const result = syncUpstreamEngine(repoRoot, {
+          upstream: options.upstream,
+          branch: options.branch,
+          fetch: options.fetch !== false,
+          dryRun: Boolean(options.dryRun),
+          install: Boolean(options.install),
+        });
+        if (options.json) {
+          console.log(JSON.stringify(result, null, 2));
+        } else {
+          const verb = result.dry_run ? 'Upstream dry-run' : 'Upstream engine upgrade complete';
+          console.log(`${verb} (${result.upstream_ref} @ ${result.upstream_commit})`);
+          console.log(`  versions: hey v${result.local_versions.hey} -> v${result.upstream_versions.hey}, skills v${result.local_versions.skills} -> v${result.upstream_versions.skills}`);
+          console.log(`  changes: +${result.changes.added.length} added, ~${result.changes.modified.length} modified, -${result.changes.deleted.length} deleted`);
+          if (!result.dry_run && result.validation) {
+            console.log(`  validation: ${result.validation.errors} error(s), ${result.validation.warnings} warning(s)`);
+          }
+          if (result.dependencies_changed && !options.install) {
+            console.log('  note: package.json dependencies changed; run `pnpm install` before committing.');
+          }
+        }
+        if (!result.ok) process.exitCode = 1;
+      } catch (error) {
+        console.error(`Upstream upgrade failed: ${error.message}`);
+        process.exitCode = 1;
+      }
+      return;
+    }
+
     const { CAPABILITIES, CAPABILITIES_VERSION, CHANGELOG } = await import('./lib/capabilities.mjs');
 
     if (options.changelog) {
@@ -3373,22 +3412,44 @@ setupCmd
 
 setupCmd
   .command('wizard')
-  .description('Print the standardized 5-stage interactive setup wizard spec and detected defaults')
+  .description('Stateful 5-stage setup wizard spec, progress tracker, and detected defaults')
   .option('--no-scan', 'Skip scanning parent directory for sibling git repos')
+  .option('--complete-stage <n>', 'Mark stage 1..5 as completed in .hey/setup-state.json', collect, [])
+  .option('--skip-stage <n>', 'Mark optional stage 3 or 4 as skipped in .hey/setup-state.json', collect, [])
+  .option('--reset-state', 'Reset .hey/setup-state.json before inspecting wizard state')
+  .option('--next-only', 'Only include state.next_stage in stages array')
   .option('--json', 'Output JSON')
   .action(async (options) => {
-    const { buildSetupWizardSpec } = await import('./lib/desk-setup.mjs');
-    const spec = buildSetupWizardSpec(repoRoot, {
-      scanParent: options.scan !== false,
-      skipRemoteCheck: true,
-    });
-    if (options.json) {
-      console.log(JSON.stringify(spec, null, 2));
-      return;
-    }
-    console.log(`hey-mgmt 5-Stage Setup Wizard (mode=${spec.entry_mode}, needs_rehome=${spec.preflight.needs_rehome})`);
-    for (const st of spec.stages) {
-      console.log(`  [Stage ${st.stage}/5] ${st.title}`);
+    try {
+      const { buildSetupWizardSpec, updateWizardState } = await import('./lib/desk-setup.mjs');
+      if (options.resetState) {
+        updateWizardState(repoRoot, { reset: true });
+      }
+      if ((options.completeStage && options.completeStage.length > 0) || (options.skipStage && options.skipStage.length > 0)) {
+        updateWizardState(repoRoot, {
+          completeStages: options.completeStage ?? [],
+          skipStages: options.skipStage ?? [],
+        });
+      }
+      const spec = buildSetupWizardSpec(repoRoot, {
+        scanParent: options.scan !== false,
+        skipRemoteCheck: true,
+        nextOnly: Boolean(options.nextOnly),
+      });
+      if (options.json) {
+        console.log(JSON.stringify(spec, null, 2));
+        return;
+      }
+      console.log(`hey-mgmt 5-Stage Setup Wizard (mode=${spec.entry_mode}, day2_mode=${spec.state.day2_mode}, next=${spec.state.next_stage_number ?? 'done'})`);
+      const completed = new Set(spec.state.completed_stages);
+      const skipped = new Set(spec.state.skipped_stages);
+      for (const st of spec.stages) {
+        const mark = completed.has(st.stage) ? '✓' : skipped.has(st.stage) ? '↷' : st.stage === spec.state.next_stage_number ? '→' : '○';
+        console.log(`  [${mark}] [Stage ${st.stage}/5] ${st.title}`);
+      }
+    } catch (error) {
+      console.error(`Setup wizard failed: ${error.message}`);
+      process.exitCode = 1;
     }
   });
 
@@ -3460,6 +3521,7 @@ connectorCmd
   .option('--databases <csv>', 'Comma-separated Notion database IDs')
   .option('--query <query>', 'Gmail search query override')
   .option('--set-env <kv...>', 'Set .env KEY=VALUE entries without touching unrelated secrets', collect, [])
+  .option('--prepare-env', 'Scaffold empty .env key slots for out-of-band secret entry without passing tokens in chat')
   .option('--json', 'Output JSON')
   .action(async (source, options) => {
     try {
@@ -3476,6 +3538,7 @@ connectorCmd
         databases: options.databases,
         query: options.query,
         envUpdates: options.setEnv,
+        prepareEnv: Boolean(options.prepareEnv),
       });
       console.log(JSON.stringify(result, null, 2));
     } catch (error) {
@@ -3545,6 +3608,82 @@ connectorCmd
       console.log(`Saved ${result.env_updated_keys.join(', ')} to .env for Gmail.`);
     } catch (error) {
       console.error(`OAuth exchange failed for ${source}: ${error.message}`);
+      process.exitCode = 1;
+    }
+  });
+
+connectorCmd
+  .command('secret <source>')
+  .description('Prepare empty .env slots or enter connector credentials out-of-band in your terminal (never in chat)')
+  .option('--check', 'Non-interactive: scaffold empty .env key slots and report boolean readiness only')
+  .option('--all-keys', 'Prompt for all credential keys in TTY mode, even if already set')
+  .option('--json', 'Output JSON (forces non-interactive --check mode)')
+  .action(async (source, options) => {
+    try {
+      const { getConnectorPromptKeys, prepareConnectorSecretSlots } = await import('./lib/desk-connectors.mjs');
+      const { upsertEnvVariables } = await import('./lib/desk-setup.mjs');
+      const checkResult = prepareConnectorSecretSlots(repoRoot, source);
+
+      if (options.check || options.json || !input.isTTY) {
+        if (options.json) {
+          console.log(JSON.stringify(checkResult, null, 2));
+          return;
+        }
+        console.log(`Connector '${checkResult.source}' credentials_ready=${checkResult.credentials_ready}`);
+        if (checkResult.scaffolded_empty_keys.length > 0) {
+          console.log(`  scaffolded empty .env keys: ${checkResult.scaffolded_empty_keys.join(', ')}`);
+        }
+        if (checkResult.missing_env_keys.length > 0) {
+          console.log(`  missing: ${checkResult.missing_env_keys.join(', ')}`);
+          console.log(`  run '${checkResult.tty_command}' in an interactive terminal or fill ${checkResult.env_path}`);
+        }
+        return;
+      }
+
+      const specs = getConnectorPromptKeys(checkResult.source);
+      const missingSet = new Set(checkResult.missing_env_keys);
+      const toPrompt = options.allKeys
+        ? specs
+        : specs.filter((s) => !checkResult.present_env_keys.includes(s.key) || missingSet.has(s.key));
+
+      if (toPrompt.length === 0) {
+        console.log(`All credential keys for '${checkResult.source}' are already present (credentials_ready=${checkResult.credentials_ready}). Pass --all-keys to overwrite.`);
+        return;
+      }
+
+      const { Writable } = await import('node:stream');
+      const updates = {};
+      for (const spec of toPrompt) {
+        let muted = false;
+        const maskedOut = new Writable({
+          write(chunk, encoding, callback) {
+            if (!muted) output.write(chunk, encoding);
+            callback();
+          },
+        });
+        const rl = readline.createInterface({ input, output: maskedOut, terminal: true });
+        try {
+          const promptText = `${spec.label} [${spec.key}] (leave blank to skip): `;
+          const answerPromise = rl.question(promptText);
+          if (spec.secret) muted = true;
+          const answer = (await answerPromise).trim();
+          if (spec.secret) output.write('\n');
+          if (answer) updates[spec.key] = answer;
+        } finally {
+          rl.close();
+        }
+      }
+
+      if (Object.keys(updates).length > 0) {
+        const saved = upsertEnvVariables(resolve(repoRoot, '.env'), updates);
+        console.log(`Saved ${saved.updated_keys.join(', ')} to .env (values hidden).`);
+      } else {
+        console.log('No values entered; .env left unchanged.');
+      }
+      const after = prepareConnectorSecretSlots(repoRoot, checkResult.source);
+      console.log(`Connector '${after.source}' credentials_ready=${after.credentials_ready}`);
+    } catch (error) {
+      console.error(`Connector secret failed for ${source}: ${error.message}`);
       process.exitCode = 1;
     }
   });

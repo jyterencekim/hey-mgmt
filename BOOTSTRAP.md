@@ -2,6 +2,9 @@
 
 Use `https://github.com/jyterencekim/hey-mgmt` as the canonical upstream template so any team or solo user—including people who have never used Git before—can set up a Git-backed desk in 5 standardized stages.
 
+> [!NOTE]
+> **Day-2 Fast-Exit Gate:** Inside an already-cloned repo, run `./hey setup wizard --next-only --json` first. If `state.day2_mode === true` (and the user did not ask to re-run setup or onboard a new teammate), **stop reading `BOOTSTRAP.md` immediately** and follow [`AGENTS.md`](AGENTS.md).
+
 ## Copy-Paste Wizard Prompts
 
 - **For non-developers & first-time Git users (plain language, AI handles all Git mechanics):**
@@ -38,8 +41,8 @@ Use `https://github.com/jyterencekim/hey-mgmt` as the canonical upstream templat
    번호별로 바꿀 항목만 답하거나, 모두 그대로 진행하려면 **"기본값" / "default"** 라고 답해주세요.
    ```
 2. **W2 — Upstream Template Protection:** Keep `https://github.com/jyterencekim/hey-mgmt` as read-only `upstream` (`pushurl=DISABLED`). On a new team/personal checkout, **always** run `./hey setup rehome` so `origin` points to the team's own repository (or local Git history via `--local-only`).
-3. **W3 — Auto-Route `init` vs `join`:** Run `./hey setup wizard --json` inside the cloned directory. If `entry_mode === "join"` (existing team repository with `is_starter_state: false`), keep `origin` pointing at the team's repo and skip Stage 1 cloning/re-homing directly to Stage 2 (`--mode join`).
-4. **W4 — Deterministic CLI, Zero Secret Echo, No OS Cron:** Perform all file/env mutations via `./hey setup`, `./hey connector`, `./hey cron`, and `./hey upgrade`. Never print raw `.env` secrets or configure OS `launchd`/`crontab` jobs.
+3. **W3 — Stateful Wizard Machine (`init` vs `join`):** Run `./hey setup wizard --next-only --json` inside the cloned directory to resume directly from `state.next_stage_number`. If `entry_mode === "join"` (existing team repository with `is_starter_state: false`), keep `origin` pointing at the team's repo and skip Stage 1 directly to Stage 2 (`--mode join`). Advance optional or final stages via `--complete-stage <n>` or `--skip-stage <n>`.
+4. **W4 — Strict Out-of-Band Secrets, Deterministic CLI & No OS Cron:** Perform all file/env mutations via `./hey setup`, `./hey connector`, `./hey cron`, and `./hey upgrade`. **Never** ask users to paste API tokens, client secrets, or keys in chat, and **never** pass raw secrets via `--set-env` in agent commands. Run `./hey connector secret <source> --check --json` to scaffold empty `.env` slots, let the user run `./hey connector secret <source>` in their own terminal (or edit `.env` directly), and verify boolean `credentials_ready` via `./hey connector status --json`. Never print raw `.env` secrets or configure OS `launchd`/`crontab` jobs.
 
 ---
 
@@ -107,13 +110,13 @@ Present the `[Stage 2/5]` card (`plain_fields` in `plain` mode; `fields` in `dev
 
 Run `./hey connector status --json` and inspect active host MCP/plugins, then present `[Stage 3/5]` (default: skip both and start quickly):
 1. **External work tools:** Skip for now (default), or choose from **Slack**, **Google Drive**, **Notion**, **Gmail**, **Confluence**, and **GitHub**. In `plain` mode, describe `--mode agent-mcp` as *"이미 AI 앱에 연결된 계정 그대로 쓰기"* and `--mode api-token` as *"연결 키로 직접 연결하기"*.
-   - **GitHub:** reuse `gh auth status` → `./hey connector discover github --json` → `configure github` → `test github`.
-   - **Slack:** `./hey connector manifest slack --json` → `--set-env SLACK_BOT_TOKEN=...` → `discover slack` → `configure slack --channels "<csv>"` → `test slack`.
-   - **Google Drive:** GCP service account JSON + Viewer share → `configure drive` → `discover drive` → `test drive`.
-   - **Confluence:** `./hey connector configure confluence --mode api-token --spaces "<KEY1,KEY2>" --set-env ATLASSIAN_EMAIL=... --set-env ATLASSIAN_API_TOKEN=... --set-env ATLASSIAN_BASE_URL=https://<domain>.atlassian.net` → `test confluence`.
-   - **Notion:** `--set-env NOTION_TOKEN=...` → `discover notion` → `configure notion --databases ...` → `test notion`.
-   - **Gmail:** `--set-env GMAIL_CLIENT_ID=... --set-env GMAIL_CLIENT_SECRET=...` → `./hey connector oauth-url gmail --json` → `./hey connector oauth-exchange gmail --code "<code>" --json` → `test gmail`.
+   - **Track A (`--mode agent-mcp`, recommended when host plugin exists):** `./hey connector configure <source> --mode agent-mcp --enable ... --json` → `./hey connector test <source> --json`.
+   - **Track B (`--mode api-token`, Out-of-Band Secrets):**
+     - **GitHub:** reuse `gh auth status` → `./hey connector discover github --json` → `configure github` → `test github`.
+     - **Slack / Notion / Confluence / Drive:** run `./hey connector configure <source> --mode api-token --prepare-env ... --json` (for Slack, also `./hey connector manifest slack --json`). Ask the user to run `./hey connector secret <source>` in their terminal (or fill the empty `.env` keys directly), then verify `credentials_ready: true` via `./hey connector secret <source> --check --json` → `discover <source>` → `test <source>`.
+     - **Gmail:** run `./hey connector secret gmail --check --json` so the user enters `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET` out-of-band via `./hey connector secret gmail`, then run `./hey connector oauth-url gmail --json` → `./hey connector oauth-exchange gmail --code "<code>" --json` → `test gmail`.
 2. **Long-doc meaning search (`qmd`):** `Skip for now (default)` vs `Enable now` (`./hey upgrade --with-optional`). In `plain` mode, describe simply as *"긴 문서를 단어가 달라도 뜻으로 찾아주는 기능 (필요할 때 나중에 켜기 가능)"*.
+3. Advance wizard state: run `./hey setup wizard --complete-stage 3 --json` (or `--skip-stage 3 --json` when skipped).
 
 ---
 
@@ -125,14 +128,16 @@ Present `[Stage 4/5]`:
    - `AI Agent-Managed Schedule` — render schedules via `./hey cron render --job all --member $MEMBER --json` and register in the host agent's native scheduler (never OS `launchd`/`crontab`).
    - `Shared 24/7 host later` — see [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](docs/EXTERNAL_ACTIVITY_RUNTIME.md).
 2. **Cross-Repo Bridge wiring:** **Only** show this row when `sibling_git_repos.length > 0` (or setup was started inside a code repo). Confirm wiring `.mgmt-bridge.md` + harness pointer + `.git/info/exclude` per [`docs/CROSS_REPO_BRIDGE.md`](docs/CROSS_REPO_BRIDGE.md).
+3. Advance wizard state: run `./hey setup wizard --complete-stage 4 --json` (or `--skip-stage 4 --json`).
 
 ---
 
 ## Stage 5/5 — First Git Save, Validation & Team Invite Card
 
 1. Run `./hey validate --with-kg` and confirm `0` errors / `0` KG hard errors.
-2. In `init` mode, stage initialized files (never `.env`), commit (`git commit -m "Initialize desk workspace"`), and push (`git push -u origin main`) if `origin` is configured.
-3. Output the **Completion & Team Invite Card** using `teammate_join_prompt` and `bridge_prompt` from `./hey setup status --json`:
+2. Mark Stage 5 complete: `./hey setup wizard --complete-stage 5 --json`.
+3. In `init` mode, stage initialized files (never `.env`), commit (`git commit -m "Initialize desk workspace"`), and push (`git push -u origin main`) if `origin` is configured.
+4. Output the **Completion & Team Invite Card** using `teammate_join_prompt` and `bridge_prompt` from `./hey setup status --json`:
    - **In `plain` mode:** Show folder path, save/sync mode (*"내 컴퓨터 Git 기록 + GitHub 팀 동기화"* or *"내 컴퓨터 Git 기록"*), validation status, and **easy teammate onboarding steps** (if on GitHub: ① GitHub 저장소 `Settings → Collaborators → Add people`에서 팀원 초대하기, ② 아래 `teammate_join_prompt.plain_ko` / `plain_en` 문구 전달하기), plus 3 sample things they can say right now (*"출근했어"*, *"오늘 회의 내용 정리해서 할 일 뽑아줘"*, *"퇴근할게"*).
    - **In `developer` mode:** Show path, `MEMBER`, `TZ`, `origin`, `upstream` (`DISABLED` pushurl), `teammate_join_prompt.ko/en`, and `bridge_prompt` (when relevant).
-4. Immediately transition into `.agents/skills/desk-daily/SKILL.md` (`open` mode): run `./hey loop digest --member $MEMBER --record`, show today's starting brief, and ask what priority to start with.
+5. Immediately transition into `.agents/skills/desk-daily/SKILL.md` (`open` mode): run `./hey loop digest --member $MEMBER --record`, show today's starting brief, and ask what priority to start with.

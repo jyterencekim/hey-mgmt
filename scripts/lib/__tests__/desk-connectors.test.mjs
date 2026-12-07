@@ -10,10 +10,12 @@ import {
   configureConnector,
   extractDriveFolderId,
   inspectConnectorsStatus,
+  prepareConnectorSecretSlots,
   renderGmailOAuthUrl,
   renderSlackAppManifest,
   testConnector,
 } from '../desk-connectors.mjs';
+import { parseEnvFile, upsertEnvVariables } from '../desk-setup.mjs';
 import { pushAgentActivityEvents } from '../activity-runner.mjs';
 import {
   detectGitRemoteAndBranch,
@@ -72,6 +74,31 @@ describe('desk-connectors', () => {
     assert.equal(out.manifest.display_information.name, 'acme-desk');
     assert.ok(out.manifest.oauth_config.scopes.bot.includes('channels:history'));
     assert.ok(out.manifest.oauth_config.scopes.bot.includes('users:read'));
+    assert.equal(out.instructions.join('\n').includes('--set-env SLACK_BOT_TOKEN='), false);
+    assert.equal(out.instructions.join('\n').includes('./hey connector secret slack'), true);
+  });
+
+  it('scaffolds empty .env secret slots out-of-band without leaking secrets', () => {
+    upsertEnvVariables(resolve(tmpRoot, '.env'), { NOTION_TOKEN: 'ntn-existing-keep' });
+
+    const prep = prepareConnectorSecretSlots(tmpRoot, 'slack');
+    assert.equal(prep.ok, true);
+    assert.deepEqual(prep.scaffolded_empty_keys, ['SLACK_BOT_TOKEN']);
+    assert.equal(prep.credentials_ready, false);
+    assert.deepEqual(prep.missing_env_keys, ['SLACK_BOT_TOKEN']);
+    assert.equal(prep.tty_command, './hey connector secret slack');
+
+    const envBefore = parseEnvFile(resolve(tmpRoot, '.env'));
+    assert.equal(envBefore.SLACK_BOT_TOKEN, '');
+    assert.equal(envBefore.NOTION_TOKEN, 'ntn-existing-keep');
+
+    // Simulate user entering secret out-of-band directly into .env
+    upsertEnvVariables(resolve(tmpRoot, '.env'), { SLACK_BOT_TOKEN: 'xoxb-out-of-band-secret' });
+    const after = prepareConnectorSecretSlots(tmpRoot, 'slack');
+    assert.equal(after.credentials_ready, true);
+    assert.deepEqual(after.scaffolded_empty_keys, []);
+    assert.deepEqual(after.missing_env_keys, []);
+    assert.equal(JSON.stringify(after).includes('xoxb-out-of-band-secret'), false);
   });
 
   it('configures connectors atomically without leaking secret values in status', () => {

@@ -58,7 +58,7 @@ pnpm install
 
 Run the deterministic CLI directly:
 
-- **Inspect wizard state & defaults:** `./hey setup wizard --json`
+- **Inspect wizard state & next pending stage:** `./hey setup wizard --next-only --json` (or `--complete-stage <n>` / `--skip-stage <n>`)
 - **Re-home `origin` to your team repo (keeps `jyterencekim/hey-mgmt` as push-disabled `upstream`):**
   ```bash
   ./hey setup rehome --origin <your-team-git-url>   # or --create-gh <org/repo> --visibility private | --local-only
@@ -94,21 +94,19 @@ Link **GitHub**, **Slack**, **Google Drive**, **Notion**, **Gmail**, or **Conflu
 ./hey connector configure slack --mode agent-mcp --channels "C0123456789" --json
 ./hey connector configure confluence --mode agent-mcp --spaces "ENG,PROD" --json
 
-# Example B1: Slack via Bot Token
+# Example B1: Slack via Bot Token (keep secrets out of AI chat)
 ./hey connector manifest slack --json         # Prints Slack App Manifest + setup URL
-./hey connector configure slack --mode api-token --set-env SLACK_BOT_TOKEN=xoxb-...
+./hey connector secret slack                  # Prompts in your terminal (masked) and writes .env
 ./hey connector discover slack --json         # Lists channels & member ID suggestions
 ./hey connector configure slack --mode api-token --channels "C0123456789"
 ./hey connector test slack --json
 
 # Example B2: Confluence via Atlassian API Token (always pass --spaces via CLI)
-./hey connector configure confluence --mode api-token \
-  --spaces "ENG,PROD" \
-  --set-env ATLASSIAN_EMAIL=you@company.com \
-  --set-env ATLASSIAN_API_TOKEN=your-token \
-  --set-env ATLASSIAN_BASE_URL=https://your-domain.atlassian.net
+./hey connector configure confluence --mode api-token --spaces "ENG,PROD" --prepare-env
+./hey connector secret confluence             # Prompts in your terminal for email/token/base URL
+
 # Example B3: Gmail via OAuth
-./hey connector configure gmail --mode api-token --set-env GMAIL_CLIENT_ID=... --set-env GMAIL_CLIENT_SECRET=...
+./hey connector secret gmail                  # Enter GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET in terminal
 ./hey connector oauth-url gmail --json
 ./hey connector oauth-exchange gmail --code "<auth-code>" --json
 ./hey connector test gmail --json
@@ -154,7 +152,16 @@ Talk naturally to your agent — `.agents/skills/desk-daily/SKILL.md` handles th
 
 ---
 
-## 7. Optional Web Board & Reference Guides
+## 7. Keeping Your Team Repo Updated From Upstream
+
+Pull future `hey-mgmt` CLI, skill, hook, and board updates without touching your team's `content/`, `workspace/`, or `index/`:
+
+```bash
+./hey upgrade --from-upstream --dry-run   # Preview engine-only changes
+./hey upgrade --from-upstream             # Sync engine paths, rebuild indexes, and validate
+```
+
+## 8. Optional Web Board & Reference Guides
 
 - **Optional Web Board (`apps/board` + `apps/api`):** Install app dependencies once before running `pnpm dev`:
   ```bash

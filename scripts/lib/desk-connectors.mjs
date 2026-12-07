@@ -405,7 +405,7 @@ export function renderSlackAppManifest({ botName = 'hey-desk' } = {}) {
     instructions: [
       'Open https://api.slack.com/apps?new_app=1 and choose "From an app manifest".',
       'Paste the JSON manifest below, install to your workspace, and copy the Bot User OAuth Token (xoxb-...).',
-      'Run `./hey connector configure slack --mode api-token --set-env SLACK_BOT_TOKEN=xoxb-...` and then `./hey connector discover slack --json`.',
+      'Run `./hey connector secret slack` in your terminal (or paste `SLACK_BOT_TOKEN=` into `.env` after `./hey connector secret slack --check`) and then run `./hey connector discover slack --json`.',
     ],
     manifest,
   };
@@ -652,12 +652,15 @@ export function configureConnector(repoRoot, source, options = {}) {
   writeYamlFile(policyPath, policy);
   writeYamlFile(fisherPath, fisher);
 
+  const secretSlots = options.prepareEnv ? prepareConnectorSecretSlots(root, normalizedSource) : null;
+
   return {
     ok: true,
     source: normalizedSource,
     enabled,
     mode,
     env_updated_keys: envResult.updated_keys,
+    ...(secretSlots ? { secret_slots: secretSlots } : {}),
     targets:
       repos ??
       channels ??
@@ -830,5 +833,100 @@ export async function exchangeGmailOAuthCode(repoRoot, { code, redirectUri } = {
     redirect_uri: resolvedRedirectUri,
     env_updated_keys: envResult.updated_keys,
     has_refresh_token: true,
+  };
+}
+
+export const CONNECTOR_SECRET_SLOT_KEYS = {
+  github: ['GITHUB_TOKEN'],
+  slack: ['SLACK_BOT_TOKEN'],
+  drive: ['GOOGLE_SERVICE_ACCOUNT_JSON_PATH'],
+  notion: ['NOTION_TOKEN'],
+  gmail: ['GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET'],
+  confluence: ['ATLASSIAN_EMAIL', 'ATLASSIAN_API_TOKEN', 'ATLASSIAN_BASE_URL'],
+};
+
+const CONNECTOR_PROMPT_SPECS = {
+  github: [{ key: 'GITHUB_TOKEN', secret: true, label: 'GitHub Personal Access Token (optional if `gh auth login` is active)' }],
+  slack: [{ key: 'SLACK_BOT_TOKEN', secret: true, label: 'Slack Bot User OAuth Token (xoxb-...)' }],
+  drive: [{ key: 'GOOGLE_SERVICE_ACCOUNT_JSON_PATH', secret: false, label: 'Path to Google Service Account JSON key file' }],
+  notion: [{ key: 'NOTION_TOKEN', secret: true, label: 'Notion Internal Integration Token (ntn_...)' }],
+  gmail: [
+    { key: 'GMAIL_CLIENT_ID', secret: false, label: 'Google OAuth Client ID' },
+    { key: 'GMAIL_CLIENT_SECRET', secret: true, label: 'Google OAuth Client Secret' },
+  ],
+  confluence: [
+    { key: 'ATLASSIAN_EMAIL', secret: false, label: 'Atlassian Account Email' },
+    { key: 'ATLASSIAN_API_TOKEN', secret: true, label: 'Atlassian API Token' },
+    { key: 'ATLASSIAN_BASE_URL', secret: false, label: 'Atlassian Base URL (https://<domain>.atlassian.net)' },
+  ],
+};
+
+export function getConnectorPromptKeys(source) {
+  const normalizedSource = assertConnectorSource(source);
+  return (CONNECTOR_PROMPT_SPECS[normalizedSource] ?? []).map((item) => ({ ...item }));
+}
+
+/**
+ * Scaffold empty .env slots for missing connector credentials without ever
+ * exposing or returning secret values, so secrets stay out of AI chat prompts.
+ */
+export function prepareConnectorSecretSlots(repoRoot, source) {
+  const root = resolve(repoRoot ?? process.cwd());
+  const normalizedSource = assertConnectorSource(source);
+  const envPath = resolve(root, '.env');
+  const rootEnv = parseEnvFile(envPath);
+  const mergedEnv = loadMergedEnv(root);
+  const beforeCreds = evaluateCredentials(normalizedSource, mergedEnv);
+
+  const slotKeys = CONNECTOR_SECRET_SLOT_KEYS[normalizedSource] ?? [];
+  const skipScaffold =
+    (normalizedSource === 'github' && beforeCreds.ready) ||
+    (normalizedSource === 'drive' && beforeCreds.ready);
+
+  const emptyUpdates = {};
+  if (!skipScaffold) {
+    for (const key of slotKeys) {
+      const hasMergedValue = Boolean(mergedEnv[key]);
+      const hasRootKey = Object.prototype.hasOwnProperty.call(rootEnv, key);
+      if (!hasMergedValue && !hasRootKey) {
+        emptyUpdates[key] = '';
+      }
+    }
+  }
+
+  let scaffoldedEmptyKeys = [];
+  if (Object.keys(emptyUpdates).length > 0) {
+    const res = upsertEnvVariables(envPath, emptyUpdates);
+    scaffoldedEmptyKeys = res.updated_keys;
+  }
+
+  const afterEnv = loadMergedEnv(root);
+  const creds = evaluateCredentials(normalizedSource, afterEnv);
+  const oauthClientReady = normalizedSource === 'gmail'
+    ? Boolean(afterEnv.GMAIL_CLIENT_ID && afterEnv.GMAIL_CLIENT_SECRET)
+    : undefined;
+
+  const ttyCommand = `./hey connector secret ${normalizedSource}`;
+  const instructions = creds.ready
+    ? [`Credentials for '${normalizedSource}' are ready.`]
+    : [
+        `Run \`${ttyCommand}\` in your terminal, or fill the empty key(s) in ${envPath} directly.`,
+        ...(normalizedSource === 'gmail' && oauthClientReady && !creds.ready
+          ? ['Once GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET are set, run `./hey connector oauth-url gmail --json` and `./hey connector oauth-exchange gmail --code "<code>" --json`.']
+          : []),
+      ];
+
+  return {
+    ok: true,
+    source: normalizedSource,
+    env_path: envPath,
+    scaffolded_empty_keys: scaffoldedEmptyKeys,
+    credentials_ready: creds.ready,
+    ...(oauthClientReady !== undefined ? { oauth_client_ready: oauthClientReady } : {}),
+    required_env_keys: creds.required_env_keys,
+    present_env_keys: creds.present_env_keys,
+    missing_env_keys: creds.missing_env_keys,
+    tty_command: ttyCommand,
+    instructions,
   };
 }

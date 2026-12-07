@@ -246,7 +246,22 @@ export const CAPABILITIES = [
 
       const remote = toolingVersions(repoRoot, 'origin/main');
       const vstr = `hey v${local.hey}, skills v${local.skills}`;
-      if (!remote) return { ok: true, detail: `${vstr} (no origin/main to compare)${note}` };
+
+      const upstreamUrl = gitConfig(repoRoot, 'remote.upstream.url');
+      let upstreamAheadNote = '';
+      if (upstreamUrl) {
+        try { execFileSync('git', ['fetch', '--quiet', 'upstream', 'main'], { cwd: repoRoot, stdio: 'ignore' }); }
+        catch { /* offline ok */ }
+        const up = toolingVersions(repoRoot, 'upstream/main');
+        if (up && (cmpVersion(local.hey, up.hey) < 0 || cmpVersion(local.skills, up.skills) < 0)) {
+          upstreamAheadNote = ` — upstream template has hey v${up.hey}, skills v${up.skills} (run \`./hey upgrade --from-upstream\`)`;
+        }
+      }
+
+      if (!remote) {
+        if (upstreamAheadNote) return { ok: false, detail: `${vstr}${upstreamAheadNote}` };
+        return { ok: true, detail: `${vstr} (no origin/main to compare)${note}` };
+      }
 
       const heyBehind = cmpVersion(local.hey, remote.hey) < 0;
       const skillsBehind = cmpVersion(local.skills, remote.skills) < 0;
@@ -259,7 +274,10 @@ export const CAPABILITIES = [
           heyBehind ? `hey v${local.hey} < main v${remote.hey}` : `hey v${local.hey}`,
           skillsBehind ? `skills v${local.skills} < main v${remote.skills}` : `skills v${local.skills}`,
         ];
-        return { ok: false, detail: `${parts.join(', ')}${behind ? ` — ${behind} commits behind` : ''}${note}` };
+        return { ok: false, detail: `${parts.join(', ')}${behind ? ` — ${behind} commits behind` : ''}${note}${upstreamAheadNote}` };
+      }
+      if (upstreamAheadNote) {
+        return { ok: false, detail: `${vstr}${upstreamAheadNote}` };
       }
       if (behind) return { ok: true, detail: `${vstr} — current tooling; ${behind} commits behind (content)${note}` };
       return { ok: true, detail: `${vstr} — up to date with main${note}` };

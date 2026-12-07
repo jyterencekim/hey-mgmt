@@ -64,12 +64,14 @@ Open any AI agent in your workspace folder (for example `Documents/`) and paste 
 git clone https://github.com/jyterencekim/hey-mgmt.git my-team-mgmt
 cd my-team-mgmt
 pnpm install
-./hey setup wizard --json
+./hey setup wizard --next-only --json
 ./hey setup rehome --origin <your-team-git-url>   # or --create-gh <org/repo> --visibility private | --local-only
 ./hey setup apply --mode init --member yourname --lang en --tone balanced --tz Asia/Seoul --prune-starters --sync-repos-vocab --json
 ./hey connector status --json
 ./hey cron render --job all --json
 ./hey validate --with-kg
+# Later: pull engine/skill updates from upstream without touching content/ or workspace/
+./hey upgrade --from-upstream --dry-run && ./hey upgrade --from-upstream
 ```
 
 ### 4. Operating With or Without a Dedicated Machine (`Fisher`)

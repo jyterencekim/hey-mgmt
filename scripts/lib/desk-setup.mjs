@@ -289,6 +289,153 @@ function probeRuntimeTools(repoRoot) {
   };
 }
 
+function hasActiveMemberLogActivity(repoRoot, member) {
+  if (!member) return false;
+  const logsDir = resolve(repoRoot, 'workspace', member, 'logs');
+  if (!existsSync(logsDir)) return false;
+  try {
+    return readdirSync(logsDir).some((name) => name.endsWith('.md'));
+  } catch {
+    return false;
+  }
+}
+
+function readPackageToolingVersions(repoRoot) {
+  const pkgPath = resolve(repoRoot, 'package.json');
+  if (!existsSync(pkgPath)) return { version: '0.0.0', skillsVersion: '0.0.0' };
+  try {
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    return {
+      version: String(pkg.version ?? '0.0.0'),
+      skillsVersion: String(pkg.skillsVersion ?? '0.0.0'),
+    };
+  } catch {
+    return { version: '0.0.0', skillsVersion: '0.0.0' };
+  }
+}
+
+export function readTeamSetupStamp(repoRoot) {
+  const govPath = resolve(repoRoot, 'content', 'policies', 'governance.yml');
+  if (!existsSync(govPath)) return null;
+  try {
+    const parsed = parseYaml(readFileSync(govPath, 'utf8')) ?? {};
+    return parsed?.x_team_setup && typeof parsed.x_team_setup === 'object'
+      ? parsed.x_team_setup
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeTeamSetupStamp(repoRoot, patch = {}) {
+  const govPath = resolve(repoRoot, 'content', 'policies', 'governance.yml');
+  if (!existsSync(govPath)) return null;
+  const header = readYamlHeaderComments(govPath);
+  const data = parseYaml(readFileSync(govPath, 'utf8')) ?? {};
+  const prev = data.x_team_setup && typeof data.x_team_setup === 'object' ? data.x_team_setup : {};
+  data.x_team_setup = {
+    ...prev,
+    ...patch,
+  };
+  writeFileSync(govPath, `${header}${stringifyYaml(data)}`, 'utf8');
+  return data.x_team_setup;
+}
+
+const WIZARD_STAGE_NUMBERS = [1, 2, 3, 4, 5];
+
+function validateStageNumber(stageNum) {
+  const n = Number(stageNum);
+  if (!Number.isInteger(n) || n < 1 || n > 5) {
+    throw new Error(`Invalid wizard stage '${stageNum}'. Expected integer 1..5.`);
+  }
+  return n;
+}
+
+export function loadWizardState(repoRoot) {
+  const root = resolve(repoRoot ?? process.cwd());
+  const statePath = resolve(root, '.hey', 'setup-state.json');
+  if (!existsSync(statePath)) {
+    return {
+      exists: false,
+      path: statePath,
+      wizard_active: false,
+      completed_stages: [],
+      skipped_stages: [],
+      updated_at: null,
+    };
+  }
+  try {
+    const parsed = JSON.parse(readFileSync(statePath, 'utf8'));
+    const completed = Array.isArray(parsed.completed_stages)
+      ? [...new Set(parsed.completed_stages.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 5))].sort((a, b) => a - b)
+      : [];
+    const skipped = Array.isArray(parsed.skipped_stages)
+      ? [...new Set(parsed.skipped_stages.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 5 && !completed.includes(n)))].sort((a, b) => a - b)
+      : [];
+    return {
+      exists: true,
+      path: statePath,
+      wizard_active: Boolean(parsed.wizard_active),
+      completed_stages: completed,
+      skipped_stages: skipped,
+      updated_at: parsed.updated_at ?? null,
+    };
+  } catch {
+    return {
+      exists: false,
+      path: statePath,
+      wizard_active: false,
+      completed_stages: [],
+      skipped_stages: [],
+      updated_at: null,
+    };
+  }
+}
+
+export function updateWizardState(repoRoot, { completeStages = [], skipStages = [], reset = false, wizardActive } = {}) {
+  const root = resolve(repoRoot ?? process.cwd());
+  const statePath = resolve(root, '.hey', 'setup-state.json');
+  if (reset) {
+    rmSync(statePath, { force: true });
+    return loadWizardState(root);
+  }
+
+  const prev = loadWizardState(root);
+  const completedSet = new Set(prev.completed_stages);
+  const skippedSet = new Set(prev.skipped_stages);
+
+  for (const s of completeStages) {
+    const n = validateStageNumber(s);
+    completedSet.add(n);
+    skippedSet.delete(n);
+  }
+  for (const s of skipStages) {
+    const n = validateStageNumber(s);
+    skippedSet.add(n);
+    completedSet.delete(n);
+  }
+
+  const completed_stages = [...completedSet].sort((a, b) => a - b);
+  const skipped_stages = [...skippedSet].sort((a, b) => a - b);
+  const doneSet = new Set([...completed_stages, ...skipped_stages]);
+  const allDone = WIZARD_STAGE_NUMBERS.every((n) => doneSet.has(n));
+  const nextActive = wizardActive !== undefined ? Boolean(wizardActive) : !allDone;
+
+  const payload = {
+    updated_at: new Date().toISOString(),
+    wizard_active: nextActive,
+    completed_stages,
+    skipped_stages,
+  };
+  mkdirSync(dirname(statePath), { recursive: true });
+  writeFileSync(statePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  return {
+    exists: true,
+    path: statePath,
+    ...payload,
+  };
+}
+
 export function inspectSetupStatus(repoRoot, options = {}) {
   const root = resolve(repoRoot ?? process.cwd());
   const allMembers = listMemberEntries(root);
@@ -302,9 +449,11 @@ export function inspectSetupStatus(repoRoot, options = {}) {
   const initializedMarker = existsSync(initMarkerPath)
     ? JSON.parse(readFileSync(initMarkerPath, 'utf8'))
     : null;
+  const teamSetupStamp = readTeamSetupStamp(root);
 
   const isStarterState =
     !initializedMarker &&
+    !teamSetupStamp &&
     humanMembers.length > 0 &&
     humanMembers.every((m) => STARTER_MEMBERS.has(m.name)) &&
     !hasStarterLogActivity(root);
@@ -344,6 +493,7 @@ export function inspectSetupStatus(repoRoot, options = {}) {
     is_starter_state: isStarterState,
     mode_recommendation: isStarterState ? 'init' : 'join',
     initialized_marker: initializedMarker,
+    team_setup: teamSetupStamp,
     detected_timezone: detectedTimezone,
     env: {
       exists: envExists,
@@ -507,6 +657,8 @@ export function rehomeGitRemotes(repoRoot, options = {}) {
     mode = 'custom-origin';
   }
 
+  updateWizardState(root, { completeStages: [1], wizardActive: true });
+
   return {
     ok: true,
     mode,
@@ -527,47 +679,7 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
   const existingAreas = status.areas.map((a) => a.name);
   const entryMode = status.mode_recommendation;
 
-  return {
-    wizard_version: 2,
-    canonical_template_url: UPSTREAM_TEMPLATE_URL,
-    entry_mode: entryMode,
-    experience_modes: {
-      default: 'plain',
-      supported: ['plain', 'developer'],
-      plain_jargon_ban: [
-        'clone',
-        'origin',
-        'upstream',
-        'rehome',
-        'IANA',
-        'fixture',
-        'prune',
-        'qmd',
-        'agent-mcp',
-        'api-token',
-        'cron',
-        'topology',
-      ],
-    },
-    preflight: {
-      repo_root: status.repo_root,
-      folder_name: basename(status.repo_root),
-      sync_mode: status.git.sync_mode,
-      git_identity_configured: status.tools.git.identity_configured,
-      needs_bootstrap: status.needs_bootstrap,
-      is_starter_state: status.is_starter_state,
-      needs_rehome: status.git.needs_rehome,
-      detected_timezone: status.detected_timezone,
-      tools: status.tools,
-      sibling_git_repos: siblingNames,
-    },
-    card_format: {
-      one_stage_per_turn: true,
-      header: '[Stage N/5] <Title>',
-      table_columns: ['#', 'Field', 'Detected/Default', 'Options / Notes'],
-      default_shortcut: 'Reply "default" (or "기본값") to accept all detected defaults.',
-    },
-    stages: [
+  const stages = [
       {
         stage: 1,
         id: 'clone-and-rehome',
@@ -625,7 +737,12 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
           { key: 'connectors', label_ko: '연결할 업무 도구', default_ko: '지금은 건너뛰기 (언제든 추가 가능)', options_ko: 'Slack · Google Drive · Notion · Gmail · Confluence' },
           { key: 'enable_qmd', label_ko: '긴 문서 의미 검색 켜기', default_ko: '나중에 필요할 때 켜기', options_ko: '지금 켜기 (문서가 많아졌을 때 뜻으로 검색)' },
         ],
-        commands: ['./hey upgrade --with-optional', './hey connector status --json'],
+        commands: [
+          './hey connector status --json',
+          './hey connector secret <source> --check --json',
+          './hey upgrade --with-optional',
+          './hey setup wizard --complete-stage 3 --json   # or --skip-stage 3 --json',
+        ],
       },
       {
         stage: 4,
@@ -643,7 +760,11 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
             ? [{ key: 'wire_cross_repo_bridge', label_ko: '주변 작업 폴더 연동', default_ko: `${siblingNames.join(', ')} 연결하기`, options_ko: '연결 | 건너뛰기' }]
             : []),
         ],
-        commands: ['./hey cron render --job all --member $MEMBER --json', './scripts/mgmt-sync.sh prompt --json'],
+        commands: [
+          './hey cron render --job all --member $MEMBER --json',
+          './scripts/mgmt-sync.sh prompt --json',
+          './hey setup wizard --complete-stage 4 --json',
+        ],
       },
       {
         stage: 5,
@@ -658,9 +779,109 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
         plain_fields: [
           { key: 'verify_ready', label_ko: '최종 점검', default_ko: '문서 형식 점검 및 오늘 브리핑 열기', options_ko: '자동 확인' },
         ],
-        commands: ['./hey validate --with-kg', './hey loop digest --member $MEMBER --record'],
+        commands: [
+          './hey validate --with-kg',
+          './hey setup wizard --complete-stage 5 --json',
+          './hey loop digest --member $MEMBER --record',
+        ],
       },
-    ],
+    ];
+
+  const persisted = loadWizardState(root);
+  const persistedCompleted = new Set(persisted.completed_stages);
+  const persistedSkipped = new Set(persisted.skipped_stages);
+  const legacyDay2Complete =
+    !persisted.exists &&
+    !status.needs_bootstrap &&
+    (Boolean(status.initialized_marker) || hasActiveMemberLogActivity(root, status.env.member));
+
+  let completedSet;
+  let skippedSet;
+  if (legacyDay2Complete) {
+    completedSet = new Set(WIZARD_STAGE_NUMBERS);
+    skippedSet = new Set();
+  } else {
+    completedSet = new Set(persistedCompleted);
+    skippedSet = new Set(persistedSkipped);
+    const stage1Done =
+      completedSet.has(1) ||
+      entryMode === 'join' ||
+      Boolean(status.git.upstream_url && !status.git.needs_rehome) ||
+      !status.needs_bootstrap;
+    if (stage1Done) {
+      completedSet.add(1);
+      skippedSet.delete(1);
+    }
+    if (completedSet.has(2) || !status.needs_bootstrap) {
+      completedSet.add(2);
+      skippedSet.delete(2);
+    }
+  }
+
+  const completed_stages = [...completedSet].sort((a, b) => a - b);
+  const skipped_stages = [...skippedSet].filter((n) => !completedSet.has(n)).sort((a, b) => a - b);
+  const doneSet = new Set([...completed_stages, ...skipped_stages]);
+  const pending_stages = WIZARD_STAGE_NUMBERS.filter((n) => !doneSet.has(n));
+  const is_complete = pending_stages.length === 0;
+  const next_stage_number = pending_stages[0] ?? null;
+  const next_stage = next_stage_number ? stages.find((s) => s.stage === next_stage_number) ?? null : null;
+  const day2_mode = is_complete && !status.needs_bootstrap;
+  const resume_hint = day2_mode
+    ? 'Setup complete (day2_mode=true). Exit BOOTSTRAP.md immediately and follow AGENTS.md.'
+    : `Present [Stage ${next_stage_number}/5] (${next_stage?.id}) and advance via CLI.`;
+
+  return {
+    wizard_version: 3,
+    canonical_template_url: UPSTREAM_TEMPLATE_URL,
+    entry_mode: entryMode,
+    state: {
+      team_initialized: Boolean(status.team_setup || !status.is_starter_state),
+      completed_stages,
+      skipped_stages,
+      pending_stages,
+      is_complete,
+      day2_mode,
+      next_stage_number,
+      next_stage,
+      resume_hint,
+    },
+    experience_modes: {
+      default: 'plain',
+      supported: ['plain', 'developer'],
+      plain_jargon_ban: [
+        'clone',
+        'origin',
+        'upstream',
+        'rehome',
+        'IANA',
+        'fixture',
+        'prune',
+        'qmd',
+        'agent-mcp',
+        'api-token',
+        'cron',
+        'topology',
+      ],
+    },
+    preflight: {
+      repo_root: status.repo_root,
+      folder_name: basename(status.repo_root),
+      sync_mode: status.git.sync_mode,
+      git_identity_configured: status.tools.git.identity_configured,
+      needs_bootstrap: status.needs_bootstrap,
+      is_starter_state: status.is_starter_state,
+      needs_rehome: status.git.needs_rehome,
+      detected_timezone: status.detected_timezone,
+      tools: status.tools,
+      sibling_git_repos: siblingNames,
+    },
+    card_format: {
+      one_stage_per_turn: true,
+      header: '[Stage N/5] <Title>',
+      table_columns: ['#', 'Field', 'Detected/Default', 'Options / Notes'],
+      default_shortcut: 'Reply "default" (or "기본값") to accept all detected defaults.',
+    },
+    stages: options.nextOnly ? (next_stage ? [next_stage] : []) : stages,
   };
 }
 
@@ -1305,6 +1526,23 @@ export function applySetup(repoRoot, options = {}) {
     ) + '\n',
     'utf8',
   );
+
+  if (mode === 'init') {
+    const pkgVersions = readPackageToolingVersions(root);
+    writeTeamSetupStamp(root, {
+      initialized_at: new Date().toISOString(),
+      initialized_by: member,
+      template_url: UPSTREAM_TEMPLATE_URL,
+      template_version: pkgVersions.version,
+      skills_version: pkgVersions.skillsVersion,
+    });
+  }
+
+  const stage1DoneAfterApply = mode === 'join' || !inspectGitRemotes(root).needs_rehome;
+  updateWizardState(root, {
+    completeStages: stage1DoneAfterApply ? [1, 2] : [2],
+    wizardActive: true,
+  });
 
   let gitIdentity = null;
   if (existsSync(resolve(root, '.git'))) {
