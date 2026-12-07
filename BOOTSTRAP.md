@@ -2,6 +2,8 @@
 
 Use `https://github.com/jyterencekim/hey-mgmt` as the canonical upstream template so any team or solo user—including people who have never used Git before—can set up a Git-backed desk in 5 standardized stages.
 
+> **Prerequisite for AI Agents & Users:** Run this setup inside a **desktop/local AI agent** (`Claude Desktop` Code tab, `ChatGPT Codex`, `Cursor`, `Antigravity`, CLI) opened in any folder such as `Documents/`. Browser-only web chats (`chatgpt.com`, `claude.ai`) cannot access local files or Git. See [`content/playbooks/playbook_non-developer-onboarding.md`](content/playbooks/playbook_non-developer-onboarding.md).
+
 > [!NOTE]
 > **Day-2 Fast-Exit Gate:** Inside an already-cloned repo, run `./hey setup wizard --next-only --json` first. If `state.day2_mode === true` (and the user did not ask to re-run setup or onboard a new teammate), **stop reading `BOOTSTRAP.md` immediately** and follow [`AGENTS.md`](AGENTS.md).
 
@@ -121,15 +123,17 @@ Run `./hey connector status --json` and inspect active host MCP/plugins, then pr
 
 ---
 
-## Stage 4/5 — Daily Auto-Sync Schedule & Surrounding Workspaces
+## Stage 4/5 — Daily Auto-Sync Schedule, Global Desk Link & Surrounding Workspaces
 
 Present `[Stage 4/5]`:
 1. **Daily prep & catch-up schedule:**
    - `Session-start catch-up (default)` — *"앱을 켤 때마다 밀린 알림과 팀 변경 내용을 자동으로 정리합니다 (추가 설정 없음)"*
    - `AI Agent-Managed Schedule` — render schedules via `./hey cron render --job all --member $MEMBER --json` and register in the host agent's native scheduler (never OS `launchd`/`crontab`).
    - `Shared 24/7 host later` — see [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](docs/EXTERNAL_ACTIVITY_RUNTIME.md).
-2. **Cross-Repo Bridge wiring:** **Only** show this row when `sibling_git_repos.length > 0` (or setup was started inside a code repo). Confirm wiring `.mgmt-bridge.md` + harness pointer + `.git/info/exclude` per [`docs/CROSS_REPO_BRIDGE.md`](docs/CROSS_REPO_BRIDGE.md).
-3. Advance wizard state: run `./hey setup wizard --complete-stage 4 --json` (or `--skip-stage 4 --json`).
+2. **Global Desk Link (`./hey setup global-link --apply --json`, recommended `Yes` in `plain` mode):**
+   - Ask whether to register a non-destructive pointer in the user's global AI instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.agents/AGENTS.md`) so they can talk to their work desk from **any** window without re-opening the `<team>-mgmt` folder every time.
+3. **Cross-Repo Bridge wiring:** **Only** show this row when `sibling_git_repos.length > 0` (or setup was started inside a code repo). Confirm wiring `.mgmt-bridge.md` + harness pointer + `.git/info/exclude` per [`docs/CROSS_REPO_BRIDGE.md`](docs/CROSS_REPO_BRIDGE.md).
+4. Advance wizard state: run `./hey setup wizard --complete-stage 4 --json` (or `--skip-stage 4 --json`).
 
 ---
 
@@ -139,6 +143,6 @@ Present `[Stage 4/5]`:
 2. Mark Stage 5 complete: `./hey setup wizard --complete-stage 5 --json`.
 3. In `init` mode, stage initialized files (never `.env`), commit (`git commit -m "Initialize desk workspace"`), and push (`git push -u origin main`) if `origin` is configured.
 4. Output the **Completion & Team Invite Card** using `teammate_join_prompt` and `bridge_prompt` from `./hey setup status --json`:
-   - **In `plain` mode:** Show folder path, save/sync mode (*"내 컴퓨터 Git 기록 + GitHub 팀 동기화"* or *"내 컴퓨터 Git 기록"*), validation status, and **easy teammate onboarding steps** (if on GitHub: ① GitHub 저장소 `Settings → Collaborators → Add people`에서 팀원 초대하기, ② 아래 `teammate_join_prompt.plain_ko` / `plain_en` 문구 전달하기), plus 3 sample things they can say right now (*"출근했어"*, *"오늘 회의 내용 정리해서 할 일 뽑아줘"*, *"퇴근할게"*).
+   - **In `plain` mode:** Show folder path, save/sync mode (*"내 컴퓨터 Git 기록 + GitHub 팀 동기화"* or *"내 컴퓨터 Git 기록"*), global desk link status, validation status, and **easy teammate onboarding steps** (`teammate_join_prompt.onboarding_message_ko` / `onboarding_message_en` covering desktop AI app install, GitHub `Collaborators` invite, `Documents` folder open, and the plain-language join prompt), plus 3 sample things they can say right now (*"출근했어"*, *"오늘 회의 내용 정리해서 할 일 뽑아줘"*, *"퇴근할게"*).
    - **In `developer` mode:** Show path, `MEMBER`, `TZ`, `origin`, `upstream` (`DISABLED` pushurl), `teammate_join_prompt.ko/en`, and `bridge_prompt` (when relevant).
 5. Immediately transition into `.agents/skills/desk-daily/SKILL.md` (`open` mode): run `./hey loop digest --member $MEMBER --record`, show today's starting brief, and ask what priority to start with.

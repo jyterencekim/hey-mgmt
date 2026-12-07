@@ -1,0 +1,66 @@
+---
+id: playbook_non-developer-onboarding
+type: playbook
+title: 'Playbook: Non-Developer & First-Time User Onboarding'
+created_at: '2026-12-07'
+updated_at: '2026-12-07'
+playbook_version: 0.1.0
+owner: team
+status: active
+tags:
+  - Onboarding
+  - Operations
+  - UX
+  - Documentation
+relations:
+  - type: implements
+    target: playbook_operating-philosophy
+---
+
+# Playbook: Non-Developer & First-Time User Onboarding
+
+This playbook defines the standard path for **first-time installers and non-developer teammates** (PM, BD, Ops, Design, Founders, Writers) who have never used Git and do not work inside code repositories.
+
+## 1. Critical Prerequisite Boundary: Desktop AI App vs Browser Web Chat
+
+Browser-only AI chats (`chatgpt.com`, `claude.ai`) run inside a web sandbox and **cannot** open local folders, run Git, or save Markdown files on the member's machine.
+
+Every non-developer member MUST start with **one desktop/local AI agent app**:
+- **Claude Desktop** (`Code` tab)
+- **ChatGPT Codex** desktop app
+- **Cursor** (hide the left file sidebar and use the chat pane)
+- **Antigravity** (hide the file tree and use the chat pane)
+
+## 2. First-Time Install in 3 Steps (No Repo Concept Required)
+
+1. **Install and sign in** to one desktop AI app above.
+2. **Open the default `Documents` (`문서`) folder** via `Open Folder` (`폴더 열기`) inside the app.
+3. **Paste one prompt and reply `"기본값"` / `"default"`** to accept recommended choices:
+   - **Starting a brand-new desk:**
+     ```text
+     https://github.com/jyterencekim/hey-mgmt 의 BOOTSTRAP.md 안내에 따라 내 업무 공간을 세팅해줘. 나는 Git을 써본 적이 없으니 어려운 개발 용어 없이 쉬운 말로 한 단계씩 물어보고, Git·프로그램 설치나 GitHub 로그인·동기화 명령어는 네가 알아서 처리해줘.
+     ```
+   - **Joining an existing team desk:** Accept the GitHub `Settings → Collaborators` email invite first, then paste `teammate_join_prompt.plain_ko` (or `plain_en`).
+
+During setup, the agent checks `git`, `node`, `pnpm`, and `gh`, installs missing tools after one confirmation, runs browser sign-in (`gh auth login --web -h github.com -p https`) without SSH keys or manual tokens, sets Git author identity automatically, and initializes Git history.
+
+## 3. Three Daily Operating Patterns for Non-Repo Users
+
+1. **Pattern A — Pinned Chat Window (Simplest):**
+   Keep the `Documents/<team>-mgmt` window open like a dedicated work assistant chat room and talk naturally (*"출근했어"*, *"방금 회의 내용 정리해줘"*, *"퇴근할게"*).
+2. **Pattern B — Folder-Free Global Routing (`./hey setup global-link --apply`):**
+   During Stage 4 (or anytime via `./hey setup global-link --apply`), the agent writes a `<!-- hey-mgmt:global-desk:start -->` pointer block into the member's global AI instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.agents/AGENTS.md`). Afterwards, opening the AI app from `~` or `Desktop` still routes daily work, tasks, and meeting notes straight to `hey-mgmt`.
+3. **Pattern C — Zero-App Teammates (Slack `@Fisher` or Local Web Board):**
+   Members or external collaborators who prefer zero local AI app usage can interact through a shared Slack `@Fisher` bot (see [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](../../docs/EXTERNAL_ACTIVITY_RUNTIME.md)) or browse/update tasks in the local Web Board (`pnpm dev` → `http://localhost:4321`).
+
+## 4. Ready-to-Send Teammate Invitation Template (For Team Leads)
+
+When inviting a non-developer teammate, add them under GitHub `Settings → Collaborators → Add people`, then send `teammate_join_prompt.onboarding_message_ko` (from `./hey setup status --json`), or customize:
+
+```text
+[우리 팀 업무 공간 시작하기 — 3단계]
+1. 컴퓨터용 AI 앱 설치: Claude Desktop(Code 탭), ChatGPT Codex 앱, Cursor, Antigravity 중 1개를 설치하고 로그인하세요. (웹 브라우저 chatgpt.com / claude.ai 창에서는 내 컴퓨터 폴더와 Git에 접근할 수 없어 동작하지 않습니다.)
+2. GitHub 초대 수락 & 문서 폴더 열기: 이메일로 온 GitHub Collaborator 초대를 수락한 뒤, AI 앱에서 '폴더 열기(Open Folder)'를 눌러 내 컴퓨터의 '문서(Documents)' 폴더를 여세요.
+3. 아래 문장을 AI 채팅창에 그대로 붙여넣고 질문에 답하세요 (잘 모르겠으면 "기본값"이라고 답하면 됩니다):
+   "<team-git-url> 주소의 우리 팀 업무 공간을 내 컴퓨터에 연결해줘(BOOTSTRAP.md 참고). 나는 Git을 써본 적이 없으니 필요한 설치나 GitHub 로그인, 동기화 설정은 네가 맡아서 쉬운 말로 한 단계씩 안내해줘."
+```

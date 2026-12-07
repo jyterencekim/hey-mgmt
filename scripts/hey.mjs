@@ -3453,6 +3453,47 @@ setupCmd
     }
   });
 
+setupCmd
+  .command('global-link')
+  .description('Inspect, apply, or remove global AI agent pointers (~/.claude, ~/.codex, ~/.gemini, ~/.agents) so non-repo users can chat from any folder')
+  .option('--status', 'Inspect global agent pointer status (default)')
+  .option('--apply', 'Add or update global agent pointer block for this desk')
+  .option('--remove', 'Remove global agent pointer block cleanly')
+  .option('--targets <csv>', 'Comma-separated targets: claude,codex,gemini,agents,all (auto-detected if omitted)')
+  .option('--home-dir <path>', 'Override home directory (for testing/sandboxes)')
+  .option('--json', 'Output JSON')
+  .action(async (options) => {
+    try {
+      const { configureGlobalAgentLinks, inspectGlobalAgentLinks } = await import('./lib/desk-setup.mjs');
+      if (options.apply && options.remove) {
+        throw new Error('Specify either --apply or --remove, not both.');
+      }
+      const result = (options.apply || options.remove)
+        ? configureGlobalAgentLinks(repoRoot, {
+            homeDir: options.homeDir,
+            targets: options.targets,
+            remove: Boolean(options.remove),
+          })
+        : {
+            ok: true,
+            action: 'status',
+            repo_root: repoRoot,
+            status: inspectGlobalAgentLinks(repoRoot, { homeDir: options.homeDir }),
+          };
+      if (options.json) {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
+      console.log(`Global desk link (${result.action}) for ${result.repo_root}`);
+      for (const item of result.status) {
+        console.log(`  ${item.target}: ${item.linked ? (item.linked_to_this_desk ? 'linked (this desk)' : 'linked (other desk)') : 'unlinked'} (${item.file})`);
+      }
+    } catch (error) {
+      console.error(`Global link failed: ${error.message}`);
+      process.exitCode = 1;
+    }
+  });
+
 const connectorCmd = program.command('connector').description('Inspect, discover, configure, and test external ingestion connectors');
 
 connectorCmd

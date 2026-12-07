@@ -8,6 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
+import { homedir } from 'node:os';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { CAPABILITIES, cmpVersion } from './capabilities.mjs';
 import { buildCatalogDatabase } from './catalog-db.mjs';
@@ -575,12 +576,157 @@ export function buildTeammateJoinPrompts(repoRoot) {
   }
   const cloneRef = remotes.origin_url;
   const repoName = basename(root);
+  const plainKo = `${cloneRef} 주소의 우리 팀 업무 공간(${repoName})을 내 컴퓨터에 연결해줘(BOOTSTRAP.md 참고). 나는 Git을 써본 적이 없으니 필요한 설치나 GitHub 로그인, 동기화 설정은 네가 맡아서 쉬운 말로 한 단계씩 안내해줘.`;
+  const plainEn = `Connect our team workspace (${repoName}) from ${cloneRef} following BOOTSTRAP.md. I have never used Git before, so please guide me in plain everyday language and handle any installs, GitHub sign-in, cloning, and sync setup for me.`;
   return {
     clone_url: cloneRef,
     ko: `${cloneRef} 를 클론하고 BOOTSTRAP.md를 읽고 내 계정으로 ${repoName} 데스크에 합류(--mode join) 세팅해줘.`,
     en: `Clone ${cloneRef}, read BOOTSTRAP.md, and set up my member desk (--mode join) in ${repoName}.`,
-    plain_ko: `${cloneRef} 주소의 우리 팀 업무 공간(${repoName})을 내 컴퓨터에 연결해줘(BOOTSTRAP.md 참고). 나는 Git을 써본 적이 없으니 필요한 설치나 GitHub 로그인, 동기화 설정은 네가 맡아서 쉬운 말로 한 단계씩 안내해줘.`,
-    plain_en: `Connect our team workspace (${repoName}) from ${cloneRef} following BOOTSTRAP.md. I have never used Git before, so please guide me in plain everyday language and handle any installs, GitHub sign-in, cloning, and sync setup for me.`,
+    plain_ko: plainKo,
+    plain_en: plainEn,
+    onboarding_message_ko: [
+      `[${repoName} 업무 공간 시작하기 — 3단계]`,
+      `1. 컴퓨터용 AI 앱 설치: Claude Desktop(Code 탭), ChatGPT Codex 앱, Cursor, Antigravity 중 1개를 설치하고 로그인하세요. (웹 브라우저 chatgpt.com / claude.ai 창에서는 내 컴퓨터 폴더와 Git에 접근할 수 없어 동작하지 않습니다.)`,
+      `2. GitHub 초대 수락 & 문서 폴더 열기: 이메일로 온 GitHub Collaborator 초대를 수락한 뒤, AI 앱에서 '폴더 열기(Open Folder)'를 눌러 내 컴퓨터의 '문서(Documents)' 폴더를 여세요.`,
+      `3. 아래 문장을 AI 채팅창에 그대로 붙여넣고 질문에 답하세요 (잘 모르겠으면 "기본값"이라고 답하면 됩니다):`,
+      `   "${plainKo}"`,
+    ].join('\n'),
+    onboarding_message_en: [
+      `[Getting Started with ${repoName} — 3 Steps]`,
+      `1. Install a desktop AI app: Claude Desktop (Code tab), ChatGPT Codex app, Cursor, or Antigravity. (Browser-only chats such as chatgpt.com / claude.ai cannot access local folders or Git.)`,
+      `2. Accept the GitHub Collaborator invite email, then click 'Open Folder' in your AI app and select your Documents folder.`,
+      `3. Paste this prompt into the chat and answer the guided questions (reply "default" whenever you want the recommended choice):`,
+      `   "${plainEn}"`,
+    ].join('\n'),
+  };
+}
+
+const GLOBAL_DESK_START = '<!-- hey-mgmt:global-desk:start -->';
+const GLOBAL_DESK_END = '<!-- hey-mgmt:global-desk:end -->';
+const GLOBAL_LINK_TARGETS = ['claude', 'codex', 'gemini', 'agents'];
+
+function getGlobalLinkTargetMap(homeDir) {
+  const homeRoot = resolve(homeDir || homedir());
+  return {
+    claude: { dir: resolve(homeRoot, '.claude'), file: resolve(homeRoot, '.claude', 'CLAUDE.md') },
+    codex: { dir: resolve(homeRoot, '.codex'), file: resolve(homeRoot, '.codex', 'AGENTS.md') },
+    gemini: { dir: resolve(homeRoot, '.gemini'), file: resolve(homeRoot, '.gemini', 'GEMINI.md') },
+    agents: { dir: resolve(homeRoot, '.agents'), file: resolve(homeRoot, '.agents', 'AGENTS.md') },
+  };
+}
+
+function renderGlobalDeskBlock(repoRoot) {
+  const root = resolve(repoRoot);
+  return [
+    GLOBAL_DESK_START,
+    '## Default Work Desk (`hey-mgmt`)',
+    '',
+    `When the user talks about daily work, tasks, meetings, notes, decisions, inbox, or standups ("출근했어", "오늘 뭐 할까", "회의 정리해줘", "진행 기록", "퇴근할게") outside a specific code repository, route to the \`hey-mgmt\` desk at \`${root}\`:`,
+    `- Read \`${root}/AGENTS.md\` and \`${root}/.agents/skills/desk-daily/SKILL.md\`.`,
+    `- Run CLI commands via \`"${root}/scripts/mgmt-sync.sh" run <subcommand>\` (or \`HEY_REPO_ROOT="${root}" "${root}/hey" <subcommand>\`).`,
+    `- Sync \`content/\` and \`workspace/\` updates via \`"${root}/scripts/mgmt-sync.sh" push --message "<summary>" --paths <changed-paths>\`.`,
+    GLOBAL_DESK_END,
+  ].join('\n');
+}
+
+export function inspectGlobalAgentLinks(repoRoot, options = {}) {
+  const root = resolve(repoRoot ?? process.cwd());
+  const map = getGlobalLinkTargetMap(options.homeDir);
+  const blockPattern = new RegExp(`${GLOBAL_DESK_START}[\\s\\S]*?${GLOBAL_DESK_END}`);
+  return GLOBAL_LINK_TARGETS.map((target) => {
+    const { dir, file } = map[target];
+    const dirExists = existsSync(dir);
+    const fileExists = existsSync(file);
+    let linked = false;
+    let linkedToThisDesk = false;
+    if (fileExists) {
+      const content = readFileSync(file, 'utf8');
+      const match = content.match(blockPattern);
+      if (match) {
+        linked = true;
+        linkedToThisDesk = match[0].includes(root);
+      }
+    }
+    return {
+      target,
+      file,
+      dir_exists: dirExists,
+      file_exists: fileExists,
+      linked,
+      linked_to_this_desk: linkedToThisDesk,
+    };
+  });
+}
+
+export function configureGlobalAgentLinks(repoRoot, options = {}) {
+  const root = resolve(repoRoot ?? process.cwd());
+  const homeDir = options.homeDir;
+  const remove = Boolean(options.remove);
+  const map = getGlobalLinkTargetMap(homeDir);
+  const current = inspectGlobalAgentLinks(root, { homeDir });
+
+  let selectedTargets;
+  if (options.targets && String(options.targets).trim() !== '' && String(options.targets).trim().toLowerCase() !== 'auto') {
+    const rawList = Array.isArray(options.targets)
+      ? options.targets
+      : String(options.targets)
+          .split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean);
+    if (rawList.includes('all')) {
+      selectedTargets = [...GLOBAL_LINK_TARGETS];
+    } else {
+      for (const t of rawList) {
+        if (!GLOBAL_LINK_TARGETS.includes(t)) {
+          throw new Error(`Invalid global-link target '${t}'. Valid: ${GLOBAL_LINK_TARGETS.join(', ')}, all.`);
+        }
+      }
+      selectedTargets = [...new Set(rawList)];
+    }
+  } else if (remove) {
+    selectedTargets = current.filter((item) => item.file_exists && item.linked).map((item) => item.target);
+  } else {
+    const detected = current.filter((item) => item.dir_exists || item.file_exists).map((item) => item.target);
+    selectedTargets = detected.length > 0 ? detected : ['claude', 'codex'];
+  }
+
+  const blockPattern = new RegExp(`\\n?${GLOBAL_DESK_START}[\\s\\S]*?${GLOBAL_DESK_END}\\n?`, 'g');
+  const blockText = renderGlobalDeskBlock(root);
+  const updatedFiles = [];
+
+  for (const target of selectedTargets) {
+    const { dir, file } = map[target];
+    if (remove) {
+      if (!existsSync(file)) continue;
+      const before = readFileSync(file, 'utf8');
+      if (!before.includes(GLOBAL_DESK_START)) continue;
+      const stripped = before.replace(blockPattern, '\n').replace(/^\n+/, '').replace(/\n{3,}/g, '\n\n');
+      writeFileSync(file, stripped ? `${stripped.trimEnd()}\n` : '', 'utf8');
+      updatedFiles.push(file);
+      continue;
+    }
+
+    mkdirSync(dir, { recursive: true });
+    const existing = existsSync(file) ? readFileSync(file, 'utf8') : '';
+    let next;
+    if (existing.includes(GLOBAL_DESK_START) && existing.includes(GLOBAL_DESK_END)) {
+      next = existing.replace(new RegExp(`${GLOBAL_DESK_START}[\\s\\S]*?${GLOBAL_DESK_END}`), blockText);
+    } else if (existing.trim()) {
+      next = `${existing.trimEnd()}\n\n${blockText}\n`;
+    } else {
+      next = `${blockText}\n`;
+    }
+    writeFileSync(file, next, 'utf8');
+    updatedFiles.push(file);
+  }
+
+  return {
+    ok: true,
+    action: remove ? 'removed' : 'applied',
+    repo_root: root,
+    targets: selectedTargets,
+    updated_files: updatedFiles,
+    status: inspectGlobalAgentLinks(root, { homeDir }),
   };
 }
 
@@ -752,16 +898,19 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
         plain_title_en: 'Automatic Daily Prep Schedule',
         fields: [
           { key: 'schedule_mode', default: 'session-start-catchup', note: 'session-start-catchup | agent-managed-cron | shared-fisher-later' },
+          { key: 'global_desk_link', default: true, note: 'Optional global agent pointer (~/.claude, ~/.codex, ~/.gemini) for folder-free chat' },
           { key: 'wire_cross_repo_bridge', default: siblingNames.length > 0, show_in_plain_mode: siblingNames.length > 0, note: `Targets: ${siblingNames.join(', ') || '(none)'}` },
         ],
         plain_fields: [
           { key: 'schedule_mode', label_ko: '자동 정리 방식', default_ko: '앱을 켤 때마다 밀린 내용 자동 정리', options_ko: '앱 켤 때 자동 정리 | 매일 아침·저녁 정해진 시간 자동 준비' },
+          { key: 'global_desk_link', label_ko: '폴더 선택 없이 바로 대화 연결', default_ko: '켜기 (권장 — 아무 화면에서 앱만 켜도 업무 공간 자동 연결)', options_ko: '켜기 | 끄기 (전용 폴더 창에서만 사용)' },
           ...(siblingNames.length > 0
             ? [{ key: 'wire_cross_repo_bridge', label_ko: '주변 작업 폴더 연동', default_ko: `${siblingNames.join(', ')} 연결하기`, options_ko: '연결 | 건너뛰기' }]
             : []),
         ],
         commands: [
           './hey cron render --job all --member $MEMBER --json',
+          './hey setup global-link --apply --json',
           './scripts/mgmt-sync.sh prompt --json',
           './hey setup wizard --complete-stage 4 --json',
         ],

@@ -14,10 +14,29 @@ Welcome to `hey-mgmt`. Follow this guide to spin up your Git-backed desk with **
 
 ### 시작하는 법 (3단계)
 
-1. AI 앱(Claude, Cursor, Antigravity, Codex 등)에서 내 문서 폴더(예: `Documents`)를 엽니다.
+> [!IMPORTANT]
+> **웹 브라우저 채팅창(`chatgpt.com`, `claude.ai`)에서는 동작하지 않습니다.** 내 컴퓨터 폴더와 Git에 접근할 수 있는 **데스크톱 AI 앱**(**Claude Desktop** `Code` 탭, **ChatGPT Codex** 앱, **Cursor**, **Antigravity** 중 1개)을 설치해서 사용하세요. 왼쪽 파일 목록은 닫아 두고 채팅창만 띄워 쓰면 됩니다.
+
+1. 데스크톱 AI 앱에서 **`폴더 열기(Open Folder)`**를 눌러 내 컴퓨터의 **`문서(Documents)`** 폴더를 엽니다(특정 코드 폴더가 필요 없습니다).
 2. 아래 문장을 그대로 붙여넣고, AI가 묻는 5단계 질문에 답합니다(추천값 그대로 진행하려면 **"기본값"**이라고만 답하면 됩니다):
    > `https://github.com/jyterencekim/hey-mgmt 의 BOOTSTRAP.md 안내에 따라 내 업무 공간을 세팅해줘. 나는 Git을 써본 적이 없으니 어려운 개발 용어 없이 쉬운 말로 한 단계씩 물어보고, Git·프로그램 설치나 GitHub 로그인·동기화 명령어는 네가 알아서 처리해줘.`
-3. *(팀원 초대 시)* 셋업이 끝나면 GitHub 저장소의 `Settings → Collaborators → Add people`에서 팀원을 추가한 뒤, AI가 만들어 준 초대 한 줄 문구를 팀원에게 전달하세요.
+3. *(팀원 초대 시)* 셋업이 끝나면 GitHub 저장소의 `Settings → Collaborators → Add people`에서 팀원을 추가한 뒤, 아래 초대 안내문을 복사해 팀원에게 전달하세요.
+
+### 'repo(저장소)' 개념 없이 평소에 쓰는 3가지 방법
+
+1. **만들어진 `문서/<팀이름>-mgmt` 창을 전용 업무 채팅방처럼 고정해 쓰기 (기본):** 그 창만 열어 두고 아래 표처럼 일상어로 대화하면 됩니다.
+2. **폴더를 고르지 않고 아무 화면에서나 바로 말 걸기 (`./hey setup global-link --apply`):** 셋업 4단계에서 *"폴더 선택 없이 바로 대화 연결"*을 켜거나 AI에게 *"폴더 안 골라도 바로 연결되게 해줘"*라고 말하면, AI 앱 전역 지침(`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md` 등)에 업무 공간 위치가 자동 등록됩니다. 이후에는 앱을 새로 켜서 홈(`~`)이나 바탕화면 상태여도 바로 일할 수 있습니다.
+3. **데스크톱 AI 앱을 안 쓰는 팀원:** 공용 머신의 Slack `@Fisher` 봇([`EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md))이나 로컬 웹 보드(`pnpm dev` → `http://localhost:4321`)로 참여할 수 있습니다.
+
+### 팀장용: 비개발자 팀원 초대 복붙 안내문 (Slack · 카카오톡용)
+
+```text
+[우리 팀 업무 공간 시작하기 — 3단계]
+1. 컴퓨터용 AI 앱 설치: Claude Desktop(Code 탭), ChatGPT Codex 앱, Cursor, Antigravity 중 1개를 설치하고 로그인하세요. (웹 브라우저 chatgpt.com / claude.ai 창에서는 내 컴퓨터 폴더와 Git에 접근할 수 없어 동작하지 않습니다.)
+2. GitHub 초대 수락 & 문서 폴더 열기: 이메일로 온 GitHub Collaborator 초대를 수락한 뒤, AI 앱에서 '폴더 열기(Open Folder)'를 눌러 내 컴퓨터의 '문서(Documents)' 폴더를 여세요.
+3. 아래 문장을 AI 채팅창에 그대로 붙여넣고 질문에 답하세요 (잘 모르겠으면 "기본값"이라고 답하면 됩니다):
+   "<팀 GitHub 주소> 주소의 우리 팀 업무 공간을 내 컴퓨터에 연결해줘(BOOTSTRAP.md 참고). 나는 Git을 써본 적이 없으니 필요한 설치나 GitHub 로그인, 동기화 설정은 네가 맡아서 쉬운 말로 한 단계씩 안내해줘."
+```
 
 ### 매일 이렇게 말하면 됩니다
 

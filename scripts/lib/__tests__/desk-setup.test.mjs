@@ -8,7 +8,9 @@ import {
   applySetup,
   buildSetupWizardSpec,
   buildTeammateJoinPrompts,
+  configureGlobalAgentLinks,
   inspectGitRemotes,
+  inspectGlobalAgentLinks,
   inspectSetupStatus,
   isUpstreamTemplateRemote,
   parseEnvFile,
@@ -330,6 +332,65 @@ describe('desk-setup', () => {
     const joinPrompts = buildTeammateJoinPrompts(repo);
     assert.ok(joinPrompts.plain_ko.includes('Git을 써본 적이 없으니'));
     assert.ok(joinPrompts.plain_en.includes('never used Git before'));
+    assert.ok(joinPrompts.onboarding_message_ko.includes('문서(Documents)'));
+    assert.ok(joinPrompts.onboarding_message_ko.includes('웹 브라우저'));
+    assert.ok(joinPrompts.onboarding_message_en.includes('Documents'));
+  });
+
+  it('inspects, applies, idempotently updates, and removes global agent pointers without touching user rules', () => {
+    const repo = resolve(sandboxDir, 'global-link-mgmt');
+    const fakeHome = resolve(sandboxDir, 'fake-home');
+    mkdirSync(repo, { recursive: true });
+    mkdirSync(resolve(fakeHome, '.claude'), { recursive: true });
+    writeFile(
+      resolve(fakeHome, '.claude', 'CLAUDE.md'),
+      '# My Custom Rules\nKeep answers concise.\n',
+    );
+    buildStarterFixture(repo);
+    execFileSync('git', ['init', '-b', 'main'], { cwd: repo, stdio: 'ignore' });
+
+    const statusBefore = inspectGlobalAgentLinks(repo, { homeDir: fakeHome });
+    const claudeBefore = statusBefore.find((s) => s.target === 'claude');
+    assert.equal(claudeBefore.file_exists, true);
+    assert.equal(claudeBefore.linked, false);
+
+    // Apply with auto-detection: only .claude exists in fakeHome, so .gemini/.codex should NOT be created
+    const applied = configureGlobalAgentLinks(repo, { homeDir: fakeHome });
+    assert.equal(applied.ok, true);
+    assert.deepEqual(applied.targets, ['claude']);
+    assert.equal(existsSync(resolve(fakeHome, '.gemini', 'GEMINI.md')), false);
+
+    const claudeContent = readFileSync(resolve(fakeHome, '.claude', 'CLAUDE.md'), 'utf8');
+    assert.ok(claudeContent.includes('# My Custom Rules'));
+    assert.ok(claudeContent.includes('<!-- hey-mgmt:global-desk:start -->'));
+    assert.ok(claudeContent.includes(repo));
+
+    // Re-applying is idempotent (exactly 1 marker block)
+    configureGlobalAgentLinks(repo, { homeDir: fakeHome });
+    const claudeContentAgain = readFileSync(resolve(fakeHome, '.claude', 'CLAUDE.md'), 'utf8');
+    assert.equal(claudeContentAgain.match(/<!-- hey-mgmt:global-desk:start -->/g)?.length, 1);
+
+    // Remove via CLI with --home-dir
+    const removedRaw = execFileSync(
+      process.execPath,
+      [
+        resolve(process.cwd(), 'scripts/hey.mjs'),
+        'setup',
+        'global-link',
+        '--remove',
+        '--home-dir',
+        fakeHome,
+        '--json',
+      ],
+      { cwd: repo, env: { ...process.env, HEY_REPO_ROOT: repo }, encoding: 'utf8' },
+    );
+    const removed = JSON.parse(removedRaw);
+    assert.equal(removed.ok, true);
+    assert.equal(removed.action, 'removed');
+
+    const claudeAfter = readFileSync(resolve(fakeHome, '.claude', 'CLAUDE.md'), 'utf8');
+    assert.ok(claudeAfter.includes('# My Custom Rules'));
+    assert.equal(claudeAfter.includes('hey-mgmt:global-desk:start'), false);
   });
 
   it('auto-configures Git author identity and scaffolds teammates for first-time Git users', () => {

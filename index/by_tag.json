@@ -40,6 +40,7 @@
     "playbook_interaction-tone",
     "playbook_loop-control-usage-guide",
     "playbook_meeting-note-distillation",
+    "playbook_non-developer-onboarding",
     "playbook_retrieval-protocol",
     "playbook_shared-libraries",
     "playbook_style-guide",
@@ -80,6 +81,7 @@
     "decision_adr-agent-agnostic-desk-bootstrap",
     "goal_team-os-adoption",
     "initiative_team-workspace-onboarding",
+    "playbook_non-developer-onboarding",
     "task_complete-team-onboarding"
   ],
   "Operations": [
@@ -132,6 +134,7 @@
     "playbook_launch-management-frontend",
     "playbook_loop-control-usage-guide",
     "playbook_meeting-note-distillation",
+    "playbook_non-developer-onboarding",
     "playbook_operating-philosophy",
     "playbook_operating-philosophy-ko",
     "playbook_product-initiative-kickoff",
@@ -161,6 +164,7 @@
   ],
   "UX": [
     "decision_adr-bounded-breadth-focus-and-fold",
-    "playbook_bounded-breadth-focus"
+    "playbook_bounded-breadth-focus",
+    "playbook_non-developer-onboarding"
   ]
 }

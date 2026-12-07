@@ -4,7 +4,14 @@ A **Markdown + Git Team & Personal Operating System** for humans and AI agents.
 
 ## Start Here — Even If You've Never Used Git
 
-`hey-mgmt` stores all tasks, meeting notes, and decisions as plain Markdown files backed by **Git** version history. You do **not** need to memorize Git commands or open a terminal manually — paste one of the prompts below into **any AI agent** (Claude Code, Codex, Antigravity, Cursor, Gemini CLI, OpenCode) in your workspace folder, and the agent handles software checks, GitHub sign-in, cloning, and daily syncing for you.
+`hey-mgmt` stores all tasks, meeting notes, and decisions as plain Markdown files backed by **Git** version history. You do **not** need to memorize Git commands or open a terminal manually — paste one of the prompts below into **a desktop AI app** in your workspace folder, and the agent handles software checks, GitHub sign-in, cloning, and daily syncing for you.
+
+> [!NOTE]
+> **AI 앱이 처음이거나 코드 폴더(`repo`)를 안 쓰는 분 — 시작 전 3단계:**
+> 1. **데스크톱 AI 앱 열기:** 웹 브라우저 채팅창(`chatgpt.com`, `claude.ai`)은 내 컴퓨터 폴더·Git 접근 권한이 없어 동작하지 않습니다. **Claude 데스크톱 앱(`Code` 탭)**, **ChatGPT Codex 앱**, **Cursor**, **Antigravity** 중 1개를 설치해 여세요 (왼쪽 파일 목록 창은 닫고 채팅창만 쓰면 됩니다).
+> 2. **기본 `문서(Documents)` 폴더 열기:** 코드 폴더 대신 앱의 `폴더 열기(Open Folder)`에서 내 컴퓨터의 `문서(Documents)` 폴더를 선택하세요.
+> 3. **아래 문장 붙여넣기:** 셋업 중 *"폴더 선택 없이 바로 대화 연결(`global-link`)"*을 켜 두면, 다음 날부터는 폴더를 고르지 않고 앱만 켜서 *"출근했어"*, *"회의 내용 정리해줘"*, *"퇴근할게"*라고 말해도 바로 작동합니다.
+> 자세히 보기: [`docs/ONBOARDING.md`](docs/ONBOARDING.md) · [`playbook_non-developer-onboarding`](content/playbooks/playbook_non-developer-onboarding.md)
 
 ### For Non-Developers & First-Time Git Users (Plain Language Guide)
 
