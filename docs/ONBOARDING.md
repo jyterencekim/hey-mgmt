@@ -26,7 +26,7 @@ Welcome to `hey-mgmt`. Follow this guide to spin up your Git-backed desk with **
 
 1. **만들어진 `문서/<팀이름>-mgmt` 창을 전용 업무 채팅방처럼 고정해 쓰기 (기본):** 그 창만 열어 두고 아래 표처럼 일상어로 대화하면 됩니다.
 2. **폴더를 고르지 않고 아무 화면에서나 바로 말 걸기 (`./hey setup global-link --apply`):** 셋업 4단계에서 *"폴더 선택 없이 바로 대화 연결"*을 켜거나 AI에게 *"폴더 안 골라도 바로 연결되게 해줘"*라고 말하면, AI 앱 전역 지침(`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md` 등)에 업무 공간 위치가 자동 등록됩니다. 이후에는 앱을 새로 켜서 홈(`~`)이나 바탕화면 상태여도 바로 일할 수 있습니다.
-3. **데스크톱 AI 앱을 안 쓰는 팀원:** 공용 머신의 Slack `@Fisher` 봇([`EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md))이나 로컬 웹 보드(`pnpm dev` → `http://localhost:4321`)로 참여할 수 있습니다.
+3. **데스크톱 AI 앱을 안 쓰는 팀원:** 로컬 웹 보드(`pnpm dev` → `http://localhost:4321`)로 업무 현황을 보거나, 팀이 자체 운영하는 공용 서버·채팅 연동([`EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md))을 연결해 참여할 수 있습니다.
 
 ### 팀장용: 비개발자 팀원 초대 복붙 안내문 (Slack · 카카오톡용)
 
@@ -139,17 +139,17 @@ Note: `hey-mgmt` uses local-only git sync (`git pull --rebase` / `git push`) and
 
 ---
 
-## 4. Choose Your Scheduling Topology (No Dedicated Machine Required)
+## 4. Choose Your Scheduling Topology (No Dedicated Server Required)
 
-You do **not** need a Mac Mini or 24/7 server (`Fisher`):
+You do **not** need an always-on server:
 
 1. **Zero-Scheduler (Session-Start Catch-Up):** Do nothing extra. Opening your desk (`desk-daily` `open` mode) checks `./hey connector status --json` and automatically catches up any `stale: true` connector (up to 7 days of missed activity).
 2. **Laptop AI Agent-Managed Cron (Recommended without a server):** Render stateless schedules and prompts for your AI agent's built-in scheduler (`automation`, Claude Scheduled Tasks, Codex Automations) — never OS `launchd` or `crontab`:
    ```bash
    ./hey cron render --job all --member $MEMBER --json
    ```
-   `./hey cron preflight` prevents duplicate runs across laptop sleep. For multi-member teams without a shared host, either have each member use `agent-mcp` mode or designate **one** member's desk to run `api-token` polling for shared channels/spaces.
-3. **Dedicated 24/7 Host (Optional):** Teams that want live `@Fisher` Slack Q&A and 2-hour interactive Slack inbox notifications can run Hermes on a shared Mac Mini or Linux VM. See [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md).
+   `./hey cron preflight` prevents duplicate runs across laptop sleep. For multi-member teams without a shared runner, either have each member use `agent-mcp` mode or designate **one** member's desk to run `api-token` polling for shared channels/spaces.
+3. **Optional Shared Runner / Custom Bot (Bring Your Own Runtime):** Teams that want continuous background polling or custom chat-bot integration (Slack, Discord, Teams, etc.) can run `./hey activity` and `./hey cron` on any Linux VM, GitHub Actions workflow, or container. See [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md).
 
 ---
 
@@ -191,6 +191,5 @@ Pull future `hey-mgmt` CLI, skill, hook, and board updates without touching your
   ```
 - [`docs/OPERATING_GUIDE.md`](OPERATING_GUIDE.md) — daily workflow and workspace governance
 - [`docs/WORKFLOW_GUIDE.md`](WORKFLOW_GUIDE.md) — ceremonies (weekly sync, standups, retros)
-- [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md) — Slack/Confluence setup, laptop-only topologies, and optional shared Hermes host
-- [`docs/REMOTE_ACCESS.md`](REMOTE_ACCESS.md) — optional shared Mac Mini SSH / Hermes remote access (`bash scripts/remote-access-setup.sh`)
+- [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md) — Slack/Confluence setup, laptop-only topologies, and optional shared runner integration
 - [`docs/CROSS_REPO_BRIDGE.md`](CROSS_REPO_BRIDGE.md) — connect another working repo to `hey-mgmt` (`./scripts/mgmt-sync.sh prompt`, Hard Rules R1–R5, and `scripts/mgmt-sync.sh`)

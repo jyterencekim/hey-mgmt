@@ -53,9 +53,9 @@ Use this when no host MCP exists or headless CLI polling is preferred. **Never a
   2. Generate the consent URL with `./hey connector oauth-url gmail --json`, have the user authorize in their browser, then exchange the code with `./hey connector oauth-exchange gmail --code "<auth-code>" --json` (which stores `GMAIL_REFRESH_TOKEN` in `.env` directly).
   3. Set optional `--query` via `./hey connector configure gmail --mode api-token ...` and verify with `./hey connector test gmail --json`.
 
-## 3. Multi-Member Coordination Without a Dedicated Host
+## 3. Multi-Member Coordination Without a Shared Runner
 
-When an always-on host (`Fisher`) is running (`execution_owner: "shared-host"`, `local_runnable: false`), personal desks skip polling those shared-host sources locally and pull them via Git instead. When no always-on host is running, avoid having multiple laptops poll the same shared Slack channels or Confluence spaces in `api-token` mode simultaneously:
+When a team runs an optional shared runner (`execution_owner: "shared-host"`, `local_runnable: false`), personal desks skip polling those shared-host sources locally and pull them via Git instead. When no shared runner is configured, avoid having multiple laptops poll the same shared Slack channels or Confluence spaces in `api-token` mode simultaneously:
 - Prefer **per-member `agent-mcp`** for individual feeds, OR
 - Designate **one** member's desk to run `api-token` polling for shared channels/spaces and push to `main` while teammates pull via Git.
 
@@ -68,5 +68,5 @@ Do **NOT** edit macOS `launchd` plists or system `crontab` for member desks. Ins
    ./hey cron render --job all --member $MEMBER --json
    ```
 2. Inspect the current AI agent runtime's scheduling capability:
-   - **If the host agent has a scheduling tool/skill** (e.g., Antigravity `automation` skill/`/automation`, Claude Scheduled Tasks/`CronCreate`, Hermes `cron`): ask the user which jobs (`activity-sync`, `desk-morning-prep`, `desk-midday-compass`, `desk-evening-scaffold`) and cadence they want, then create the native scheduled jobs using `cron_with_tz` / `cron`, `cwd`, and `prompt`.
+   - **If the host agent has a scheduling tool/skill** (e.g., Antigravity `automation` skill/`/automation`, Claude Scheduled Tasks/`CronCreate`, or another native agent scheduler): ask the user which jobs (`activity-sync`, `desk-morning-prep`, `desk-midday-compass`, `desk-evening-scaffold`) and cadence they want, then create the native scheduled jobs using `cron_with_tz` / `cron`, `cwd`, and `prompt`.
    - **If the host agent configures automations via UI** (e.g., Codex App Automations): output a clean copy-paste card per job containing `[Job Name | Working Directory (cwd) | Schedule (cron_with_tz) | Stateless Prompt]`, then offer to run step 2+ of `activity-sync` once right now as a live smoke test.

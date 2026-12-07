@@ -81,11 +81,11 @@ pnpm install
 ./hey upgrade --from-upstream --dry-run && ./hey upgrade --from-upstream
 ```
 
-### 4. Operating With or Without a Dedicated Machine (`Fisher`)
-`hey-mgmt` works **without** an always-on server or Mac Mini:
+### 4. Operating Topologies (Laptop-First or Optional Shared Runner)
+`hey-mgmt` works **without** any always-on server:
 - **Zero-Scheduler (Session-Start Catch-Up):** Opening your daily desk automatically checks `./hey connector status --json` and catches up any stale connector (within the 7-day lookback window).
-- **Laptop Agent-Managed Cron:** Register `./hey cron render --job all --json` inside your AI agent's native scheduler (Antigravity, Claude, Codex) — no OS `launchd`/`crontab` required. For multi-member teams without a shared host, either use per-member `agent-mcp` mode or designate one member's desk for shared `api-token` polling.
-- **Dedicated 24/7 Host (Optional):** Add an always-on Hermes host (`Fisher`) only if you want live `@Fisher` Slack Q&A, twice-daily Slack digests, and 2-hour Slack inbox buttons. See [`docs/ONBOARDING.md`](docs/ONBOARDING.md) and [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](docs/EXTERNAL_ACTIVITY_RUNTIME.md).
+- **Laptop Agent-Managed Cron:** Register `./hey cron render --job all --json` inside your AI agent's native scheduler (Antigravity, Claude, Codex) — no OS `launchd`/`crontab` required. For multi-member teams without a shared runner, either use per-member `agent-mcp` mode or designate one member's desk for shared `api-token` polling.
+- **Optional Shared Runner / Custom Chat Integration:** Teams that want continuous background polling or custom chat-bot Q&A (Slack, Discord, Teams, etc.) can run `./hey activity` and `./hey cron` on any CI runner, cloud VM, or container. See [`docs/ONBOARDING.md`](docs/ONBOARDING.md) and [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](docs/EXTERNAL_ACTIVITY_RUNTIME.md).
 
 ### 5. Working in Another Repo? (Cross-Repo Bridge)
 
@@ -187,7 +187,7 @@ All contributors (human and AI) follow three foundational documents:
 ├── workspace/                # Per-member workspaces + fisher collector runtime
 │   ├── alice/                # Starter member workspace (profile, inbox, logs, ideas)
 │   ├── bob/                  # Starter second member workspace
-│   └── fisher/               # Optional external activity collector runtime
+│   └── fisher/               # Built-in external activity collector & pipeline workspace
 ├── scripts/                  # CLI implementation & unit tests
 ├── apps/                     # Optional web frontend (apps/board) & local API (apps/api)
 ├── docs/                     # Operating guides, templates, and specs

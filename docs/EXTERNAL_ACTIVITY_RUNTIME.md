@@ -18,9 +18,9 @@ External ingestion always respects this contract:
 
 ---
 
-## Three Supported Operating Topologies (With or Without a Dedicated Host)
+## Three Supported Operating Topologies (With or Without a Shared Runner)
 
-You do **not** need a dedicated Mac Mini or always-on server to use external ingestion. Choose the topology that fits your team:
+You do **not** need a dedicated always-on server to use external ingestion. Choose the topology that fits your team:
 
 ### Topology 1 — Zero-Scheduler / Session-Start Auto Catch-Up (No Cron, No Server)
 
@@ -53,36 +53,28 @@ If multiple team members work on laptops without a shared 24/7 host, avoid havin
 - **Option A (Recommended for mixed teams):** Each member enables `--mode agent-mcp` for their own relevant feeds and pushes to their own `workspace/$MEMBER/`.
 - **Option B (Single designated poller):** Designate **one** member's desk to run `activity-sync` in `api-token` mode for shared channels/spaces and push to `main`; teammates receive updates via `git pull --rebase`.
 
-### Topology 3 — Dedicated 24/7 Shared Host (`Fisher` via Hermes, Optional)
+### Topology 3 — Optional 24/7 Shared Runner or Custom Chat Bot (Bring Your Own Runtime)
 
-For teams running an always-on host (e.g., an office Mac Mini or Linux VM), Hermes owns Socket Mode Slack conversation plus scheduled `hey activity` turns:
+Teams running their own always-on runner (cloud VM, container, CI cron, or custom Slack/Discord/Teams bot) can wire it to the standard `./hey` CLI surface:
 
 | Responsibility | Owner |
 | --- | --- |
-| Slack DM + allowlisted mentions (`@Fisher`) | Hermes native Slack |
-| Scheduled polling / classification / finalize / notify | Hermes cron |
-| Moderation buttons (`Reject` / `Revoke` / `Delete`) and inbox `Ack` / `Discard` | Hermes native Slack |
+| Scheduled polling / candidate prep / finalize | Team's shared runner (`./hey activity poll`, `prepare-candidates`, `finalize-reflections`) |
+| Optional chat Q&A or digest delivery | Team's own chat bot or webhook calling `./hey search --include-knowledge` / `./hey loop digest` |
 | Canonical mutations | `node scripts/hey.mjs activity *` |
 
-#### Scheduled maintenance (shared host)
+#### Scheduled maintenance (shared runner)
 
-- Run `node scripts/hey.mjs activity auto-compact-knowledge` daily at 03:15 KST to pull `main` and compact `workspace/fisher/knowledge/*.jsonl` when thresholds in `content/policies/external-activity.yml` are met.
+- Run `node scripts/hey.mjs activity auto-compact-knowledge` daily to pull `main` and compact `workspace/fisher/knowledge/*.jsonl` when thresholds in `content/policies/external-activity.yml` are met.
 - Manual compaction remains available via `node scripts/hey.mjs activity compact-knowledge`.
 
-#### Required Hermes Configuration Example
+### Laptop-Only (Topology 1 & 2) vs. Shared Runner (Topology 3)
 
-- Set Slack `groupPolicy` to `allowlist` with your team channel IDs (e.g., `C0123456789`).
-- Set the repo-scoped agent id to `hey-mgmt` and workspace to `/path/to/hey-mgmt`.
-- Bind Slack allowlisted channels and DMs to the `hey-mgmt` agent.
-- Store runtime secrets in `~/.hermes/.env` (or repo-local `.env` for dry-runs via `./hey connector configure`).
-
-### Laptop-Only (Topology 1 & 2) vs. Dedicated 24/7 Host (Topology 3)
-
-| Capability | Topology 1 & 2 (No Dedicated Host) | Topology 3 (Always-On Hermes Host) |
+| Capability | Topology 1 & 2 (Laptop-Only) | Topology 3 (Optional Shared Runner) |
 | --- | --- | --- |
 | **Offline / Sleep Recovery** | **No data loss within 7 days.** Collectors use a 7-day lookback window (`initial_lookback_hours: 168` for Slack/Confluence; `lookback_days: 7` for Drive/GitHub) plus saved cursors, catching up when the laptop wakes. | Continuous near-real-time polling even when all member laptops are closed. |
-| **Inbox Notifications** | Delivered via Git in `workspace/<member>/inbox/open/` (surfaced on `git pull` via `.githooks/post-merge` and at session start). | Also pushed every 2h to Slack `#<team>-internal` with interactive `Ack`/`Discard` buttons. |
-| **Knowledge Search & Q&A** | Local AI agent + `./hey search "<query>" --include-knowledge`. | Same CLI search, plus interactive `@Fisher` Q&A directly inside Slack threads and DMs. |
+| **Inbox Notifications** | Delivered via Git in `workspace/<member>/inbox/open/` (surfaced on `git pull` via `.githooks/post-merge` and at session start). | Same Git inbox, plus optional chat-bot notifications if your team connects one (`inbox-slack.mjs notify`). |
+| **Knowledge Search & Q&A** | Local AI agent + `./hey search "<query>" --include-knowledge`. | Same CLI search, plus any custom chat integration your team builds around it. |
 | **Slack Image Attachment OCR** | macOS runs Swift Vision OCR automatically; Linux gracefully skips image OCR and keeps text/file attachments and message metadata. | Same (macOS host runs Swift Vision OCR; Linux VM skips image OCR). |
 
 ---

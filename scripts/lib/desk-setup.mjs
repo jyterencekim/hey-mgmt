@@ -897,7 +897,7 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
         plain_title_ko: '아침·저녁 자동 정리 시간표',
         plain_title_en: 'Automatic Daily Prep Schedule',
         fields: [
-          { key: 'schedule_mode', default: 'session-start-catchup', note: 'session-start-catchup | agent-managed-cron | shared-fisher-later' },
+          { key: 'schedule_mode', default: 'session-start-catchup', note: 'session-start-catchup | agent-managed-cron | shared-runner-later' },
           { key: 'global_desk_link', default: true, note: 'Optional global agent pointer (~/.claude, ~/.codex, ~/.gemini) for folder-free chat' },
           { key: 'wire_cross_repo_bridge', default: siblingNames.length > 0, show_in_plain_mode: siblingNames.length > 0, note: `Targets: ${siblingNames.join(', ') || '(none)'}` },
         ],

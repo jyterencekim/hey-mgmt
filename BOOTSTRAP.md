@@ -129,7 +129,7 @@ Present `[Stage 4/5]`:
 1. **Daily prep & catch-up schedule:**
    - `Session-start catch-up (default)` — *"앱을 켤 때마다 밀린 알림과 팀 변경 내용을 자동으로 정리합니다 (추가 설정 없음)"*
    - `AI Agent-Managed Schedule` — render schedules via `./hey cron render --job all --member $MEMBER --json` and register in the host agent's native scheduler (never OS `launchd`/`crontab`).
-   - `Shared 24/7 host later` — see [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](docs/EXTERNAL_ACTIVITY_RUNTIME.md).
+   - `Optional shared runner / cloud worker later` — see [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](docs/EXTERNAL_ACTIVITY_RUNTIME.md).
 2. **Global Desk Link (`./hey setup global-link --apply --json`, recommended `Yes` in `plain` mode):**
    - Ask whether to register a non-destructive pointer in the user's global AI instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.agents/AGENTS.md`) so they can talk to their work desk from **any** window without re-opening the `<team>-mgmt` folder every time.
 3. **Cross-Repo Bridge wiring:** **Only** show this row when `sibling_git_repos.length > 0` (or setup was started inside a code repo). Confirm wiring `.mgmt-bridge.md` + harness pointer + `.git/info/exclude` per [`docs/CROSS_REPO_BRIDGE.md`](docs/CROSS_REPO_BRIDGE.md).

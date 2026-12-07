@@ -11,6 +11,6 @@ entities:
   - canonical: KnowledgeGraph
     aliases: ["KG", "graph.sqlite"]
     type: system
-  - canonical: Hermes
-    aliases: ["hermes-agent", "Fisher"]
+  - canonical: ActivityPipeline
+    aliases: ["external-activity", "activity-runner"]
     type: system

@@ -22,7 +22,7 @@ sources:
     title: File placement and canonical artifact routing
   - kind: doc
     ref: workspace/fisher/README.md
-    title: Fisher knowledge search surface
+    title: External activity knowledge search surface
 ---
 
 # Retrieval Protocol
@@ -30,9 +30,9 @@ sources:
 ## Purpose
 
 Prevent agents from answering retrieval questions from the first plausible hit.
-This playbook is the shared rule for humans, Codex, Claude Code, Hermes, and
-Fisher whenever an answer depends on finding prior repo, git, knowledge, or
-external-source context.
+This playbook is the shared rule for humans, Codex, Claude Code, and any
+background or chat agents whenever an answer depends on finding prior repo, git,
+knowledge, or external-source context.
 
 ## Trigger
 
@@ -179,13 +179,12 @@ Claude Code commands and project prompts SHOULD include this adapter line:
 For retrieval-intent requests, follow content/playbooks/playbook_retrieval-protocol.md and show compressed Retrieval Proof.
 ```
 
-### Hermes And Fisher
+### Shared Chat Bots & Background Agents
 
-Fisher MUST apply RP5 to Slack retrieval questions. Use repo search and
-knowledge search together when the source could live in both canonical artifacts
-and external activity.
-
-Fisher answers SHOULD keep the proof one or two lines long in Slack.
+Any team-configured chat bot or background agent MUST apply RP5 to retrieval
+questions. Use repo search and knowledge search together when the source could
+live in both canonical artifacts and external activity, and keep the Retrieval
+Proof one or two lines long in chat replies.
 
 ### Humans
 

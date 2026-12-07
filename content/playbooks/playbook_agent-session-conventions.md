@@ -3,7 +3,7 @@ id: playbook_agent-session-conventions
 type: playbook
 title: >-
   Agent session conventions: repo shorthand, planning from the task ledger not
-  the run ledger, notify via inbox, member names, hermes crons go to bob
+  the run ledger, notify via inbox, member names, shared-runner crons go to bob
 created_at: '2026-09-14'
 updated_at: '2026-11-11'
 playbook_version: 0.1.1
@@ -33,7 +33,7 @@ sources:
   - kind: doc
     ref: >-
       workspace/bob/memory/feedback_hermes_cron_operator.md@6660cc0f4
-    title: Hermes cron registration is bob's operator duty
+    title: Shared-runner cron registration is bob's operator duty
   - kind: doc
     ref: workspace/bob/memory/feedback_auditor_use_api_not_mcp.md@6660cc0f4
     title: 'In the auditor repo, use the HTTP API, not the MCP'
@@ -99,7 +99,7 @@ x_procedure_graph:
       condition: someone must be told
       guidance: hey inbox capture per member workspace; Slack only when explicitly asked
       pitfalls: >-
-        operator steps for Hermes cron registration on the Mac Mini go to
+        operator steps for shared-runner cron registration go to
         bob's inbox, not alice's (re-routed once, 2026-08-14)
     - src: do_work
       rel: LEADS_TO
