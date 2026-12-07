@@ -6,7 +6,7 @@ created_at: 2026-11-26
 updated_at: 2026-11-27
 decision_status: accepted
 owners:
-  - alice
+  - team
 area: Team
 tags:
   - Operations

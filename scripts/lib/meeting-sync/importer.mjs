@@ -24,7 +24,7 @@ function effectiveSince(explicitSince, stateSince) {
 function buildStubSnapshotFromMessage(message, config, error = null) {
   return {
     ...message,
-    owner: config.defaults?.default_owner ?? 'alice',
+    owner: config.defaults?.default_owner ?? 'lead',
     attendees: [],
     external_attendees: [],
     notes_md: '',
@@ -118,7 +118,7 @@ export async function importGmailMeetings({
     }
 
     if (!snapshot.owner) {
-      snapshot.owner = config.defaults?.default_owner ?? 'alice';
+      snapshot.owner = config.defaults?.default_owner ?? 'lead';
     }
     const action = applyMeetingSnapshot({ repoRoot, config, snapshot, dryRun });
     actions.push(await notifyMeetingAction({ repoRoot, action, dryRun }));

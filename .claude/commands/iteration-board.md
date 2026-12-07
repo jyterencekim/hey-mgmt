@@ -59,7 +59,7 @@ Run these steps in order:
    |------|--------|-------------|---------|------|
    | — | Bridge aggregator (charlie, do) | | | |
    | | Risk monitoring (dana, plan) | | | |
-   | | Landing page SEO (alice, plan) | | Morpho integration (bob, routine) | |
+   | | Landing page SEO (lead, plan) | | Morpho integration (member, routine) | |
    ```
 
 4. Present **Workload by Member**:
@@ -70,8 +70,8 @@ Run these steps in order:
    | Member | Plan | Ready | Doing | Blocked | Done | Total |
    |--------|------|--------|-------------|---------|------|-------|
    | charlie | 0 | 2 | 1 | 0 | 3 | 6 |
-   | alice | 0 | 3 | 0 | 0 | 1 | 4 |
-   | bob | 0 | 2 | 0 | 1 | 0 | 3 |
+   | lead | 0 | 3 | 0 | 0 | 1 | 4 |
+   | member | 0 | 2 | 0 | 1 | 0 | 3 |
    | dana | 0 | 1 | 0 | 0 | 0 | 1 |
    | team | 0 | 4 | 0 | 0 | 0 | 4 |
    | **Total** | **0** | **12** | **1** | **1** | **4** | **18** |

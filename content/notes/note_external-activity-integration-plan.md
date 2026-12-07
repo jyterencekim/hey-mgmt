@@ -71,7 +71,7 @@ This note captures the implemented external activity integration baseline for `h
 
 ## Updates
 <!-- candidate:reflection_16be5e0d4225c2ca -->
-- 2026-04-09: Slack backlog catch-up thread clarified and implemented the external-activity operating path, including Drive folder scoping for Alice's meeting-note folder, My Drive enumeration fixes, summary-first handling for meeting notes, temporary background catch-up execution, and removal of nonessential local changes before continuing the pipeline.
+- 2026-04-09: Slack backlog catch-up thread clarified and implemented the external-activity operating path, including Drive folder scoping for @lead's meeting-note folder, My Drive enumeration fixes, summary-first handling for meeting notes, temporary background catch-up execution, and removal of nonessential local changes before continuing the pipeline.
 
 ## External Signals`.
 - Exact `x_external_refs` matches in `content/` create pending `content_update` candidates under `.hey/external-activity/candidates/`.
@@ -142,7 +142,7 @@ Other non-matches create `unmatched_mapping` candidates that require a manual li
 
 ### GitHub collector
 
-The GitHub collector (`workspace/fisher/external-activity-runtime/lib/github-collector.mjs`) polls GitHub repositories listed in `content/vocab/repos.yml` for PR and issue activity via the `gh` CLI.
+The GitHub collector (`workspace/system/external-activity-runtime/lib/github-collector.mjs`) polls GitHub repositories listed in `content/vocab/repos.yml` for PR and issue activity via the `gh` CLI.
 
 **Event types:**
 
@@ -151,6 +151,6 @@ The GitHub collector (`workspace/fisher/external-activity-runtime/lib/github-col
 | `github-pr` | PR opened, merged, closed, review state changes |
 | `github-issue` | Issue opened, closed, commented |
 
-**Member mapping:** GitHub logins are mapped to workspace owners in `workspace/fisher/config/external-activity.yml` under `github_collector.members`.
+**Member mapping:** GitHub logins are mapped to workspace owners in `workspace/system/config/external-activity.yml` under `github_collector.members`.
 
 **Complementary to gh-survey.sh:** The Phase 1 `scripts/gh-survey.sh` is a read-only snapshot tool for daily commands (`/check`, `/morning`, etc.). The GitHub collector is the Phase 2 pipeline integration — it polls on a schedule, generates events, and feeds the candidate approval workflow for task-PR linking.

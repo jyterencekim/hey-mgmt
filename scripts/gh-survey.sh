@@ -3,7 +3,7 @@
 # Usage: ./scripts/gh-survey.sh [member] [--team] [--since DAYS]
 #
 # For human members: shows their own authored PRs and assigned issues.
-# For --team or member=fisher: shows all activity across repos.
+# For --team or member=system: shows all activity across repos.
 # Reads repo registry from content/vocab/repos.yml (remote URLs).
 # Outputs a structured digest matching repo-survey.sh convention.
 
@@ -34,8 +34,8 @@ if [[ -z "$MEMBER" ]] && [[ "$TEAM_MODE" == "false" ]]; then
   exit 1
 fi
 
-# Fisher is always team-level
-if [[ "$MEMBER" == "fisher" ]]; then
+# System runtime is always team-level
+if [[ "$MEMBER" == "system" ]]; then
   TEAM_MODE=true
 fi
 
@@ -66,10 +66,8 @@ fi
 # Map member names to GitHub usernames
 gh_user_for_member() {
   case "$1" in
-    charlie) echo "charlie-dev" ;;
-    alice)   echo "alice-dev" ;;
-    bob)  echo "bob-dev" ;;
-    dana)      echo "dana-dev" ;;
+    lead)    echo "lead-dev" ;;
+    member)  echo "member-dev" ;;
     *)       echo "$1" ;;
   esac
 }

@@ -1,10 +1,9 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { assertKnownMember } from './members.mjs';
+import { assertKnownMember, isSystemMember } from './members.mjs';
 import { generateUlid } from './scaffold.mjs';
 
 const EVENT_FILE_RE = /^events-(\d{4}-\d{2})\.jsonl$/;
-const NON_HUMAN_MEMBERS = new Set(['fisher', 'agent', 'team']);
 const DEBOUNCE_WINDOW_MS = 15 * 60 * 1000;
 
 export function focusDir(repoRoot, member) {
@@ -109,7 +108,7 @@ export function reconcileLifecycleEvent(
   repoRoot,
   { member, plane = 'work', itemId, newStatus, promotedArtifactId = null, actor = null, now = new Date() } = {}
 ) {
-  if (!member || NON_HUMAN_MEMBERS.has(member) || !itemId) {
+  if (!member || isSystemMember(repoRoot, member) || !itemId) {
     return { recorded: false, reason: 'skipped-non-human-or-missing' };
   }
   if (!hasFocusHistory(repoRoot, member)) {

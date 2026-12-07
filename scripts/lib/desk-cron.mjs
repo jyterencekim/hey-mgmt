@@ -109,7 +109,7 @@ export function renderCronJob(repoRoot, options = {}) {
     if (apiSources.length > 0) {
       steps.push(
         `2. Poll locally runnable API connectors (${apiSources.join(', ')}):`,
-        ...apiSources.map((src) => `   \`HEY_REPO_ROOT="${root}" FISHER_ACTIVITY_BATCH_NO_GIT_SYNC=1 ./hey activity poll ${src}\``),
+        ...apiSources.map((src) => `   \`HEY_REPO_ROOT="${root}" SYSTEM_ACTIVITY_BATCH_NO_GIT_SYNC=1 ./hey activity poll ${src}\``),
       );
     }
     if (mcpSources.length > 0) {

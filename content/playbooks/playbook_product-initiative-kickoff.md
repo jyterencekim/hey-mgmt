@@ -98,7 +98,7 @@ It records `x_kickoff_date`, freezes the current tasks into
 
 - `./hey initiative check` shows gaps, slips, scope changes and progress per
   component.
-- Fisher runs `./hey initiative alert` on weekday mornings. Each owner gets one
+- System runs `./hey initiative alert` on weekday mornings. Each owner gets one
   inbox item per initiative with gaps, delivered to Slack. The same missing
   item is reminded at most once a week; an item lists only gaps not reminded
   that week.

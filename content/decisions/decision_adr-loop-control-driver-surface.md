@@ -15,10 +15,10 @@ tags:
   - Documentation
 sources:
   - kind: doc
-    ref: workspace/bob/ideas/2026-04-30-idea-loop-control-workflow-candidate.md
+    ref: workspace/member/ideas/2026-04-30-idea-loop-control-workflow-candidate.md
     title: Loop Control Workflow Candidate
   - kind: doc
-    ref: workspace/bob/ideas/2026-04-30-idea-scheduled-action-packets.md
+    ref: workspace/member/ideas/2026-04-30-idea-scheduled-action-packets.md
     title: Scheduled Action Packets
   - kind: doc
     ref: content/playbooks/playbook_loop-control-usage-guide.md
@@ -194,16 +194,16 @@ data.
 
 Per D2 of
 `note_automated-initiative-task-hygiene-strategy`
-(bob pilot):
+(@operator pilot):
 
-- **Fisher may author scaffold sections** of ceremonies and daily
+- **System may author scaffold sections** of ceremonies and daily
   logs — clearly marked, containing pastward facts only: commits,
   activity, run outcomes. It may also precompute digests (morning
   brief, iteration pre-package). The "out of scope" rule above is
   narrowed accordingly: the mechanical half of `/morning`, `/snap`,
-  `/night` may be Fisher-written.
+  `/night` may be System-written.
 - **Judgment lines remain member-authored.** Reflections, decisions,
-  priorities, archival — never Fisher.
+  priorities, archival — never System.
 - **The alternative-4 rejection stands, narrowed to forward-tense
   data.** It targeted injecting *forward* (horizon) data into a
   pastward log, and that stays rejected: forward data lives in the
@@ -216,7 +216,7 @@ Per D2 of
 
 The 2026-08-14 amendment above held that **forward data lives in the digest,
 never the log**. That rule is retired, because its premise no longer exists:
-bob removed the `digests/` directory, and `workspace/<member>/logs/YYYY-MM-DD.md`
+@operator removed the `digests/` directory, and `workspace/<member>/logs/YYYY-MM-DD.md`
 is now the single durable record. A rule that routes forward data to a home that
 was deleted has no referent — it does not constrain, it just fails.
 
@@ -226,7 +226,7 @@ state and confuses the audit trail. That concern is preserved by ownership
 rather than by separate files:
 
 - The scheduled `loop digest --record` pass writes **only** between
-  `<!-- fisher:digest:start -->` and `<!-- fisher:digest:end -->`, alongside the
+  `<!-- system:digest:start -->` and `<!-- system:digest:end -->`, alongside the
   scaffold's own marker pair. Each unattended writer owns one region and nothing
   else, so machine-written and member-written content stay separable inside one
   file.
@@ -242,15 +242,15 @@ answerable without invoking `/morning` or reading `hermes cron list` — both of
 which are themselves rituals, and rituals are the failure mode the 2026-W33
 retrospective identified. A log carrying the digest section but no `## Plan` is
 now a precise, readable statement: the machine ran, the member has not committed
-to a day. The 21:30 double-check in `workspace/fisher/ceremony-crons.md` reads
+to a day. The 21:30 double-check in `workspace/system/ceremony-crons.md` reads
 exactly that distinction.
 
 ## Relations
 
 - Promotes the rationale from
-  [`note_2026-04-30-loop-control-workflow-candidate`](../../workspace/bob/ideas/2026-04-30-idea-loop-control-workflow-candidate.md)
+  [`note_2026-04-30-loop-control-workflow-candidate`](../../workspace/member/ideas/2026-04-30-idea-loop-control-workflow-candidate.md)
   and
-  [`note_2026-04-30-scheduled-action-packets`](../../workspace/bob/ideas/2026-04-30-idea-scheduled-action-packets.md)
+  [`note_2026-04-30-scheduled-action-packets`](../../workspace/member/ideas/2026-04-30-idea-scheduled-action-packets.md)
   into a permanent team ADR.
 - Operational usage lives in
   [`playbook_loop-control-usage-guide`](../playbooks/playbook_loop-control-usage-guide.md).

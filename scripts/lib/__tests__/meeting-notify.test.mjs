@@ -8,9 +8,9 @@ import { notifyMeetingAction } from '../meeting-sync/importer.mjs';
 import { listInboxItems } from '../inbox.mjs';
 
 const MEMBERS_YML = `members:
-  - name: alice
+  - name: lead
     role: lead-and-product-manager
-  - name: bob
+  - name: member
     role: strategy-and-finance
   - name: charlie
     role: backend-frontend-engineer
@@ -26,9 +26,9 @@ const MEETING_MD = `---
 id: meeting_test-2026-05-04
 type: meeting
 title: Test Meeting
-owner: alice
+owner: lead
 attendees:
-  - alice
+  - lead
   - charlie
   - ext-partner
 ---
@@ -42,7 +42,7 @@ const NOTE_MD = `---
 id: note_test-2026-05-04
 type: note
 title: Not a meeting
-owner: alice
+owner: lead
 ---
 
 Body.
@@ -52,8 +52,8 @@ function setupRepo() {
   const root = resolve(tmpdir(), `test-meeting-notify-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   mkdirSync(resolve(root, 'content', 'vocab'), { recursive: true });
   mkdirSync(resolve(root, 'content', 'meetings', '2026', '05'), { recursive: true });
-  mkdirSync(resolve(root, 'workspace', 'alice'), { recursive: true });
-  mkdirSync(resolve(root, 'workspace', 'bob'), { recursive: true });
+  mkdirSync(resolve(root, 'workspace', 'lead'), { recursive: true });
+  mkdirSync(resolve(root, 'workspace', 'member'), { recursive: true });
   mkdirSync(resolve(root, 'workspace', 'charlie'), { recursive: true });
   mkdirSync(resolve(root, 'workspace', 'dana'), { recursive: true });
   writeFileSync(resolve(root, 'content', 'vocab', 'members.yml'), MEMBERS_YML, 'utf8');
@@ -73,9 +73,9 @@ describe('meeting-notify', () => {
     const result = await notifyMeeting({ repoRoot: root, meetingPath });
 
     assert.equal(result.meeting_id, 'meeting_test-2026-05-04');
-    assert.deepEqual(result.sent.map((entry) => entry.recipient), ['alice', 'bob', 'charlie', 'dana']);
+    assert.deepEqual(result.sent.map((entry) => entry.recipient), ['lead', 'member', 'charlie', 'dana']);
 
-    for (const recipient of ['alice', 'bob', 'charlie', 'dana']) {
+    for (const recipient of ['lead', 'member', 'charlie', 'dana']) {
       const items = listInboxItems({ repoRoot: root, workspace: recipient });
       assert.equal(items.length, 1);
       assert.ok(items[0].title.includes('읽어주세요'));
@@ -94,7 +94,7 @@ describe('meeting-notify', () => {
 
     const r2 = await notifyMeeting({ repoRoot: root, meetingPath });
     assert.equal(r2.sent.length, 0);
-    assert.deepEqual(r2.skipped_already_sent, ['alice', 'bob', 'charlie', 'dana']);
+    assert.deepEqual(r2.skipped_already_sent, ['lead', 'member', 'charlie', 'dana']);
 
     const items = listInboxItems({ repoRoot: root, workspace: 'charlie' });
     assert.equal(items.length, 1);
@@ -111,7 +111,7 @@ describe('meeting-notify', () => {
     const result = await notifyMeetingAction({ repoRoot: root, action, dryRun: false });
 
     assert.equal(result.notification.sent.length, 4);
-    assert.deepEqual(result.notification.sent.map((entry) => entry.recipient), ['alice', 'bob', 'charlie', 'dana']);
+    assert.deepEqual(result.notification.sent.map((entry) => entry.recipient), ['lead', 'member', 'charlie', 'dana']);
     assert.ok(result.notification.sent.every((entry) => entry.path.startsWith('workspace/')));
   });
 
@@ -126,9 +126,9 @@ describe('meeting-notify', () => {
     const result = await notifyMeeting({ repoRoot: root, meetingPath, dryRun: true });
 
     assert.equal(result.dry_run, true);
-    assert.deepEqual(result.would_send, ['alice', 'bob', 'charlie', 'dana']);
+    assert.deepEqual(result.would_send, ['lead', 'member', 'charlie', 'dana']);
 
-    for (const recipient of ['alice', 'bob', 'charlie', 'dana']) {
+    for (const recipient of ['lead', 'member', 'charlie', 'dana']) {
       assert.equal(listInboxItems({ repoRoot: root, workspace: recipient }).length, 0);
     }
 

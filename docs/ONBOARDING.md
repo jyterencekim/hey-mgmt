@@ -82,7 +82,7 @@ Run the deterministic CLI directly:
   ```bash
   ./hey setup rehome --origin <your-team-git-url>   # or --create-gh <org/repo> --visibility private | --local-only
   ```
-- **Starting a brand-new team or personal desk (`init`):** Use `--prune-starters` to reassign starter artifacts and remove `alice`/`bob` sample workspaces, `--tz` to set `TZ` in `.env`, and `--sync-repos-vocab` to sync discovered sibling repos into `content/vocab/repos.yml`:
+- **Starting a brand-new team or personal desk (`init`):** Use `--prune-starters` to reassign starter artifacts and remove `lead`/`member` sample workspaces, `--tz` to set `TZ` in `.env`, and `--sync-repos-vocab` to sync discovered sibling repos into `content/vocab/repos.yml`:
   ```bash
   ./hey setup status --json
   ./hey setup apply --mode init --member <you> --lang en --tone balanced --tz "Asia/Seoul" --areas "Product,Core,App,Infra,Team" --prune-starters --sync-repos-vocab --json
@@ -133,7 +133,7 @@ Link **GitHub**, **Slack**, **Google Drive**, **Notion**, **Gmail**, or **Conflu
 ./hey connector secret custom --key MY_WEBHOOK_SECRET --question "Enter the webhook signing secret" --web
 ```
 
-If a member's Slack user ID or Confluence display name differs from their `members.yml` slug, add `slack_user_id` or `confluence_names` under `members.<id>` in [`workspace/fisher/config/external-activity.yml`](../workspace/fisher/config/external-activity.yml). Full details for all 6 sources live in [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md).
+If a member's Slack user ID or Confluence display name differs from their `members.yml` slug, add `slack_user_id` or `confluence_names` under `members.<id>` in [`workspace/system/config/external-activity.yml`](../workspace/system/config/external-activity.yml). Full details for all 6 sources live in [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md).
 
 Note: `hey-mgmt` uses local-only git sync (`git pull --rebase` / `git push`) and a self-contained Knowledge Graph v3.1 (`./hey graph build` / `./hey kg search`), plus passive `./hey where` (`## Plan` compass), `./hey question`, `./hey tacit`, and `./hey inbox flag-gap`.
 
@@ -155,7 +155,7 @@ You do **not** need an always-on server:
 
 ## 5. Fill in Profile & Verify Sibling Repos
 
-- Review `workspace/$MEMBER/profile.md` (domains, repos, preferences) — see [`workspace/alice/profile.md`](../workspace/alice/profile.md).
+- Review `workspace/$MEMBER/profile.md` (domains, repos, preferences) — see [`workspace/lead/profile.md`](../workspace/lead/profile.md).
 - Verify `workspace/$MEMBER/repos.yml` (auto-populated from sibling clones beside this repo) and [`content/vocab/repos.yml`](../content/vocab/repos.yml) (`./hey repos list`, `./hey repos resolve "<topic>"`).
 
 ---

@@ -23,7 +23,7 @@ function scaffoldFixture(overrides = {}) {
 }
 
 describe('renderScaffoldSection()', () => {
-  it('wraps pastward facts in the fisher markers with the Auto scaffold heading', () => {
+  it('wraps pastward facts in the system markers with the Auto scaffold heading', () => {
     const section = renderScaffoldSection(scaffoldFixture());
     assert.ok(section.startsWith(SCAFFOLD_START));
     assert.ok(section.endsWith(SCAFFOLD_END));
@@ -54,7 +54,7 @@ describe('applyLogScaffold()', () => {
   });
 
   it('replaces only the marker span and preserves every human-authored line', () => {
-    // D2's whole contract: Fisher owns the marker span, the member owns the
+    // D2's whole contract: System owns the marker span, the member owns the
     // rest. A scaffold refresh that touched a Reflection would break the pilot.
     const human = `# 2026-08-14\n\n## Log\n- 09:00 — human line\n\n${renderScaffoldSection(scaffoldFixture())}\n\n## Reflection\nMy judgment stays.\n`;
     writeFileSync(logPath(), human, 'utf8');

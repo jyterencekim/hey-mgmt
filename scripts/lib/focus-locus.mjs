@@ -1121,7 +1121,7 @@ export function countRecentOffSpineSnaps(
     if (logHeadingIdx !== -1) {
       let sectionEndIdx = lines.length;
       for (let i = logHeadingIdx + 1; i < lines.length; i += 1) {
-        if (/^## /.test(lines[i]) || /^<!--\s*(?:fisher:|external-activity:)/.test(lines[i])) {
+    if (/^## /.test(lines[i]) || /^<!--\s*(?:system:|external-activity:)/.test(lines[i])) {
           sectionEndIdx = i;
           break;
         }
@@ -1811,7 +1811,7 @@ export function appendWhereAmISnapLog(
   if (logHeadingIdx !== -1) {
     let sectionEndIdx = lines.length;
     for (let i = logHeadingIdx + 1; i < lines.length; i += 1) {
-      if (/^## /.test(lines[i]) || /^<!--\s*(?:fisher:|external-activity:)/.test(lines[i])) {
+      if (/^## /.test(lines[i]) || /^<!--\s*(?:system:|external-activity:)/.test(lines[i])) {
         sectionEndIdx = i;
         break;
       }
@@ -1846,7 +1846,7 @@ export function appendWhereAmISnapLog(
   }
 
   const insertBeforeIdx = lines.findIndex((l) =>
-    /^## External Signals\b|^<!--\s*(?:fisher:|external-activity:)|^## Reflection\b/.test(l)
+    /^## External Signals\b|^<!--\s*(?:system:|external-activity:)|^## Reflection\b/.test(l)
   );
   const logBlock = [
     '## Log',

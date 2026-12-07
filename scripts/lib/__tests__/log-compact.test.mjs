@@ -27,15 +27,15 @@ const RICH_LOG = (date) => `# ${date}
 - 09:30 — Started work on task_bridge-aggregator integration
 - 10:15 — Fixed RPC routing for D'Cent wallet
 - 11:00 — Deployed to QA (commit abc123)
-- 14:00 — Code review with alice on keeper changes
+- 14:00 — Code review with lead on keeper changes
 - 15:30 — Merged task_keeper-update PR #42
 
 ## External Signals
 <!-- external-activity:start -->
-- 10:17 — [slack] #team-dev Discussion about bridge | URL: https://example.com/slack1 | Actor: alice.lee | Summary: Bridge discussion | Native IDs: msg_123
+- 10:17 — [slack] #team-dev Discussion about bridge | URL: https://example.com/slack1 | Actor: lead.lee | Summary: Bridge discussion | Native IDs: msg_123
 - 11:52 — [confluence] Product spec updated | URL: https://example.com/conf1 | Actor: charlie.kim | Summary: Spec update | Native IDs: page_456
-- 12:30 — [slack] #team-internal Deploy confirmed | URL: https://example.com/slack2 | Actor: alice.lee | Summary: Deploy OK | Native IDs: msg_789
-- 13:00 — [slack] #team-internal QA passed | URL: https://example.com/slack3 | Actor: bob | Summary: QA green | Native IDs: msg_012
+- 12:30 — [slack] #team-internal Deploy confirmed | URL: https://example.com/slack2 | Actor: lead.lee | Summary: Deploy OK | Native IDs: msg_789
+- 13:00 — [slack] #team-internal QA passed | URL: https://example.com/slack3 | Actor: member | Summary: QA green | Native IDs: msg_012
 <!-- external-activity:end -->
 
 ## Reflection
@@ -71,20 +71,20 @@ describe('scanLogs()', () => {
   });
 
   it('scans daily logs and extracts dates', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', '# 2026-01-05');
-    writeDailyLog(repoRoot, 'alice', '2026-01-06', '# 2026-01-06');
-    const result = scanLogs(repoRoot, 'alice');
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', '# 2026-01-05');
+    writeDailyLog(repoRoot, 'lead', '2026-01-06', '# 2026-01-06');
+    const result = scanLogs(repoRoot, 'lead');
     assert.equal(result.length, 2);
     assert.equal(result[0].date, '2026-01-05');
     assert.equal(result[1].date, '2026-01-06');
   });
 
   it('handles non-standard filenames like YYYY-MM-DD-suffix.md', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', '# 2026-01-05');
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', '# 2026-01-05');
     // Write a suffixed file manually
-    const logsDir = resolve(repoRoot, 'workspace', 'alice', 'logs');
+    const logsDir = resolve(repoRoot, 'workspace', 'lead', 'logs');
     writeFileSync(resolve(logsDir, '2026-01-05-dcent-fixes.md'), '# fixes', 'utf8');
-    const result = scanLogs(repoRoot, 'alice');
+    const result = scanLogs(repoRoot, 'lead');
     assert.equal(result.length, 2);
     // Both should parse to 2026-01-05
     assert.ok(result.every((r) => r.date === '2026-01-05'));
@@ -98,18 +98,18 @@ describe('compactLogs()', () => {
 
   it('skips current week', () => {
     // Write a log for today
-    writeDailyLog(repoRoot, 'alice', '2026-03-27', MINIMAL_LOG('2026-03-27'));
-    const result = compactLogs({ repoRoot, member: 'alice', today: '2026-03-27' });
+    writeDailyLog(repoRoot, 'lead', '2026-03-27', MINIMAL_LOG('2026-03-27'));
+    const result = compactLogs({ repoRoot, member: 'lead', today: '2026-03-27' });
     assert.equal(result.created.length, 0);
   });
 
   it('creates weekly summary for completed week', () => {
     // Write logs for a week in January (well before "today")
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', RICH_LOG('2026-01-05'));
-    writeDailyLog(repoRoot, 'alice', '2026-01-06', RICH_LOG('2026-01-06'));
-    writeDailyLog(repoRoot, 'alice', '2026-01-07', MINIMAL_LOG('2026-01-07'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', RICH_LOG('2026-01-05'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-06', RICH_LOG('2026-01-06'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-07', MINIMAL_LOG('2026-01-07'));
 
-    const result = compactLogs({ repoRoot, member: 'alice', today: '2026-03-27' });
+    const result = compactLogs({ repoRoot, member: 'lead', today: '2026-03-27' });
 
     const weeklies = result.created.filter((c) => c.tier === 'weekly');
     assert.ok(weeklies.length >= 1, 'should create at least one weekly summary');
@@ -122,11 +122,11 @@ describe('compactLogs()', () => {
   });
 
   it('creates monthly summary for completed month', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', RICH_LOG('2026-01-05'));
-    writeDailyLog(repoRoot, 'alice', '2026-01-12', RICH_LOG('2026-01-12'));
-    writeDailyLog(repoRoot, 'alice', '2026-01-19', MINIMAL_LOG('2026-01-19'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', RICH_LOG('2026-01-05'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-12', RICH_LOG('2026-01-12'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-19', MINIMAL_LOG('2026-01-19'));
 
-    const result = compactLogs({ repoRoot, member: 'alice', today: '2026-03-27' });
+    const result = compactLogs({ repoRoot, member: 'lead', today: '2026-03-27' });
 
     const monthlies = result.created.filter((c) => c.tier === 'monthly');
     assert.ok(monthlies.length >= 1, 'should create monthly summary');
@@ -136,10 +136,10 @@ describe('compactLogs()', () => {
   });
 
   it('creates yearly summary for completed year', () => {
-    writeDailyLog(repoRoot, 'alice', '2025-10-13', RICH_LOG('2025-10-13'));
-    writeDailyLog(repoRoot, 'alice', '2025-11-05', MINIMAL_LOG('2025-11-05'));
+    writeDailyLog(repoRoot, 'lead', '2025-10-13', RICH_LOG('2025-10-13'));
+    writeDailyLog(repoRoot, 'lead', '2025-11-05', MINIMAL_LOG('2025-11-05'));
 
-    const result = compactLogs({ repoRoot, member: 'alice', today: '2026-03-27' });
+    const result = compactLogs({ repoRoot, member: 'lead', today: '2026-03-27' });
 
     const yearlies = result.created.filter((c) => c.tier === 'yearly');
     assert.ok(yearlies.length === 1, 'should create yearly summary for 2025');
@@ -148,29 +148,29 @@ describe('compactLogs()', () => {
   });
 
   it('is idempotent — skips existing summaries without --force', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', RICH_LOG('2026-01-05'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', RICH_LOG('2026-01-05'));
 
-    const first = compactLogs({ repoRoot, member: 'alice', today: '2026-03-27' });
+    const first = compactLogs({ repoRoot, member: 'lead', today: '2026-03-27' });
     assert.ok(first.created.length > 0);
 
-    const second = compactLogs({ repoRoot, member: 'alice', today: '2026-03-27' });
+    const second = compactLogs({ repoRoot, member: 'lead', today: '2026-03-27' });
     assert.equal(second.created.length, 0);
     assert.ok(second.skipped.length > 0);
   });
 
   it('regenerates with --force', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', RICH_LOG('2026-01-05'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', RICH_LOG('2026-01-05'));
 
-    compactLogs({ repoRoot, member: 'alice', today: '2026-03-27' });
-    const second = compactLogs({ repoRoot, member: 'alice', today: '2026-03-27', force: true });
+    compactLogs({ repoRoot, member: 'lead', today: '2026-03-27' });
+    const second = compactLogs({ repoRoot, member: 'lead', today: '2026-03-27', force: true });
     assert.ok(second.created.length > 0, 'force should regenerate');
     assert.equal(second.skipped.length, 0);
   });
 
   it('dry-run does not write files', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', RICH_LOG('2026-01-05'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', RICH_LOG('2026-01-05'));
 
-    const result = compactLogs({ repoRoot, member: 'alice', today: '2026-03-27', dryRun: true });
+    const result = compactLogs({ repoRoot, member: 'lead', today: '2026-03-27', dryRun: true });
     assert.ok(result.created.length > 0);
     // Content should be returned in dry-run
     assert.ok(result.created[0].content);
@@ -179,18 +179,18 @@ describe('compactLogs()', () => {
   });
 
   it('handles logs with missing sections gracefully', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', MINIMAL_LOG('2026-01-05'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', MINIMAL_LOG('2026-01-05'));
 
-    const result = compactLogs({ repoRoot, member: 'alice', today: '2026-03-27' });
+    const result = compactLogs({ repoRoot, member: 'lead', today: '2026-03-27' });
     assert.ok(result.created.length > 0);
     const content = readFileSync(result.created[0].path, 'utf8');
     assert.ok(content.includes('(no log entries)'));
   });
 
   it('extracts task references correctly', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', RICH_LOG('2026-01-05'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', RICH_LOG('2026-01-05'));
 
-    const result = compactLogs({ repoRoot, member: 'alice', today: '2026-03-27' });
+    const result = compactLogs({ repoRoot, member: 'lead', today: '2026-03-27' });
     const weekly = result.created.find((c) => c.tier === 'weekly');
     const content = readFileSync(weekly.path, 'utf8');
     assert.ok(content.includes('task_bridge-aggregator'));
@@ -198,9 +198,9 @@ describe('compactLogs()', () => {
   });
 
   it('condenses external signals — drops verbose fields', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', RICH_LOG('2026-01-05'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', RICH_LOG('2026-01-05'));
 
-    const result = compactLogs({ repoRoot, member: 'alice', today: '2026-03-27' });
+    const result = compactLogs({ repoRoot, member: 'lead', today: '2026-03-27' });
     const weekly = result.created.find((c) => c.tier === 'weekly');
     const content = readFileSync(weekly.path, 'utf8');
     // Should NOT contain raw URLs or Native IDs
@@ -217,11 +217,11 @@ describe('extractLogData()', () => {
   afterEach(() => { rmSync(repoRoot, { recursive: true, force: true }); });
 
   it('returns structured JSON with summaries array', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', RICH_LOG('2026-01-05'));
-    writeDailyLog(repoRoot, 'alice', '2026-01-06', RICH_LOG('2026-01-06'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', RICH_LOG('2026-01-05'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-06', RICH_LOG('2026-01-06'));
 
-    const result = extractLogData({ repoRoot, member: 'alice', today: '2026-03-27' });
-    assert.equal(result.member, 'alice');
+    const result = extractLogData({ repoRoot, member: 'lead', today: '2026-03-27' });
+    assert.equal(result.member, 'lead');
     assert.ok(Array.isArray(result.summaries));
     assert.ok(result.summaries.length >= 1);
 
@@ -240,19 +240,19 @@ describe('extractLogData()', () => {
   });
 
   it('filters by specific week period', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', RICH_LOG('2026-01-05'));
-    writeDailyLog(repoRoot, 'alice', '2026-02-09', RICH_LOG('2026-02-09'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', RICH_LOG('2026-01-05'));
+    writeDailyLog(repoRoot, 'lead', '2026-02-09', RICH_LOG('2026-02-09'));
 
-    const result = extractLogData({ repoRoot, member: 'alice', period: '2026-W02', today: '2026-03-27' });
+    const result = extractLogData({ repoRoot, member: 'lead', period: '2026-W02', today: '2026-03-27' });
     assert.equal(result.summaries.length, 1);
     assert.equal(result.summaries[0].key, '2026-W02');
   });
 
   it('filters by specific month period', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', RICH_LOG('2026-01-05'));
-    writeDailyLog(repoRoot, 'alice', '2026-02-10', RICH_LOG('2026-02-10'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', RICH_LOG('2026-01-05'));
+    writeDailyLog(repoRoot, 'lead', '2026-02-10', RICH_LOG('2026-02-10'));
 
-    const result = extractLogData({ repoRoot, member: 'alice', period: '2026-01', today: '2026-03-27' });
+    const result = extractLogData({ repoRoot, member: 'lead', period: '2026-01', today: '2026-03-27' });
     // Should only include January data
     const allDates = result.summaries.flatMap((s) => s.days.map((d) => d.date));
     assert.ok(allDates.every((d) => d.startsWith('2026-01')));
@@ -264,8 +264,8 @@ describe('extractLogData()', () => {
   });
 
   it('does not contain verbose URL or Native ID fields', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', RICH_LOG('2026-01-05'));
-    const json = JSON.stringify(extractLogData({ repoRoot, member: 'alice', today: '2026-03-27' }));
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', RICH_LOG('2026-01-05'));
+    const json = JSON.stringify(extractLogData({ repoRoot, member: 'lead', today: '2026-03-27' }));
     assert.ok(!json.includes('Native IDs'));
     assert.ok(!json.includes('https://example.com/slack1'));
   });
@@ -277,28 +277,28 @@ describe('logStats()', () => {
   afterEach(() => { rmSync(repoRoot, { recursive: true, force: true }); });
 
   it('returns stats for all members with logs', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', '# test');
-    writeDailyLog(repoRoot, 'alice', '2026-01-06', '# test');
-    writeDailyLog(repoRoot, 'bob', '2026-02-01', '# test');
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', '# test');
+    writeDailyLog(repoRoot, 'lead', '2026-01-06', '# test');
+    writeDailyLog(repoRoot, 'member', '2026-02-01', '# test');
 
     const stats = logStats(repoRoot);
     assert.equal(stats.length, 2);
 
-    const alice = stats.find((s) => s.member === 'alice');
-    assert.equal(alice.dailyLogs, 2);
-    assert.equal(alice.dateRange, '2026-01-05 to 2026-01-06');
-    assert.deepEqual(alice.summaries, { weekly: 0, monthly: 0, yearly: 0 });
+    const lead = stats.find((s) => s.member === 'lead');
+    assert.equal(lead.dailyLogs, 2);
+    assert.equal(lead.dateRange, '2026-01-05 to 2026-01-06');
+    assert.deepEqual(lead.summaries, { weekly: 0, monthly: 0, yearly: 0 });
   });
 
   it('counts summaries after compaction', () => {
-    writeDailyLog(repoRoot, 'alice', '2026-01-05', RICH_LOG('2026-01-05'));
-    writeDailyLog(repoRoot, 'alice', '2026-01-12', RICH_LOG('2026-01-12'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-05', RICH_LOG('2026-01-05'));
+    writeDailyLog(repoRoot, 'lead', '2026-01-12', RICH_LOG('2026-01-12'));
 
-    compactLogs({ repoRoot, member: 'alice', today: '2026-03-27' });
+    compactLogs({ repoRoot, member: 'lead', today: '2026-03-27' });
 
     const stats = logStats(repoRoot);
-    const alice = stats.find((s) => s.member === 'alice');
-    assert.ok(alice.summaries.weekly > 0);
-    assert.ok(alice.summaries.monthly > 0);
+    const lead = stats.find((s) => s.member === 'lead');
+    assert.ok(lead.summaries.weekly > 0);
+    assert.ok(lead.summaries.monthly > 0);
   });
 });

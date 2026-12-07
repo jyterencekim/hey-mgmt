@@ -9,7 +9,7 @@ let tmpRoot;
 
 function setupTmpRepo() {
   tmpRoot = resolve(tmpdir(), `test-inbox-${Date.now()}`);
-  mkdirSync(resolve(tmpRoot, 'workspace', 'alice'), { recursive: true });
+  mkdirSync(resolve(tmpRoot, 'workspace', 'lead'), { recursive: true });
   mkdirSync(resolve(tmpRoot, 'content', 'notes', '2026', '03'), { recursive: true });
 }
 
@@ -20,23 +20,23 @@ describe('inbox flow', () => {
   it('captures raw input outside the structured artifact graph', () => {
     const { item, path } = captureInboxItem({
       repoRoot: tmpRoot,
-      workspace: 'alice',
+      workspace: 'lead',
       title: 'Slack request',
       body: 'Can we investigate oracle fallback drift?',
       source: 'slack://teamos/123'
     });
 
-    const listed = listInboxItems({ repoRoot: tmpRoot, workspace: 'alice' });
+    const listed = listInboxItems({ repoRoot: tmpRoot, workspace: 'lead' });
     assert.equal(listed.length, 1);
     assert.equal(listed[0].id, item.id);
     assert.equal(listed[0].status, 'open');
-    assert.ok(path.includes('workspace/alice/inbox/open/'));
+    assert.ok(path.includes('workspace/lead/inbox/open/'));
   });
 
   it('captures with kind field defaulting to self', () => {
     const { item } = captureInboxItem({
       repoRoot: tmpRoot,
-      workspace: 'alice',
+      workspace: 'lead',
       title: 'Self capture',
       body: 'My own item',
     });
@@ -47,18 +47,18 @@ describe('inbox flow', () => {
   it('promotes an inbox item into a canonical artifact with namespaced linkage', () => {
     const { item } = captureInboxItem({
       repoRoot: tmpRoot,
-      workspace: 'alice',
+      workspace: 'lead',
       title: 'Slack request',
       body: 'Can we investigate oracle fallback drift?'
     });
 
     const result = promoteInboxItem({
       repoRoot: tmpRoot,
-      workspace: 'alice',
+      workspace: 'lead',
       itemId: item.id,
       type: 'note',
       title: 'Investigate oracle fallback drift',
-      extraFields: { owner: 'alice', status: 'active' }
+      extraFields: { owner: 'lead', status: 'active' }
     });
 
     const raw = readFileSync(resolve(tmpRoot, result.artifact.path), 'utf8');
@@ -70,24 +70,24 @@ describe('inbox flow', () => {
   it('acknowledges an inbox item and moves it out of the default open queue', () => {
     const { item } = captureInboxItem({
       repoRoot: tmpRoot,
-      workspace: 'alice',
+      workspace: 'lead',
       title: 'Slack request',
       body: 'Can we investigate oracle fallback drift?'
     });
 
     const acknowledged = acknowledgeInboxItem({
       repoRoot: tmpRoot,
-      workspace: 'alice',
+      workspace: 'lead',
       itemId: item.id,
       context: { command: 'inbox ack' },
     });
 
     assert.equal(acknowledged.status, 'read');
-    assert.ok(existsSync(resolve(tmpRoot, 'workspace', 'alice', 'inbox', 'read', `${item.id}.json`)));
+    assert.ok(existsSync(resolve(tmpRoot, 'workspace', 'lead', 'inbox', 'read', `${item.id}.json`)));
 
-    const openItems = listInboxItems({ repoRoot: tmpRoot, workspace: 'alice' });
-    const allItems = listInboxItems({ repoRoot: tmpRoot, workspace: 'alice', includeAll: true });
-    const readItems = listInboxItems({ repoRoot: tmpRoot, workspace: 'alice', status: 'read' });
+    const openItems = listInboxItems({ repoRoot: tmpRoot, workspace: 'lead' });
+    const allItems = listInboxItems({ repoRoot: tmpRoot, workspace: 'lead', includeAll: true });
+    const readItems = listInboxItems({ repoRoot: tmpRoot, workspace: 'lead', status: 'read' });
 
     assert.equal(openItems.length, 0);
     assert.equal(allItems.length, 1);
@@ -105,7 +105,7 @@ describe('inbox flow', () => {
         'type: task',
         'title: Feather DD',
         'status: done',
-        'owner: alice',
+        'owner: lead',
         "updated_at: '2026-05-15'",
         '---',
         '',
@@ -117,13 +117,13 @@ describe('inbox flow', () => {
 
     const { item } = captureInboxItem({
       repoRoot: tmpRoot,
-      workspace: 'alice',
+      workspace: 'lead',
       title: 'Feather follow-up',
-      body: 'Please finish the Alice DD rows.',
+      body: 'Please finish the Lead DD rows.',
       metadata: { x_task_ref: 'task_feather' },
     });
 
-    const [listed] = listInboxItems({ repoRoot: tmpRoot, workspace: 'alice' });
+    const [listed] = listInboxItems({ repoRoot: tmpRoot, workspace: 'lead' });
 
     assert.equal(listed.id, item.id);
     assert.equal(listed.status, 'open');
@@ -131,7 +131,7 @@ describe('inbox flow', () => {
       id: 'task_feather',
       title: 'Feather DD',
       status: 'done',
-      owner: 'alice',
+      owner: 'lead',
       updated_at: '2026-05-15',
       path: 'tasks/2026/05/task_feather.md',
     });
@@ -141,7 +141,7 @@ describe('inbox flow', () => {
   it('can list inbox items without linked task cross-check annotations', () => {
     const { item } = captureInboxItem({
       repoRoot: tmpRoot,
-      workspace: 'alice',
+      workspace: 'lead',
       title: 'Task-linked item',
       body: '',
       metadata: { x_task_ref: 'task_missing' },
@@ -149,7 +149,7 @@ describe('inbox flow', () => {
 
     const [listed] = listInboxItems({
       repoRoot: tmpRoot,
-      workspace: 'alice',
+      workspace: 'lead',
       includeTaskStatus: false,
     });
 
@@ -161,17 +161,17 @@ describe('inbox flow', () => {
   it('falls back to the inbox item title when no override is provided', () => {
     const { item } = captureInboxItem({
       repoRoot: tmpRoot,
-      workspace: 'alice',
+      workspace: 'lead',
       title: 'Slack request',
       body: 'Can we investigate oracle fallback drift?'
     });
 
     const result = promoteInboxItem({
       repoRoot: tmpRoot,
-      workspace: 'alice',
+      workspace: 'lead',
       itemId: item.id,
       type: 'note',
-      extraFields: { owner: 'alice', status: 'active' }
+      extraFields: { owner: 'lead', status: 'active' }
     });
 
     assert.ok(result.artifact.id.startsWith('note_'));
@@ -183,30 +183,30 @@ describe('inbox flow', () => {
   it('can promote an already acknowledged inbox item', () => {
     const { item } = captureInboxItem({
       repoRoot: tmpRoot,
-      workspace: 'alice',
+      workspace: 'lead',
       title: 'Slack request',
       body: 'Can we investigate oracle fallback drift?'
     });
 
     acknowledgeInboxItem({
       repoRoot: tmpRoot,
-      workspace: 'alice',
+      workspace: 'lead',
       itemId: item.id,
       context: { command: 'inbox ack' },
     });
 
     const result = promoteInboxItem({
       repoRoot: tmpRoot,
-      workspace: 'alice',
+      workspace: 'lead',
       itemId: item.id,
       type: 'note',
       title: 'Investigate oracle fallback drift',
-      extraFields: { owner: 'alice', status: 'active' }
+      extraFields: { owner: 'lead', status: 'active' }
     });
 
-    const promoted = getInboxItem({ repoRoot: tmpRoot, workspace: 'alice', itemId: item.id });
+    const promoted = getInboxItem({ repoRoot: tmpRoot, workspace: 'lead', itemId: item.id });
     assert.equal(promoted.status, 'promoted');
-    assert.ok(existsSync(resolve(tmpRoot, 'workspace', 'alice', 'inbox', 'promoted', `${item.id}.json`)));
+    assert.ok(existsSync(resolve(tmpRoot, 'workspace', 'lead', 'inbox', 'promoted', `${item.id}.json`)));
 
     const raw = readFileSync(resolve(tmpRoot, result.artifact.path), 'utf8');
     assert.ok(raw.includes('x_inbox_item_id'));
@@ -215,11 +215,11 @@ describe('inbox flow', () => {
 
 function setupTmpRepoWithMembers() {
   const root = resolve(tmpdir(), `test-inbox-send-${Date.now()}`);
-  mkdirSync(resolve(root, 'workspace', 'alice'), { recursive: true });
+  mkdirSync(resolve(root, 'workspace', 'lead'), { recursive: true });
   mkdirSync(resolve(root, 'workspace', 'charlie'), { recursive: true });
   mkdirSync(resolve(root, 'content', 'vocab'), { recursive: true });
   mkdirSync(resolve(root, 'content', 'notes', '2026', '03'), { recursive: true });
-  writeFileSync(resolve(root, 'content', 'vocab', 'members.yml'), 'members:\n  - name: alice\n    role: lead\n  - name: charlie\n    role: engineer\n  - name: agent\n    role: automation\n', 'utf8');
+  writeFileSync(resolve(root, 'content', 'vocab', 'members.yml'), 'members:\n  - name: lead\n    role: lead\n  - name: charlie\n    role: engineer\n  - name: agent\n    role: automation\n', 'utf8');
   return root;
 }
 
@@ -233,25 +233,25 @@ describe('cross-member inbox send', () => {
     const { item, path } = sendInboxItem({
       repoRoot: root,
       from: 'charlie',
-      to: 'alice',
+      to: 'lead',
       title: 'Review bridge config',
       body: 'Please check the new oracle params',
     });
 
     assert.equal(item.kind, 'member-send');
     assert.equal(item.source, 'member:charlie');
-    assert.equal(item.workspace, 'alice');
+    assert.equal(item.workspace, 'lead');
     assert.equal(item.status, 'open');
     assert.equal(item.metadata.x_from, 'charlie');
     assert.ok(item.metadata.x_sent_at);
-    assert.ok(path.includes('workspace/alice/inbox/open/'));
+    assert.ok(path.includes('workspace/lead/inbox/open/'));
   });
 
   it('includes task reference in metadata when provided', () => {
     const { item } = sendInboxItem({
       repoRoot: root,
       from: 'charlie',
-      to: 'alice',
+      to: 'lead',
       title: 'Bridge task handoff',
       body: '',
       taskRef: 'task_bridge-aggregator',
@@ -275,10 +275,10 @@ describe('cross-member inbox send', () => {
   });
 
   it('sent items appear in recipient listInboxItems', () => {
-    sendInboxItem({ repoRoot: root, from: 'charlie', to: 'alice', title: 'Item 1' });
-    sendInboxItem({ repoRoot: root, from: 'charlie', to: 'alice', title: 'Item 2' });
+    sendInboxItem({ repoRoot: root, from: 'charlie', to: 'lead', title: 'Item 1' });
+    sendInboxItem({ repoRoot: root, from: 'charlie', to: 'lead', title: 'Item 2' });
 
-    const items = listInboxItems({ repoRoot: root, workspace: 'alice' });
+    const items = listInboxItems({ repoRoot: root, workspace: 'lead' });
     assert.equal(items.length, 2);
     assert.ok(items.every((i) => i.kind === 'member-send'));
   });
@@ -287,18 +287,18 @@ describe('cross-member inbox send', () => {
     const { item } = sendInboxItem({
       repoRoot: root,
       from: 'charlie',
-      to: 'alice',
+      to: 'lead',
       title: 'Promote me',
       body: 'This should become a note',
     });
 
     const result = promoteInboxItem({
       repoRoot: root,
-      workspace: 'alice',
+      workspace: 'lead',
       itemId: item.id,
       type: 'note',
       title: 'Promoted from inbox send',
-      extraFields: { owner: 'alice', status: 'active' },
+      extraFields: { owner: 'lead', status: 'active' },
     });
 
     assert.ok(result.artifact.id.startsWith('note_'));
@@ -312,17 +312,17 @@ describe('flagKnowledgeGap', () => {
 
   beforeEach(() => {
     root = setupTmpRepoWithMembers();
-    mkdirSync(resolve(root, 'workspace', 'fisher'), { recursive: true });
+    mkdirSync(resolve(root, 'workspace', 'system'), { recursive: true });
     writeFileSync(
       resolve(root, 'content', 'vocab', 'members.yml'),
-      'members:\n  - name: alice\n    role: lead\n  - name: charlie\n    role: engineer\n  - name: fisher\n    role: agent-runtime\n',
+      'members:\n  - name: lead\n    role: lead\n  - name: charlie\n    role: engineer\n  - name: system\n    role: agent-runtime\n',
       'utf8'
     );
   });
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-  it('flags a knowledge gap to fisher with curate-knowledge metadata', () => {
+  it('flags a knowledge gap to system with curate-knowledge metadata', () => {
     const { item } = flagKnowledgeGap({
       repoRoot: root,
       from: 'charlie',
@@ -335,9 +335,9 @@ describe('flagKnowledgeGap', () => {
       reply: true,
     });
 
-    assert.equal(item.workspace, 'fisher');
+    assert.equal(item.workspace, 'system');
     assert.equal(item.title, '[Gap:stale-doc] Update connector docs for --tz');
-    assert.equal(item.metadata.x_fisher_command, 'curate-knowledge');
+    assert.equal(item.metadata.x_system_command, 'curate-knowledge');
     assert.equal(item.metadata.x_gap_kind, 'stale-doc');
     assert.equal(item.metadata.x_gap_target, 'docs/ONBOARDING.md');
     assert.equal(item.metadata.x_gap_evidence, 'scripts/hey.mjs:3300');
@@ -364,7 +364,7 @@ describe('flagKnowledgeGap', () => {
   it('blocks promoting inbox items to goal (human-set only)', () => {
     const { item } = captureInboxItem({
       repoRoot: root,
-      workspace: 'alice',
+      workspace: 'lead',
       title: 'Do not promote to goal',
       body: 'Goals must remain human-set.',
     });
@@ -372,7 +372,7 @@ describe('flagKnowledgeGap', () => {
       () =>
         promoteInboxItem({
           repoRoot: root,
-          workspace: 'alice',
+          workspace: 'lead',
           itemId: item.id,
           type: 'goal',
         }),

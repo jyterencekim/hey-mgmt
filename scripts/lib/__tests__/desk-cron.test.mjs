@@ -25,7 +25,7 @@ describe('desk-cron', () => {
       resolve(tmpRoot, 'content', 'policies', 'meeting-ingestion.yml'),
       'gmail:\n  enabled: false\nnotion:\n  enabled: false\n',
     );
-    write(resolve(tmpRoot, 'workspace', 'fisher', 'config', 'external-activity.yml'), 'collector:\n  channels: []\n');
+    write(resolve(tmpRoot, 'workspace', 'system', 'config', 'external-activity.yml'), 'collector:\n  channels: []\n');
   });
 
   afterEach(() => {

@@ -4,16 +4,26 @@ interaction_preference_default: balanced
 # Default bounded-breadth focus limit (1..8) — see decision_adr-bounded-breadth-focus-and-fold.
 focus_breadth_default: 2
 
+# Conceptual role/system aliases resolved by ./hey (init updates `lead` & `operator`).
+aliases:
+  system: system
+  curator: system
+  lead: lead
+  operator: lead
+
 members:
-  - name: alice
-    role: product-and-engineering-lead
+  - name: lead
+    role: team-lead
     interaction_preference: balanced
-  - name: bob
-    role: full-stack-engineer
+  - name: member
+    role: team-member
     interaction_preference: balanced
   - name: team
     role: shared
-  - name: fisher
-    role: agent-runtime
+    kind: system
+  - name: system
+    role: system-runtime
+    kind: system
   - name: agent
     role: automation
+    kind: system

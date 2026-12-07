@@ -23,10 +23,10 @@ function writeFile(filePath, content) {
 }
 
 function buildMinimalRepo(root, { member = 'mina', tz = 'UTC' } = {}) {
-  writeFile(resolve(root, '.env.example'), 'MEMBER=alice\nLANGUAGE=en\nHEY_TONE=concise\n# TZ=UTC\n');
+  writeFile(resolve(root, '.env.example'), 'MEMBER=lead\nLANGUAGE=en\nHEY_TONE=concise\n# TZ=UTC\n');
   writeFile(
     resolve(root, 'content', 'vocab', 'members.yml'),
-    `interaction_preference_default: balanced\nmembers:\n  - name: ${member}\n    role: lead\n    interaction_preference: balanced\n  - name: team\n    role: shared\n  - name: fisher\n    role: agent-runtime\n  - name: agent\n    role: automation\n`,
+    `interaction_preference_default: balanced\nmembers:\n  - name: ${member}\n    role: lead\n    interaction_preference: balanced\n  - name: team\n    role: shared\n  - name: system\n    role: agent-runtime\n  - name: agent\n    role: automation\n`,
   );
   writeFile(resolve(root, 'content', 'vocab', 'areas.yml'), 'areas:\n  - name: Team\n    description: Team OS\n');
   writeFile(resolve(root, 'content', 'vocab', 'tags.yml'), 'tags:\n  - Operations\n');
@@ -38,7 +38,7 @@ function buildMinimalRepo(root, { member = 'mina', tz = 'UTC' } = {}) {
   writeFile(resolve(root, 'content', 'policies', 'governance.yml'), 'version: 1\n');
   writeFile(resolve(root, 'content', 'policies', 'external-activity.yml'), `digest:\n  timezone: ${tz}\n`);
   writeFile(resolve(root, 'content', 'policies', 'meeting-ingestion.yml'), `defaults:\n  timezone: ${tz}\n`);
-  writeFile(resolve(root, 'workspace', 'fisher', 'config', 'external-activity.yml'), `digest:\n  timezone: ${tz}\ninbox:\n  timezone: ${tz}\n`);
+  writeFile(resolve(root, 'workspace', 'system', 'config', 'external-activity.yml'), `digest:\n  timezone: ${tz}\ninbox:\n  timezone: ${tz}\n`);
   writeFile(resolve(root, 'index', 'manifest.jsonl'), '');
 }
 
@@ -155,7 +155,7 @@ describe('timezone utilities', () => {
 
   it('persists timezone in applySetup for America/Los_Angeles and Europe/London', () => {
     const repo = resolve(sandboxDir, 'setup-la');
-    buildMinimalRepo(repo, { member: 'alice', tz: 'UTC' });
+    buildMinimalRepo(repo, { member: 'lead', tz: 'UTC' });
 
     const res = applySetup(repo, {
       mode: 'init',
@@ -170,10 +170,10 @@ describe('timezone utilities', () => {
     assert.equal(parseEnvFile(resolve(repo, '.env')).TZ, 'America/Los_Angeles');
     assert.match(readFileSync(resolve(repo, 'content', 'policies', 'external-activity.yml'), 'utf8'), /timezone:\s*America\/Los_Angeles/);
     assert.match(readFileSync(resolve(repo, 'content', 'policies', 'meeting-ingestion.yml'), 'utf8'), /timezone:\s*America\/Los_Angeles/);
-    assert.match(readFileSync(resolve(repo, 'workspace', 'fisher', 'config', 'external-activity.yml'), 'utf8'), /timezone:\s*America\/Los_Angeles/);
+    assert.match(readFileSync(resolve(repo, 'workspace', 'system', 'config', 'external-activity.yml'), 'utf8'), /timezone:\s*America\/Los_Angeles/);
 
     const repoLon = resolve(sandboxDir, 'setup-lon');
-    buildMinimalRepo(repoLon, { member: 'alice', tz: 'UTC' });
+    buildMinimalRepo(repoLon, { member: 'lead', tz: 'UTC' });
     const resLon = applySetup(repoLon, {
       mode: 'init',
       member: 'mina',

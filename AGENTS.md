@@ -17,7 +17,7 @@ Only `content/` and `workspace/` are canonical. Never hand-edit `index/`, `.hey/
 | `content/` | Shared artifacts + vocab (`members`, `areas`, `repos`, `tags`, `entities`) + `policies/` | Yes |
 | `skills/` | Canonical cross-agent skills (`skills/<slug>/SKILL.md`), mirrored to `.agents/skills/` & `.claude/skills` | Yes |
 | `workspace/{name}/` | Personal artifacts, `memory/MEMORY.md`, `inbox/`, `logs/`, `ideas/`, `.omc/` (gitignored) | Yes |
-| `workspace/fisher/` | Optional external activity collector runtime & config | Yes |
+| `workspace/system/` | Optional external activity collector runtime & config | Yes |
 | `index/` · `.hey/` · `.kg/` | Derived indexes (`./hey index build`), SQLite DB (`./hey db build`), KG (`.kg/graph.sqlite`) | No |
 
 ### 7 Artifact Types (`docs/TEMPLATES.md`, external docs in `docs/references/`)
@@ -52,7 +52,7 @@ Every artifact requires `id`, `type`, `title`, `created_at`, `updated_at`, `stat
 
 ## Notifications & Domain Routing
 
-`./hey inbox send --to <member> --title "..." [--body "..."] [--task <taskId>]` (`kind: "member-send"`). Manage items with `./hey inbox <list|promote|discard|flag-gap>`.
+`./hey inbox send --to <member|@alias> --title "..." [--body "..."] [--task <taskId>]` (`kind: "member-send"`). Conceptual aliases (`system`, `curator`, `lead`, `operator`) resolve via `aliases:` in `content/vocab/members.yml` (system notifications such as `flag-gap` and `initiative alert` route to `system`/`curator` and surface in `./hey loop brief` for `@lead`/`@curator`/`@operator` when no dedicated bot handles them). Manage items with `./hey inbox <list|promote|discard|flag-gap>`.
 - **Send automatically:** User requests it; task created with `owner != $MEMBER`; work falls outside `workspace/$MEMBER/profile.md` domain; blocker needs another member; or new/imported `meeting` in `content/meetings/` (MUST run `./hey meeting notify <meeting-id-or-path>`).
 - **Do NOT send:** Routine updates, owners who already know, or copying iteration logs.
 

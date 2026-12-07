@@ -64,7 +64,7 @@ describe('buildIterationPrepackage()', () => {
     writeFileSync(resolve(tmpRoot, 'index/manifest.jsonl'), [
       manifestLine({ id: 'task_carry', path: 'content/tasks/task_carry.md', status: 'ready', iteration: '2026-W33' }),
       manifestLine({ id: 'task_next', path: 'content/tasks/task_next.md', status: 'ready', iteration: '2026-W34' }),
-      manifestLine({ id: 'task_done', path: 'content/tasks/task_done.md', status: 'done', iteration: '2026-W33', owner: 'alice' }),
+      manifestLine({ id: 'task_done', path: 'content/tasks/task_done.md', status: 'done', iteration: '2026-W33', owner: 'lead' }),
       manifestLine({ id: 'task_archived', path: 'content/tasks/task_archived.md', status: 'archived', iteration: '2026-W33' }),
     ].join('\n') + '\n', 'utf8');
 
@@ -81,7 +81,7 @@ describe('buildIterationPrepackage()', () => {
     assert.equal(pkg.carry.carried[0].slip_count, 3);
     assert.equal(pkg.carry.carried[0].forced_decision, true);
 
-    assert.deepEqual(pkg.closed.map((task) => task.id), ['task_done', 'task_archived']);
+    assert.deepEqual(pkg.closed.map((task) => task.id), ['task_archived', 'task_done']);
 
     const charlie = pkg.capacity.find((row) => row.owner === 'charlie');
     assert.deepEqual(

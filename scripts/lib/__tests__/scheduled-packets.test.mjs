@@ -26,7 +26,7 @@ describe('listScheduledActionPackets()', () => {
     tmpRoot = resolve(tmpdir(), `test-packets-${Date.now()}`);
     mkdirSync(resolve(tmpRoot, 'content/vocab'), { recursive: true });
     mkdirSync(resolve(tmpRoot, 'workspace/charlie'), { recursive: true });
-    writeFileSync(resolve(tmpRoot, 'content/vocab/members.yml'), 'members:\n  - name: charlie\n  - name: fisher\n', 'utf8');
+    writeFileSync(resolve(tmpRoot, 'content/vocab/members.yml'), 'members:\n  - name: charlie\n  - name: system\n', 'utf8');
     writeMarkdown(resolve(tmpRoot, 'workspace/charlie/due.md'), {
       id: 'note_due-packet',
       type: 'note',
@@ -35,7 +35,7 @@ describe('listScheduledActionPackets()', () => {
       owner: 'charlie',
       x_kind: 'scheduled_action',
       x_trigger_at: '2026-05-07',
-      x_audience: ['charlie', 'fisher'],
+      x_audience: ['charlie', 'system'],
       x_prescribed_action: 'Check the loop board',
     });
     writeMarkdown(resolve(tmpRoot, 'workspace/charlie/future.md'), {

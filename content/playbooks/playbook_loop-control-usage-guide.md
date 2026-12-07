@@ -113,7 +113,7 @@ Apply these rules:
 - State both the next action and the completion evidence on one line.
 - Mention each task once. Other sections SHOULD reference the plan number instead of duplicating the task text.
 - Do not put another `##` heading inside `## Plan`; `/snap` and log compaction treat the next level-two heading as the end of the plan.
-- Preserve Fisher-owned marker regions exactly. Human-authored priorities MUST stay outside those regions.
+- Preserve System-owned marker regions exactly. Human-authored priorities MUST stay outside those regions.
 
 See [`workspace/charlie/logs/2026-08-25.md`](../../workspace/charlie/logs/2026-08-25.md) for a worked example.
 

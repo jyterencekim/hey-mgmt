@@ -20,17 +20,17 @@ Triggers: "start my day", "morning", "출근", "오늘 뭐 할까", or first ses
    - Check `git remote get-url origin`. If `origin` is configured (and not the push-disabled `jyterencekim/hey-mgmt` template), pull latest changes (`git pull --rebase --autostash origin main`, offline-safe). If `origin` is not configured (`--local-only` Git desk), skip pulling and continue with local Git history.
    - If `git pull --rebase` hits a merge conflict and the user is a non-developer, abort or inspect both sides cleanly, explain the overlapping edit in plain everyday language, ask which text to keep, apply it, and continue—never dump raw Git conflict commands on a Git novice.
    - Check connector freshness via `./hey connector status --json`. If any enabled connector has `stale: true`:
-     - For `api-token` sources: run `FISHER_ACTIVITY_BATCH_NO_GIT_SYNC=1 ./hey activity poll <source>`.
+     - For `api-token` sources: run `SYSTEM_ACTIVITY_BATCH_NO_GIT_SYNC=1 ./hey activity poll <source>`.
      - For `agent-mcp` sources: fetch recent items since `last_polled_at` using host-agent MCP/plugin tools and pipe into `./hey activity push-events --stdin --owner $MEMBER --prepare`.
    - Rebuild indexes: `./hey index build && ./hey db build`.
 2. **Compile Morning Surface:**
    - Run `./hey loop digest --member $MEMBER --record --json` (or without `--json` for readable markdown), `./hey loop brief --member $MEMBER`, and `./hey loop horizon --member $MEMBER`.
-   - Check open incoming inbox items (`./hey inbox list --workspace $MEMBER`, `kind === "member-send"`).
+   - Check open incoming inbox items (`./hey inbox list --workspace $MEMBER`, `kind === "member-send"`), plus any open `system` inbox items surfaced in `./hey loop brief --member $MEMBER` (`./hey inbox list --workspace system` when acting as `@lead`/`@curator`/`@operator`).
    - Check overdue hard deadlines (`due_date < TODAY` for `ready | doing | blocked`) and require an explicit triage action (`defer` / `done` / `archive` / `drop due_date`) if any exist.
    - Read yesterday's `workspace/$MEMBER/logs/YYYY-MM-DD.md` (`## Reflection` / `Open Threads` / `Tomorrow's Priority`), live `workspace/$MEMBER/ideas/` (`status: active`), `bash scripts/gh-survey.sh $MEMBER --since 1`, and the active weekly iteration log (`content/notes/**/note_iteration-log-*.md`).
 3. **Ensure Today's Daily Log Exists:**
    - Target: `workspace/$MEMBER/logs/YYYY-MM-DD.md`.
-   - If the scheduled `desk-morning-prep` cron already created `<!-- fisher:digest:start --> ... <!-- fisher:digest:end -->`, **merge** `## Plan` and `## Log` cleanly around it — never overwrite the marker block.
+   - If the scheduled `desk-morning-prep` cron already created `<!-- system:digest:start --> ... <!-- system:digest:end -->`, **merge** `## Plan` and `## Log` cleanly around it — never overwrite the marker block.
    - Present a crisp daily focus plan (loop lanes `Needs decision` / `Needs unblock` / `Needs review` first, then `do`-priority planned tasks) and confirm today's `## Plan` with the member.
 
 ---
@@ -59,7 +59,7 @@ Triggers: "wrap up", "end of day", "night", "퇴근", "하루 마감".
 
 1. **Rebuild & Survey:**
    - Run `./hey index build && ./hey db build`.
-   - Run `./hey log scaffold --member $MEMBER` to capture today's commits, agent runs, and touched tasks inside `<!-- fisher:scaffold:start --> ... <!-- fisher:scaffold:end -->`.
+   - Run `./hey log scaffold --member $MEMBER` to capture today's commits, agent runs, and touched tasks inside `<!-- system:scaffold:start --> ... <!-- system:scaffold:end -->`.
    - Run `bash scripts/repo-survey.sh $MEMBER` and `bash scripts/gh-survey.sh $MEMBER --since 1` to cover sibling repos.
    - Check `./hey loop brief --member $MEMBER` and `./hey packet list --member $MEMBER --include-future`.
    - Reconcile remaining `## Plan` checkboxes in `workspace/$MEMBER/logs/YYYY-MM-DD.md` against completed tasks.

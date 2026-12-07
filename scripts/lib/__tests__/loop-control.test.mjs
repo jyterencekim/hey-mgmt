@@ -162,12 +162,12 @@ describe('summarizeUndated()', () => {
     const summary = summarizeUndated([
       { status: 'ready', owner: 'charlie', due_date: null },
       { status: 'doing', owner: 'charlie', due_date: '2026-08-14' },
-      { status: 'ready', owner: 'alice', due_date: null },
-      { status: 'blocked', owner: 'alice', due_date: '' },
+      { status: 'ready', owner: 'lead', due_date: null },
+      { status: 'blocked', owner: 'lead', due_date: '' },
     ]);
     assert.equal(summary.open_total, 4);
     assert.equal(summary.undated_total, 3);
-    assert.equal(summary.by_owner[0].owner, 'alice');
+    assert.equal(summary.by_owner[0].owner, 'lead');
     assert.equal(summary.by_owner[0].undated, 2);
     assert.equal(summary.by_owner[0].ratio, 1);
   });

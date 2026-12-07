@@ -12,11 +12,11 @@ import { loadTasks } from "../lib/manifest.js"
 describe("listMembers (v2/R1)", () => {
   it("returns the starter workspace members sorted", () => {
     const members = listMembers()
-    expect(members).toEqual(["alice", "bob", "fisher"])
+    expect(members).toEqual(["lead", "member", "system"])
   })
 
-  it("listCoreTeam excludes non-human fisher workspace", () => {
-    expect(listCoreTeam("alice")).toEqual(["alice", "bob"])
+  it("listCoreTeam excludes non-human system workspace", () => {
+    expect(listCoreTeam("lead")).toEqual(["lead", "member"])
   })
 
   it("excludes dotfiles and non-directories (.DS_Store etc.)", () => {
@@ -35,9 +35,9 @@ describe("listMembers (v2/R1)", () => {
 })
 
 describe("loadInboxFor (v2/R2)", () => {
-  it("returns [] for alice and bob when inbox is empty", () => {
-    expect(loadInboxFor("alice")).toEqual([])
-    expect(loadInboxFor("bob")).toEqual([])
+  it("returns [] for lead and member when inbox is empty", () => {
+    expect(loadInboxFor("lead")).toEqual([])
+    expect(loadInboxFor("member")).toEqual([])
   })
 
   it("returns [] for non-existent member", () => {
@@ -62,8 +62,8 @@ describe("loadAllInbox (v2/R2)", () => {
 describe("countOpenInbox", () => {
   it("returns 0 for empty starter workspaces", () => {
     const counts = countOpenInbox()
-    expect(counts.get("alice")).toBe(0)
-    expect(counts.get("bob")).toBe(0)
+    expect(counts.get("lead")).toBe(0)
+    expect(counts.get("member")).toBe(0)
   })
 })
 

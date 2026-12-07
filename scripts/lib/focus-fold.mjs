@@ -396,7 +396,7 @@ function makeInboxCandidate(item, { member = null, idx = null, today = null, ext
   const taskRef = item.metadata?.x_task_ref ?? null;
   const refTask = taskRef && idx ? idx.byId.get(taskRef) : null;
   const activeRefTask = refTask && !TERMINAL_TASK_STATUSES.has(refTask.status) ? refTask : null;
-  const directMemberSend = inboxKind === 'member-send' && Boolean(from) && from !== 'fisher' && from !== 'system';
+  const directMemberSend = inboxKind === 'member-send' && Boolean(from) && from !== 'system';
 
   let teammateWaiting = false;
   if (directMemberSend && (item.metadata?.x_blocker || item.metadata?.x_action_required)) {

@@ -5,7 +5,7 @@ title: Customize vocabulary registries and member workspaces
 created_at: '2026-11-05'
 updated_at: '2026-11-05'
 status: ready
-owner: alice
+owner: lead
 area: Team
 priority: do
 iteration: 2026-W45

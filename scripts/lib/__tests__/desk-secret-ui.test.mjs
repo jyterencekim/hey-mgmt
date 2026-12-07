@@ -26,7 +26,7 @@ function setupRepo() {
     'sources:\n  slack:\n    enabled: false\n  drive:\n    enabled: false\n',
   );
   write(resolve(sandboxDir, 'content', 'policies', 'meeting-ingestion.yml'), 'defaults:\n  default_owner: min\n');
-  write(resolve(sandboxDir, 'workspace', 'fisher', 'config', 'external-activity.yml'), 'collector:\n  channels: []\n');
+  write(resolve(sandboxDir, 'workspace', 'system', 'config', 'external-activity.yml'), 'collector:\n  channels: []\n');
 }
 
 function extractClientSpec(html) {

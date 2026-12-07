@@ -26,7 +26,7 @@ const makeObserved = (overrides = {}) => ({
   date: '2026-04-08',
   source: 'slack',
   title: 'Observed Item',
-  actor: 'bob.kim (KR)',
+  actor: 'member.kim (KR)',
   time: '2026-04-08T06:00:00.000Z',
   url: 'https://your-workspace.slack.com/archives/C1/p1',
   relevance: 'moderate',
@@ -73,7 +73,7 @@ describe('buildDigestBlocks (summary header)', () => {
     ];
     const blocks = buildDigestBlocks({ promoted, observed: [], schedule: '12:00' });
     assert.ok(blocks[0].text.text.includes('HF deposit lag fixed'));
-    assert.ok(!blocks[0].text.text.includes('Fisher Digest'));
+    assert.ok(!blocks[0].text.text.includes('System Digest'));
   });
 });
 
@@ -91,7 +91,7 @@ describe('buildPromotedThreadBlocks (grouped detail)', () => {
     assert.ok(headerText.includes('3 events'));
     assert.ok(headerText.includes('1 artifact'));
 
-    const groupBlocks = sectionBlocks.filter((b) => b.accessory?.action_id === 'fisher_activity_revoke');
+    const groupBlocks = sectionBlocks.filter((b) => b.accessory?.action_id === 'system_activity_revoke');
     assert.equal(groupBlocks.length, 1);
     const groupText = groupBlocks[0].text.text;
     assert.ok(groupText.includes('`task_drive`'));
@@ -106,7 +106,7 @@ describe('buildPromotedThreadBlocks (grouped detail)', () => {
   it('single-item group uses plain Revoke button without related_signatures', () => {
     const items = [makePromoted({ signature: 'only', promoted_to: 'note_x' })];
     const blocks = buildPromotedThreadBlocks({ items });
-    const groupBlock = blocks.find((b) => b.accessory?.action_id === 'fisher_activity_revoke');
+    const groupBlock = blocks.find((b) => b.accessory?.action_id === 'system_activity_revoke');
     assert.equal(groupBlock.accessory.text.text, 'Revoke');
     const value = JSON.parse(groupBlock.accessory.value);
     assert.equal(value.signature, 'only');
@@ -128,17 +128,17 @@ describe('buildPromotedThreadBlocks (grouped detail)', () => {
         signature: 'a2',
         source: 'slack',
         promoted_to: 'task_x',
-        actor: 'bob.kim (KR)',
+        actor: 'member.kim (KR)',
         time: '2026-04-08T09:30:00.000Z',
         summary: 'Owner approved allocation',
         url: 'https://example.com/b',
       }),
     ];
     const blocks = buildPromotedThreadBlocks({ items });
-    const group = blocks.find((b) => b.accessory?.action_id === 'fisher_activity_revoke');
+    const group = blocks.find((b) => b.accessory?.action_id === 'system_activity_revoke');
     const text = group.text.text;
     assert.ok(text.includes('charlie.kim'));
-    assert.ok(text.includes('bob.kim'));
+    assert.ok(text.includes('member.kim'));
     assert.ok(text.includes('speech_balloon'));
     assert.ok(text.includes('Budget $5000 finalized'));
     assert.ok(text.includes('Owner approved allocation'));
@@ -156,7 +156,7 @@ describe('buildPromotedThreadBlocks (grouped detail)', () => {
       }),
     ];
     const blocks = buildPromotedThreadBlocks({ items });
-    const group = blocks.find((b) => b.accessory?.action_id === 'fisher_activity_revoke');
+    const group = blocks.find((b) => b.accessory?.action_id === 'system_activity_revoke');
     // The group header should show the cleaned title, not the "#team-dev" prefix
     assert.ok(group.text.text.includes('Let us inspect docs repo'));
   });
@@ -167,7 +167,7 @@ describe('buildPromotedThreadBlocks (grouped detail)', () => {
       promoted_to: `task_${i}`,
     }));
     const blocks = buildPromotedThreadBlocks({ items, maxItems: 5 });
-    const groupBlocks = blocks.filter((b) => b.accessory?.action_id === 'fisher_activity_revoke');
+    const groupBlocks = blocks.filter((b) => b.accessory?.action_id === 'system_activity_revoke');
     assert.equal(groupBlocks.length, 5);
     const contextBlock = blocks.find((b) => b.type === 'context');
     assert.ok(contextBlock);
@@ -183,12 +183,12 @@ describe('buildObservedThreadBlocks', () => {
     ];
     const blocks = buildObservedThreadBlocks({ items });
     const sectionBlocks = blocks.filter(
-      (b) => b.type === 'section' && b.accessory?.action_id === 'fisher_activity_delete_observation'
+      (b) => b.type === 'section' && b.accessory?.action_id === 'system_activity_delete_observation'
     );
     assert.equal(sectionBlocks.length, 2);
     const first = sectionBlocks[0];
     assert.ok(first.text.text.includes('Observed Item'));
-    assert.ok(first.text.text.includes('bob.kim'));
+    assert.ok(first.text.text.includes('member.kim'));
     assert.equal(first.accessory.text.text, 'Delete');
     assert.ok(first.accessory.value.includes('"signature":"o1"'));
   });
@@ -198,7 +198,7 @@ describe('buildObservedThreadBlocks', () => {
       makeObserved({ title: '#general hey there team', source: 'slack' }),
     ];
     const blocks = buildObservedThreadBlocks({ items });
-    const section = blocks.find((b) => b.accessory?.action_id === 'fisher_activity_delete_observation');
+    const section = blocks.find((b) => b.accessory?.action_id === 'system_activity_delete_observation');
     assert.ok(section.text.text.includes('hey there team'));
     assert.ok(!section.text.text.match(/\*#general hey/));
   });

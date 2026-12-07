@@ -28,7 +28,7 @@ sources:
       D1/D3/D4)
   - kind: user_request
     ref: 'chat:2026-08-14-task-timeline-and-hygiene-design'
-    title: 'In-session ratification of D1/D3/D4 by bob, 2026-08-14'
+    title: 'In-session ratification of D1/D3/D4 by @operator, 2026-08-14'
 ---
 
 ## Context
@@ -50,7 +50,7 @@ Session-start triage costs one human decision per overdue item; that
 does not survive 24 items — people skip or blanket-defer, which
 regrows the pile.
 
-Ratified in-session by bob on 2026-08-14 as decisions D1, D3,
+Ratified in-session by @operator on 2026-08-14 as decisions D1, D3,
 and D4 of
 `note_automated-initiative-task-hygiene-strategy`.
 This ADR is the durable record.
@@ -117,7 +117,7 @@ The retired metric was *"count of open tasks with no `due_date`, hold it below
 N"*. It is not merely failed, it is invalid: this ADR makes no-due-date the
 **normal** backlog state, so the number falls when wish-dates are stripped and
 rises when they are added, and moves for reasons unrelated to health. On
-2026-08-19, stripping 39 wish-dates took bob's hard-deadline overdue count
+2026-08-19, stripping 39 wish-dates took @operator's hard-deadline overdue count
 from 45 to 0 without a single task closing — proof the old number measured
 conformance to a replaced model.
 
@@ -196,7 +196,7 @@ Landed 2026-08-14, commit `15f41cd01`:
 ### Out of scope
 
 - Hygiene-check rule details (strategy note P2).
-- Fisher ceremony scaffolds (P3/D2 — amendment to the loop-control
+- System ceremony scaffolds (P3/D2 — amendment to the loop-control
   ADR, not this one).
 - Packet-loop absorption details (P4) and duplicate merging.
 

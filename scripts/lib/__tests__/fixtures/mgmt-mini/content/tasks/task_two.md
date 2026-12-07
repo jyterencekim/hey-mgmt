@@ -2,6 +2,6 @@
 id: task_two
 type: task
 title: Task two
-owner: alice
+owner: lead
 ---
 Nothing links from here.

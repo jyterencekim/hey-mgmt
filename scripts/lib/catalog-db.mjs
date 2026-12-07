@@ -3,6 +3,7 @@ import { resolve, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { loadManifest, loadIndexJson, buildIndexes, manifestNeedsBuild } from './indexer.mjs';
 import { loadMergedKnowledgeEntries } from './activity-state.mjs';
+import { resolveSystemWorkspaceDir } from './members.mjs';
 
 const DEFAULT_DB_PATH = '.hey/catalog.sqlite';
 
@@ -307,7 +308,7 @@ export function catalogDbNeedsBuild(repoRoot, dbPath = DEFAULT_DB_PATH) {
   const newestSource = Math.max(
     fileMtime(resolve(root, 'index', 'manifest.jsonl')),
     fileMtime(resolve(root, 'index', 'feedback_agg.json')),
-    newestJsonlMtime(resolve(root, 'workspace', 'fisher', 'knowledge')),
+    newestJsonlMtime(resolveSystemWorkspaceDir(root, 'knowledge')),
   );
 
   return newestSource > dbMtime;

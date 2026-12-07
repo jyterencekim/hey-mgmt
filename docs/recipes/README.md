@@ -3,7 +3,7 @@
 Most individuals and teams can run `hey-mgmt` directly from desktop AI apps (`README.md`, `docs/ONBOARDING.md`) with zero servers (`Topology 1` or `Topology 2` in [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](../EXTERNAL_ACTIVITY_RUNTIME.md)).
 
 **Why an AI agent runtime is required for scheduled ingestion:**
-`./hey activity poll <source>` only fetches raw events (`candidate_count: 0`). Filtering noise, matching signals to existing tasks/decisions, distilling observations, and updating durable knowledge (`workspace/fisher/observations/` and `workspace/fisher/knowledge/*.jsonl`) run inside an **LLM agent turn** (`./hey activity prepare-candidates` → 2-pass LLM `classify` + `reflect` → `./hey activity finalize-reflections`, paired with `auto-compact-knowledge`). Because of that, scheduled shared-host runs always use an AI agent host (or each member's desktop AI agent scheduler) rather than bare shell scripts.
+`./hey activity poll <source>` only fetches raw events (`candidate_count: 0`). Filtering noise, matching signals to existing tasks/decisions, distilling observations, and updating durable knowledge (`workspace/system/observations/` and `workspace/system/knowledge/*.jsonl`) run inside an **LLM agent turn** (`./hey activity prepare-candidates` → 2-pass LLM `classify` + `reflect` → `./hey activity finalize-reflections`, paired with `auto-compact-knowledge`). Because of that, scheduled shared-host runs always use an AI agent host (or each member's desktop AI agent scheduler) rather than bare shell scripts.
 
 Choose the tier that fits your team:
 

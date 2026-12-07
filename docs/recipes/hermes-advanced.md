@@ -6,7 +6,7 @@ Use this **Advanced** recipe on top of [`hermes-basic.md`](hermes-basic.md) when
 
 ## 1. Conversational Write-Safety Governance (DM vs. Channel)
 
-Map team members in `workspace/fisher/config/external-activity.yml` (`collector.dm_allowlist` and `members.<id>.slack_user_id`) so Slack threads resolve to canonical `content/vocab/members.yml` identities:
+Map team members in `workspace/system/config/external-activity.yml` (`collector.dm_allowlist` and `members.<id>.slack_user_id`) so Slack threads resolve to canonical `content/vocab/members.yml` identities:
 
 - **Authenticated Member DMs:** Ordinary artifact writes inside `content/` and `workspace/` may proceed when validated by `./hey validate`.
 - **Allowlisted Channels & Unmatched Senders:** Require explicit human confirmation (`Strict Confirm`) before mutating `content/` or `workspace/`.
@@ -16,19 +16,19 @@ Map team members in `workspace/fisher/config/external-activity.yml` (`collector.
 
 ## 2. Interactive Slack Inbox Notifications & Buttons
 
-`hey-mgmt` ships [`workspace/fisher/external-activity-runtime/inbox-slack.mjs`](../../workspace/fisher/external-activity-runtime/inbox-slack.mjs) to post newly arrived `workspace/<member>/inbox/open/` items to your team's internal Slack channel with `Ack` and `Discard` buttons:
+`hey-mgmt` ships [`workspace/system/external-activity-runtime/inbox-slack.mjs`](../../workspace/system/external-activity-runtime/inbox-slack.mjs) to post newly arrived `workspace/<member>/inbox/open/` items to your team's internal Slack channel with `Ack` and `Discard` buttons:
 
 1. **Dry-run before enabling:**
    ```bash
-   node workspace/fisher/external-activity-runtime/inbox-slack.mjs notify --dry-run
+   node workspace/system/external-activity-runtime/inbox-slack.mjs notify --dry-run
    ```
 2. **Register a 2-hour `hermes cron` job (`deliver: local`, `cwd: /srv/<team>-mgmt`):**
-   - Execute `git pull --rebase origin main && node workspace/fisher/external-activity-runtime/inbox-slack.mjs notify`.
+   - Execute `git pull --rebase origin main && node workspace/system/external-activity-runtime/inbox-slack.mjs notify`.
    - Keep `.runtime/inbox-notify-state.json` untracked on the host.
 3. **Wire Slack Button Callbacks:**
    - Route button actions (`Ack` / `Discard`) from your Hermes Slack action plugin (using `reactions:write` permission for checkmarks) directly to:
      ```bash
-     node workspace/fisher/external-activity-runtime/inbox-slack.mjs action \
+     node workspace/system/external-activity-runtime/inbox-slack.mjs action \
        --action <ack-or-discard> \
        --member <member> \
        --item <item_id> \
@@ -39,9 +39,9 @@ Map team members in `workspace/fisher/config/external-activity.yml` (`collector.
 
 ## 3. Opt-In Daily Ceremony Scaffolds
 
-For members who opt in with `x_ceremony_cron: true` in `content/vocab/members.yml` (see [`workspace/fisher/ceremony-crons.md`](../../workspace/fisher/ceremony-crons.md)):
+For members who opt in with `x_ceremony_cron: true` in `content/vocab/members.yml` (see [`workspace/system/ceremony-crons.md`](../../workspace/system/ceremony-crons.md)):
 
-- **Morning Digest:** `git pull --rebase && ./hey index build && ./hey db build && ./hey loop digest --member <id> --record` (writes `<!-- fisher:digest:start -->` without touching `## Plan`) → commit & push `workspace/<id>/logs/`.
+- **Morning Digest:** `git pull --rebase && ./hey index build && ./hey db build && ./hey loop digest --member <id> --record` (writes `<!-- system:digest:start -->` without touching `## Plan`) → commit & push `workspace/<id>/logs/`.
 - **Evening Scaffold:** `./hey index build && ./hey log scaffold --member <id>` → commit & push `workspace/<id>/logs/`.
 - **Team Ceremonies:** `./hey iteration prepackage` (weekly) and `./hey initiative alert` (weekdays).
 

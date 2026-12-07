@@ -1,8 +1,9 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { dirname } from 'node:path';
+import { resolveSystemWorkspaceDir } from './members.mjs';
 
 export function observationFilePath(repoRoot, date) {
-  return resolve(repoRoot, 'workspace/fisher/observations', `${date}.md`);
+  return resolveSystemWorkspaceDir(repoRoot, 'observations', `${date}.md`);
 }
 
 function s(value) {
@@ -45,7 +46,7 @@ export function writeObservation(repoRoot, obs) {
 
   if (!existsSync(filePath)) {
     mkdirSync(dirname(filePath), { recursive: true });
-    writeFileSync(filePath, `# Fisher Observations — ${obs.date}\n`, 'utf8');
+    writeFileSync(filePath, `# System Observations — ${obs.date}\n`, 'utf8');
   }
 
   // Dedup: skip if this signature or materially identical source item exists.

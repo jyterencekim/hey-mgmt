@@ -10,8 +10,8 @@ let tmpRoot;
 beforeEach(() => {
   tmpRoot = resolve(tmpdir(), `status-${Date.now()}`);
   mkdirSync(resolve(tmpRoot, '.hey', 'external-activity'), { recursive: true });
-  mkdirSync(resolve(tmpRoot, 'workspace', 'fisher', 'knowledge'), { recursive: true });
-  mkdirSync(resolve(tmpRoot, 'workspace', 'fisher', 'observations'), { recursive: true });
+  mkdirSync(resolve(tmpRoot, 'workspace', 'system', 'knowledge'), { recursive: true });
+  mkdirSync(resolve(tmpRoot, 'workspace', 'system', 'observations'), { recursive: true });
 });
 
 afterEach(() => {
@@ -74,7 +74,7 @@ describe('gatherStatus', () => {
       JSON.stringify({ ...base, object_id: 'obj-c', status: 'indexed', signature: 'c' }),
       JSON.stringify({ ...base, object_id: 'obj-d', status: 'revoked', signature: 'd' }),
     ].join('\n');
-    writeFileSync(resolve(tmpRoot, 'workspace', 'fisher', 'knowledge', `${month}.jsonl`), entries);
+    writeFileSync(resolve(tmpRoot, 'workspace', 'system', 'knowledge', `${month}.jsonl`), entries);
 
     const status = gatherStatus(tmpRoot, { reflection: {}, digest: {} });
     assert.equal(status.knowledge.linked, 2);
@@ -120,7 +120,7 @@ describe('buildStatusBlocks', () => {
     const blocks = buildStatusBlocks(status);
     assert.ok(blocks.length >= 4);
     assert.equal(blocks[0].type, 'header');
-    assert.equal(blocks[0].text.text, 'Fisher Status Report');
+    assert.equal(blocks[0].text.text, 'System Activity Status Report');
     const text = JSON.stringify(blocks);
     assert.ok(text.includes('slack'));
     assert.ok(text.includes('Knowledge'));

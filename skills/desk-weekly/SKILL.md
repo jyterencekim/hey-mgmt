@@ -44,6 +44,7 @@ Triggers: "hygiene check", "clean up backlog", "백로그 정리".
 1. Run `./hey index build && ./hey db build && ./hey validate`.
 2. Check:
    - Ready tasks without an owner (`./hey db query "SELECT id, title, area FROM items WHERE type='task' AND status='ready' AND (owner IS NULL OR owner = '')"`).
+   - Open `system` inbox queue (`./hey inbox list --workspace system`) so `flag-gap` and `initiative alert` items are triaged even without a dedicated bot.
    - Blocked tasks missing `blocked_by` relations.
    - Stale hygiene signals (`./hey hygiene check`).
    - Change-contract candidates updated in the last 14 days (`ChangeImpact` / `x_change_contract`).

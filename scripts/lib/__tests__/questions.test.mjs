@@ -22,17 +22,17 @@ function setupFixtureRepo() {
   mkdirSync(join(root, 'content/goals'), { recursive: true });
   mkdirSync(join(root, 'content/initiatives'), { recursive: true });
   mkdirSync(join(root, 'content/tasks/2026/11'), { recursive: true });
-  mkdirSync(join(root, 'workspace/alice'), { recursive: true });
-  mkdirSync(join(root, 'workspace/bob'), { recursive: true });
+  mkdirSync(join(root, 'workspace/lead'), { recursive: true });
+  mkdirSync(join(root, 'workspace/member'), { recursive: true });
   mkdirSync(join(root, 'workspace/charlie'), { recursive: true });
 
   writeFileSync(
     join(root, 'content/vocab/members.yml'),
     [
       'members:',
-      '  - name: alice',
+      '  - name: lead',
       '    role: product-and-engineering-lead',
-      '  - name: bob',
+      '  - name: member',
       '    role: full-stack-engineer',
       '  - name: charlie',
       '    role: systems-engineer',
@@ -40,7 +40,7 @@ function setupFixtureRepo() {
       '    role: external-advisor',
       '  - name: team',
       '    role: shared',
-      '  - name: fisher',
+      '  - name: system',
       '    role: agent-runtime',
       '  - name: agent',
       '    role: automation',
@@ -69,15 +69,15 @@ function setupFixtureRepo() {
 
   writeFileSync(
     join(root, 'content/goals/goal_reliability.md'),
-    '---\nid: goal_reliability\ntype: goal\ntitle: "Core Reliability Goal"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-01\nstatus: active\nowner: alice\n---\n'
+    '---\nid: goal_reliability\ntype: goal\ntitle: "Core Reliability Goal"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-01\nstatus: active\nowner: lead\n---\n'
   );
   writeFileSync(
     join(root, 'content/initiatives/initiative_recon.md'),
-    '---\nid: initiative_recon\ntype: initiative\ntitle: "Ledger Reconciliation Initiative"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-01\nstatus: active\nowner: bob\nx_initiative_kind: ops\ndefinition_of_done:\n  - "live"\nrelations:\n  - type: contributes_to\n    target: goal_reliability\n---\n'
+    '---\nid: initiative_recon\ntype: initiative\ntitle: "Ledger Reconciliation Initiative"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-01\nstatus: active\nowner: member\nx_initiative_kind: ops\ndefinition_of_done:\n  - "live"\nrelations:\n  - type: contributes_to\n    target: goal_reliability\n---\n'
   );
   writeFileSync(
     join(root, 'content/tasks/2026/11/task_ledger-recon.md'),
-    '---\nid: task_ledger-recon\ntype: task\ntitle: "Reconcile daily ledger deltas"\ncreated_at: 2026-11-20\nupdated_at: 2026-11-25\nstatus: doing\npriority: do\nowner: bob\narea: Core\niteration: 2026-W48\ndefinition_of_done:\n  - "reconciled"\nrelations:\n  - type: child_of\n    target: initiative_recon\n---\n'
+    '---\nid: task_ledger-recon\ntype: task\ntitle: "Reconcile daily ledger deltas"\ncreated_at: 2026-11-20\nupdated_at: 2026-11-25\nstatus: doing\npriority: do\nowner: member\narea: Core\niteration: 2026-W48\ndefinition_of_done:\n  - "reconciled"\nrelations:\n  - type: child_of\n    target: initiative_recon\n---\n'
   );
 
   buildIndexes(root);
@@ -87,9 +87,9 @@ function setupFixtureRepo() {
 test('resolves internal human members dynamically and respects TZ from .env', () => {
   const root = setupFixtureRepo();
   try {
-    assert.deepEqual(resolveInternalHumanMembers(root), ['alice', 'bob', 'charlie']);
+    assert.deepEqual(resolveInternalHumanMembers(root), ['lead', 'member', 'charlie']);
 
-    writeFileSync(join(root, '.env'), 'MEMBER=bob\nTZ=America/New_York\n', 'utf8');
+    writeFileSync(join(root, '.env'), 'MEMBER=member\nTZ=America/New_York\n', 'utf8');
     const prevHeyTz = process.env.HEY_TZ;
     const prevTz = process.env.TZ;
     delete process.env.HEY_TZ;
@@ -108,7 +108,7 @@ test('resolves internal human members dynamically and respects TZ from .env', ()
 test('logs question with auto-inferred focus locus, deduplicates within 24h, and curates', () => {
   const root = setupFixtureRepo();
   try {
-    appendFocusEvent(root, 'bob', {
+    appendFocusEvent(root, 'member', {
       ts: '2026-11-26T10:00:00+09:00',
       op: 'dive',
       plane: 'work',
@@ -116,7 +116,7 @@ test('logs question with auto-inferred focus locus, deduplicates within 24h, and
     });
 
     const logged = logQuestion(root, {
-      member: 'bob',
+      member: 'member',
       question: 'Why are we only storing answers and tasks when human questions are the scarce upstream signal?',
       background: 'While designing weekly rituals in hey-mgmt, noticed agents make answers cheap while question origins disappear.',
       kind: 'premise',
@@ -131,7 +131,7 @@ test('logs question with auto-inferred focus locus, deduplicates within 24h, and
     assert.equal(logged.question.status, 'open');
 
     const dup = logQuestion(root, {
-      member: 'bob',
+      member: 'member',
       question: '  why are we only storing answers and tasks when human questions are the scarce upstream signal? ',
       background: 'Same question repeated in session.',
       ts: '2026-11-27T02:00:00+09:00',
@@ -155,7 +155,7 @@ test('enforces #prompt-privacy opt-in boundary mechanically unless --consent is 
   const root = setupFixtureRepo();
   try {
     assert.equal(hasPromptPrivacyOptIn(root, 'charlie'), true);
-    assert.equal(hasPromptPrivacyOptIn(root, 'bob'), false);
+    assert.equal(hasPromptPrivacyOptIn(root, 'member'), false);
 
     assert.throws(
       () =>
@@ -187,7 +187,7 @@ test('promotes question to task/note with area and passes repository validation 
   const root = setupFixtureRepo();
   try {
     const { question } = logQuestion(root, {
-      member: 'alice',
+      member: 'lead',
       question: 'Can organic yield sustain the target floor without partner subsidy?',
       background: 'Reviewing product sustainability ahead of partner terms renewal.',
       kind: 'tradeoff',
@@ -219,7 +219,7 @@ test('builds deterministic weekly questions report with starred ordering and goa
   const root = setupFixtureRepo();
   try {
     logQuestion(root, {
-      member: 'bob',
+      member: 'member',
       question: 'Are we reconciling pending inflows before alerting?',
       background: 'Investigating false warning on daily reconciliation.',
       kind: 'why',
@@ -228,7 +228,7 @@ test('builds deterministic weekly questions report with starred ordering and goa
     });
 
     const q2 = logQuestion(root, {
-      member: 'alice',
+      member: 'lead',
       question: 'Which unanchored engineering streams actually gate Q4 partner conversion?',
       background: 'Preparing Wednesday goal-anchored review.',
       kind: 'priority',
@@ -238,7 +238,7 @@ test('builds deterministic weekly questions report with starred ordering and goa
 
     // Outside window — excluded
     logQuestion(root, {
-      member: 'bob',
+      member: 'member',
       question: 'Old October question?',
       background: 'Historical check.',
       ts: '2026-10-10T10:00:00+09:00',
@@ -265,14 +265,14 @@ test('auto-locus skips completed/empty focus containers, ambiguous or stale doin
   const root = setupFixtureRepo();
   try {
     // 1. offSpine=true skips auto-locus even when focus spine is active
-    appendFocusEvent(root, 'bob', {
+    appendFocusEvent(root, 'member', {
       ts: '2026-11-26T10:00:00+09:00',
       op: 'dive',
       plane: 'work',
       target: 'task_ledger-recon',
     });
     const qOff = logQuestion(root, {
-      member: 'bob',
+      member: 'member',
       question: 'Should we change the daily log format?',
       background: 'Side meta discussion outside the active reconciliation task.',
       offSpine: true,
@@ -283,20 +283,20 @@ test('auto-locus skips completed/empty focus containers, ambiguous or stale doin
     // 2. Empty/completed container focus never binds to dead initiative_empty (auto-switches to live goal_reliability)
     writeFileSync(
       join(root, 'content/tasks/2026/11/task_ledger-recon.md'),
-      '---\nid: task_ledger-recon\ntype: task\ntitle: "Reconcile daily ledger deltas"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-10\nstatus: doing\npriority: do\nowner: bob\narea: Core\niteration: 2026-W46\ndefinition_of_done:\n  - "reconciled"\nrelations:\n  - type: child_of\n    target: initiative_recon\n---\n'
+      '---\nid: task_ledger-recon\ntype: task\ntitle: "Reconcile daily ledger deltas"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-10\nstatus: doing\npriority: do\nowner: member\narea: Core\niteration: 2026-W46\ndefinition_of_done:\n  - "reconciled"\nrelations:\n  - type: child_of\n    target: initiative_recon\n---\n'
     );
     writeFileSync(
       join(root, 'content/initiatives/initiative_empty.md'),
-      '---\nid: initiative_empty\ntype: initiative\ntitle: "Empty Initiative"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-20\nstatus: active\nowner: bob\nx_initiative_kind: ops\ndefinition_of_done:\n  - "done"\n---\n'
+      '---\nid: initiative_empty\ntype: initiative\ntitle: "Empty Initiative"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-20\nstatus: active\nowner: member\nx_initiative_kind: ops\ndefinition_of_done:\n  - "done"\n---\n'
     );
     buildIndexes(root);
-    appendFocusEvent(root, 'bob', {
+    appendFocusEvent(root, 'member', {
       ts: '2026-11-26T12:00:00+09:00',
       op: 'ascend',
       plane: 'work',
       to_root: true,
     });
-    appendFocusEvent(root, 'bob', {
+    appendFocusEvent(root, 'member', {
       ts: '2026-11-26T12:01:00+09:00',
       op: 'dive',
       plane: 'work',
@@ -304,7 +304,7 @@ test('auto-locus skips completed/empty focus containers, ambiguous or stale doin
     });
 
     const qAutoSwitched = logQuestion(root, {
-      member: 'bob',
+      member: 'member',
       question: 'Why did empty initiative switch to goal?',
       background: 'Verifying dead container never receives question locus.',
       ts: '2026-12-01T11:55:00+09:00',
@@ -313,7 +313,7 @@ test('auto-locus skips completed/empty focus containers, ambiguous or stale doin
     assert.equal(qAutoSwitched.question.locus, 'initiative_recon');
 
     // 3. When at root (no live spine), stale (>7d) doing task yields locus: null
-    appendFocusEvent(root, 'bob', {
+    appendFocusEvent(root, 'member', {
       ts: '2026-12-01T11:59:00+09:00',
       op: 'ascend',
       plane: 'work',
@@ -321,7 +321,7 @@ test('auto-locus skips completed/empty focus containers, ambiguous or stale doin
     });
 
     const qStale = logQuestion(root, {
-      member: 'bob',
+      member: 'member',
       question: 'Why did stale doing task stay open?',
       background: 'Checking stale doing fallback behavior on 2026-12-01.',
       ts: '2026-12-01T12:00:00+09:00',
@@ -330,7 +330,7 @@ test('auto-locus skips completed/empty focus containers, ambiguous or stale doin
 
     // 4. Fresh single doing task (<=7 days) binds cleanly when focus is at root
     const qFresh = logQuestion(root, {
-      member: 'bob',
+      member: 'member',
       question: 'How should we verify daily ledger deltas?',
       background: 'Checking fresh doing task fallback within 7 days.',
       ts: '2026-11-15T12:00:00+09:00',
@@ -340,11 +340,11 @@ test('auto-locus skips completed/empty focus containers, ambiguous or stale doin
     // 5. Multiple fresh doing tasks (ambiguous) yields locus: null
     writeFileSync(
       join(root, 'content/tasks/2026/11/task_other-doing.md'),
-      '---\nid: task_other-doing\ntype: task\ntitle: "Other Doing Task"\ncreated_at: 2026-11-12\nupdated_at: 2026-11-14\nstatus: doing\npriority: plan\nowner: bob\narea: Core\niteration: 2026-W47\ndefinition_of_done:\n  - "done"\n---\n'
+      '---\nid: task_other-doing\ntype: task\ntitle: "Other Doing Task"\ncreated_at: 2026-11-12\nupdated_at: 2026-11-14\nstatus: doing\npriority: plan\nowner: member\narea: Core\niteration: 2026-W47\ndefinition_of_done:\n  - "done"\n---\n'
     );
     buildIndexes(root);
     const qAmbiguous = logQuestion(root, {
-      member: 'bob',
+      member: 'member',
       question: 'Which of two parallel doing tasks owns this?',
       background: 'Two fresh doing tasks exist with no active focus spine.',
       ts: '2026-11-15T13:00:00+09:00',

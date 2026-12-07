@@ -52,14 +52,14 @@ describe('upstream-upgrade', () => {
     assert.equal(isEngineManagedPath('AGENTS.md'), true);
     assert.equal(isEngineManagedPath('GEMINI.md'), true);
     assert.equal(isEngineManagedPath('.env.example'), true);
-    assert.equal(isEngineManagedPath('workspace/fisher/external-activity-runtime/lib/config.mjs'), true);
+    assert.equal(isEngineManagedPath('workspace/system/external-activity-runtime/lib/config.mjs'), true);
 
     assert.equal(isEngineManagedPath('content/tasks/2026/11/task_foo.md'), false);
     assert.equal(isEngineManagedPath('content/vocab/members.yml'), false);
     assert.equal(isEngineManagedPath('workspace/min/profile.md'), false);
-    assert.equal(isEngineManagedPath('workspace/fisher/config/external-activity.yml'), false);
-    assert.equal(isEngineManagedPath('workspace/fisher/knowledge/2026-12.jsonl'), false);
-    assert.equal(isEngineManagedPath('workspace/fisher/profile.md'), false);
+    assert.equal(isEngineManagedPath('workspace/system/config/external-activity.yml'), false);
+    assert.equal(isEngineManagedPath('workspace/system/knowledge/2026-12.jsonl'), false);
+    assert.equal(isEngineManagedPath('workspace/system/profile.md'), false);
     assert.equal(isEngineManagedPath('docs/references/external-spec.md'), false);
     assert.equal(isEngineManagedPath('README.md'), false);
     assert.equal(isEngineManagedPath('SOUL.md'), false);
@@ -100,26 +100,26 @@ describe('upstream-upgrade', () => {
     write(resolve(upstreamRepo, 'README.md'), '# Upstream README\n');
     write(resolve(upstreamRepo, 'SOUL.md'), '# Upstream SOUL\n');
     write(resolve(upstreamRepo, 'scripts/old-helper.mjs'), 'export const old = true;\n');
-    write(resolve(upstreamRepo, 'content/vocab/members.yml'), 'members:\n  - name: alice\n    role: lead\n  - name: team\n    role: shared\n');
+    write(resolve(upstreamRepo, 'content/vocab/members.yml'), 'members:\n  - name: lead\n    role: lead\n  - name: team\n    role: shared\n');
     write(resolve(upstreamRepo, 'content/vocab/areas.yml'), 'areas:\n  - name: Team\n    description: Team\n');
     write(resolve(upstreamRepo, 'content/vocab/repos.yml'), 'orgs: []\nrepos: []\nsituations: []\n');
     write(resolve(upstreamRepo, 'content/vocab/tags.yml'), 'tags: []\n');
     write(resolve(upstreamRepo, 'content/vocab/entities.yml'), 'entities: []\n');
     write(resolve(upstreamRepo, 'content/policies/governance.yml'), 'version: 1\nsources_policy:\n  decision:\n    min_refs: 2\nx_team_setup:\n  initialized_by: min\n  template_version: 1.1.0\n');
-    write(resolve(upstreamRepo, 'workspace/alice/profile.md'), '# Alice\n');
-    write(resolve(upstreamRepo, 'workspace/fisher/config/external-activity.yml'), 'collector:\n  channels: []\n');
+    write(resolve(upstreamRepo, 'workspace/lead/profile.md'), '# Lead\n');
+    write(resolve(upstreamRepo, 'workspace/system/config/external-activity.yml'), 'collector:\n  channels: []\n');
     initGit(upstreamRepo);
     git(upstreamRepo, ['add', '.']);
     git(upstreamRepo, ['commit', '-m', 'Initial template v1.1.0']);
 
-    // 2. Clone into teamRepo and diverge heavily (prune alice, add custom content & docs)
+    // 2. Clone into teamRepo and diverge heavily (prune lead, add custom content & docs)
     execFileSync('git', ['clone', upstreamRepo, teamRepo], { stdio: 'ignore' });
     git(teamRepo, ['config', 'user.name', 'Min']);
     git(teamRepo, ['config', 'user.email', 'min@example.com']);
     git(teamRepo, ['remote', 'rename', 'origin', 'upstream']);
     git(teamRepo, ['config', 'remote.upstream.pushurl', 'DISABLED']);
 
-    rmSync(resolve(teamRepo, 'workspace/alice'), { recursive: true, force: true });
+    rmSync(resolve(teamRepo, 'workspace/lead'), { recursive: true, force: true });
     write(resolve(teamRepo, '.gitignore'), 'node_modules/\n.env\n.hey/\nteam-private/\n');
     write(resolve(teamRepo, 'package.json'), JSON.stringify({ name: 'jpyc-tf-mgmt', version: '1.1.0', skillsVersion: '1.3.0', type: 'module' }, null, 2) + '\n');
     write(resolve(teamRepo, 'README.md'), '# JPYC TF Custom README\n');
@@ -127,19 +127,19 @@ describe('upstream-upgrade', () => {
     write(resolve(teamRepo, 'content/vocab/members.yml'), 'members:\n  - name: min\n    role: lead\n  - name: team\n    role: shared\n');
     write(resolve(teamRepo, 'content/tasks/2026/12/task_jpyc-launch.md'), '---\nid: task_jpyc-launch\ntype: task\ntitle: Launch JPYC\ncreated_at: "2026-12-01"\nupdated_at: "2026-12-01"\nstatus: ready\nowner: min\narea: Team\npriority: do\niteration: 2026-W49\ndefinition_of_done:\n  - Ship JPYC\n---\n\n## Steps\nShip.\n');
     write(resolve(teamRepo, 'workspace/min/profile.md'), '# Min\n');
-    write(resolve(teamRepo, 'workspace/fisher/config/external-activity.yml'), 'collector:\n  channels: [C999]\n');
+    write(resolve(teamRepo, 'workspace/system/config/external-activity.yml'), 'collector:\n  channels: [C999]\n');
     write(resolve(teamRepo, 'docs/references/jpyc-whitepaper.md'), '# Whitepaper\n');
     git(teamRepo, ['add', '-A']);
     git(teamRepo, ['commit', '-m', 'Team 6-month divergence']);
 
-    // 3. Advance upstreamRepo: bump version, update AGENTS.md + .gitignore, add new script, delete old-helper.mjs, AND change upstream alice/content
+    // 3. Advance upstreamRepo: bump version, update AGENTS.md + .gitignore, add new script, delete old-helper.mjs, AND change upstream lead/content
     write(resolve(upstreamRepo, '.gitignore'), 'node_modules\n.env\n.hey/\n');
     write(resolve(upstreamRepo, 'package.json'), JSON.stringify({ name: 'hey-mgmt', version: '1.2.0', skillsVersion: '1.4.0', type: 'module' }, null, 2) + '\n');
     write(resolve(upstreamRepo, 'AGENTS.md'), '# AGENTS v2 (lean)\n');
     write(resolve(upstreamRepo, 'README.md'), '# Upstream README v2\n');
     write(resolve(upstreamRepo, 'scripts/new-engine.mjs'), 'export const upgraded = true;\n');
     rmSync(resolve(upstreamRepo, 'scripts/old-helper.mjs'));
-    write(resolve(upstreamRepo, 'content/vocab/members.yml'), 'members:\n  - name: bob\n    role: engineer\n');
+    write(resolve(upstreamRepo, 'content/vocab/members.yml'), 'members:\n  - name: member\n    role: engineer\n');
     git(upstreamRepo, ['add', '-A']);
     git(upstreamRepo, ['commit', '-m', 'Upstream v1.2.0']);
 
@@ -170,9 +170,9 @@ describe('upstream-upgrade', () => {
     assert.equal(existsSync(resolve(teamRepo, 'scripts/old-helper.mjs')), false);
     assert.equal(readFileSync(resolve(teamRepo, 'README.md'), 'utf8'), '# JPYC TF Custom README\n');
     assert.equal(readFileSync(resolve(teamRepo, 'SOUL.md'), 'utf8'), '# JPYC TF Custom SOUL\n');
-    assert.equal(existsSync(resolve(teamRepo, 'workspace/alice')), false);
+    assert.equal(existsSync(resolve(teamRepo, 'workspace/lead')), false);
     assert.equal(existsSync(resolve(teamRepo, 'content/tasks/2026/12/task_jpyc-launch.md')), true);
-    assert.match(readFileSync(resolve(teamRepo, 'workspace/fisher/config/external-activity.yml'), 'utf8'), /C999/);
+    assert.match(readFileSync(resolve(teamRepo, 'workspace/system/config/external-activity.yml'), 'utf8'), /C999/);
     assert.equal(readFileSync(resolve(teamRepo, 'docs/references/jpyc-whitepaper.md'), 'utf8'), '# Whitepaper\n');
     assert.match(readFileSync(resolve(teamRepo, '.gitignore'), 'utf8'), /team-private\//);
     const pkgAfter = JSON.parse(readFileSync(resolve(teamRepo, 'package.json'), 'utf8'));
@@ -197,7 +197,7 @@ describe('upstream-upgrade', () => {
     write(resolve(up, '.gitignore'), 'node_modules\n.hey/\n');
     write(resolve(up, 'AGENTS.md'), '# AGENTS v1\n');
     write(resolve(up, 'GEMINI.md'), '# GEMINI v1\n@AGENTS.md\n');
-    write(resolve(up, 'content/vocab/members.yml'), 'members:\n  - name: alice\n    role: lead\n  - name: team\n    role: shared\n');
+    write(resolve(up, 'content/vocab/members.yml'), 'members:\n  - name: lead\n    role: lead\n  - name: team\n    role: shared\n');
     write(resolve(up, 'content/vocab/areas.yml'), 'areas:\n  - name: Team\n');
     write(resolve(up, '.claude/hooks/old-hook.sh'), '#!/usr/bin/env bash\nexit 0\n');
     write(resolve(up, '.agents/skills/where-am-i/SKILL.md'), '---\nname: where-am-i\ndescription: v1\nowner: team\n---\n');

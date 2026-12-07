@@ -10,7 +10,7 @@ describe('MiniTemplate', () => {
   });
 
   it('dot notation: {{user.name}} resolves nested property', () => {
-    assert.equal(tpl.render('{{user.name}}', { user: { name: 'Alice' } }), 'Alice');
+    assert.equal(tpl.render('{{user.name}}', { user: { name: 'Lead' } }), 'Lead');
   });
 
   it('undefined variable resolves to empty string', () => {

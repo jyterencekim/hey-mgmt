@@ -33,8 +33,8 @@
   ],
   "decision_no-separate-kb-dir": [
     "decision_adr-relocate-connectors-to-wor",
-    "decision_fisher-autonomous-collection",
     "decision_ideas-and-promote-workflow",
+    "decision_system-autonomous-collection",
     "decision_workspace-log-compaction",
     "playbook_file-placement"
   ],

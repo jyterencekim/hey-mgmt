@@ -7,8 +7,9 @@ import { ingestWorkspaceLogEvents } from './activity-log.mjs';
 import { applyApprovedCandidate, generateContentUpdateCandidates, rejectContentUpdateCandidate, prepareCandidatesForAgent, finalizeAgentDecisions, finalizeReflectionDecisions } from './activity-candidates.mjs';
 import { demoteObservation, deleteObservation, readObservations } from './activity-observations.mjs';
 import { recordConnectorWatermark } from './desk-connectors.mjs';
-import { loadExternalActivityRuntimeConfig, loadEnvFile, loadHermesSlackToken } from '../../workspace/fisher/external-activity-runtime/lib/config.mjs';
-import { gitPull, gitCommitAndPush } from '../../workspace/fisher/external-activity-runtime/lib/git-sync.mjs';
+import { loadExternalActivityRuntimeConfig, loadEnvFile, loadHermesSlackToken } from '../../workspace/system/external-activity-runtime/lib/config.mjs';
+import { gitPull, gitCommitAndPush } from '../../workspace/system/external-activity-runtime/lib/git-sync.mjs';
+import { resolveSystemWorkspaceDir } from './members.mjs';
 
 export async function ingestActivityEvents({ repoRoot, events }) {
   const config = loadExternalActivityConfig(repoRoot);
@@ -55,10 +56,10 @@ export function rejectActivityCandidateById({ repoRoot, candidateId }) {
 
 // ── Poll-only collection (no candidate generation) ──────────────────────────
 
-function loadFisherEnv(repoRoot) {
+function loadSystemRuntimeEnv(repoRoot) {
   for (const envPath of [
     resolve(repoRoot, '.env'),
-    resolve(repoRoot, 'workspace', 'fisher', 'external-activity-runtime', '.env'),
+    resolveSystemWorkspaceDir(repoRoot, 'external-activity-runtime', '.env'),
   ]) {
     if (existsSync(envPath)) loadEnvFile(envPath);
   }
@@ -83,33 +84,33 @@ function pollOnlyIngest({ repoRoot }) {
   };
 }
 
-async function createCollector(repoRoot, source, fisherConfig, ingestEvents) {
+async function createCollector(repoRoot, source, runtimeConfig, ingestEvents) {
   switch (source) {
     case 'slack': {
-      const { SlackCollector } = await import('../../workspace/fisher/external-activity-runtime/lib/slack-collector.mjs');
+      const { SlackCollector } = await import('../../workspace/system/external-activity-runtime/lib/slack-collector.mjs');
       if (!process.env.SLACK_BOT_TOKEN) throw new Error('Missing SLACK_BOT_TOKEN');
-      return new SlackCollector({ repoRoot, config: fisherConfig, ingestEvents });
+      return new SlackCollector({ repoRoot, config: runtimeConfig, ingestEvents });
     }
     case 'confluence': {
-      const { ConfluenceCollector } = await import('../../workspace/fisher/external-activity-runtime/lib/confluence-collector.mjs');
+      const { ConfluenceCollector } = await import('../../workspace/system/external-activity-runtime/lib/confluence-collector.mjs');
       if (!process.env.ATLASSIAN_EMAIL || !process.env.ATLASSIAN_API_TOKEN || !process.env.ATLASSIAN_BASE_URL) {
         throw new Error('Missing Atlassian credentials (ATLASSIAN_EMAIL, ATLASSIAN_API_TOKEN, ATLASSIAN_BASE_URL)');
       }
-      return new ConfluenceCollector({ repoRoot, config: fisherConfig, ingestEvents });
+      return new ConfluenceCollector({ repoRoot, config: runtimeConfig, ingestEvents });
     }
     case 'drive': {
-      const { DriveCollector } = await import('../../workspace/fisher/external-activity-runtime/lib/drive-collector.mjs');
-      const { loadGoogleServiceAccount } = await import('../../workspace/fisher/external-activity-runtime/lib/google-auth.mjs');
+      const { DriveCollector } = await import('../../workspace/system/external-activity-runtime/lib/drive-collector.mjs');
+      const { loadGoogleServiceAccount } = await import('../../workspace/system/external-activity-runtime/lib/google-auth.mjs');
       if (!loadGoogleServiceAccount(process.env)) {
         throw new Error(
           'Missing Google Service Account credentials (set GOOGLE_SERVICE_ACCOUNT_JSON_PATH, GOOGLE_SERVICE_ACCOUNT_JSON, GOOGLE_SERVICE_ACCOUNT_JSON_BASE64, or GOOGLE_SERVICE_ACCOUNT_EMAIL + GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY)',
         );
       }
-      return new DriveCollector({ repoRoot, config: fisherConfig, ingestEvents });
+      return new DriveCollector({ repoRoot, config: runtimeConfig, ingestEvents });
     }
     case 'github': {
-      const { GitHubCollector } = await import('../../workspace/fisher/external-activity-runtime/lib/github-collector.mjs');
-      return new GitHubCollector({ repoRoot, config: fisherConfig, ingestEvents });
+      const { GitHubCollector } = await import('../../workspace/system/external-activity-runtime/lib/github-collector.mjs');
+      return new GitHubCollector({ repoRoot, config: runtimeConfig, ingestEvents });
     }
     default:
       throw new Error(`Unknown source: ${source}. Valid sources: slack, confluence, drive, github`);
@@ -117,8 +118,8 @@ async function createCollector(repoRoot, source, fisherConfig, ingestEvents) {
 }
 
 export async function pollOnlySource({ repoRoot, source }) {
-  loadFisherEnv(repoRoot);
-  const fisherConfig = loadExternalActivityRuntimeConfig(repoRoot);
+  loadSystemRuntimeEnv(repoRoot);
+  const runtimeConfig = loadExternalActivityRuntimeConfig(repoRoot);
   const ingestEvents = pollOnlyIngest({ repoRoot });
 
   if (source === 'meeting') {
@@ -129,7 +130,7 @@ export async function pollOnlySource({ repoRoot, source }) {
     return { source: 'meeting', ...result };
   }
 
-  const collector = await createCollector(repoRoot, source, fisherConfig, ingestEvents);
+  const collector = await createCollector(repoRoot, source, runtimeConfig, ingestEvents);
   const result = await collector.pollOnce();
   recordConnectorWatermark(repoRoot, source, {
     mode: 'api-token',
@@ -166,7 +167,7 @@ function parsePushedEventsInput(rawInput) {
 export async function pushAgentActivityEvents({
   repoRoot,
   rawInput,
-  defaultWorkspaceOwner = process.env.MEMBER || 'alice',
+  defaultWorkspaceOwner = process.env.MEMBER || 'lead',
   prepare = false,
 }) {
   const root = resolve(repoRoot ?? process.cwd());

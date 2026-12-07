@@ -30,7 +30,7 @@ const ENGINE_PREFIXES = [
   'apps/api/',
   'apps/board/',
   'docs/',
-  'workspace/fisher/',
+  'workspace/system/',
 ];
 
 const PROTECTED_PREFIXES = [
@@ -42,10 +42,10 @@ const PROTECTED_PREFIXES = [
   'tmp/',
   '.omc/',
   'docs/references/',
-  'workspace/fisher/config/',
-  'workspace/fisher/knowledge/',
-  'workspace/fisher/observations/',
-  'workspace/fisher/proposals/',
+  'workspace/system/config/',
+  'workspace/system/knowledge/',
+  'workspace/system/observations/',
+  'workspace/system/proposals/',
 ];
 
 const PROTECTED_EXACT_PATHS = new Set([
@@ -54,8 +54,8 @@ const PROTECTED_EXACT_PATHS = new Set([
   'node_modules',
   'apps/api/node_modules',
   'apps/board/node_modules',
-  'workspace/fisher/profile.md',
-  'workspace/fisher/external-activity-runtime/.env',
+  'workspace/system/profile.md',
+  'workspace/system/external-activity-runtime/.env',
 ]);
 
 export function normalizeRepoRelPath(relPath) {
@@ -77,7 +77,10 @@ export function isEngineManagedPath(relPath) {
   if (PROTECTED_EXACT_PATHS.has(p)) return false;
   if (p === '.env' || (p.startsWith('.env.') && p !== '.env.example')) return false;
   if (/^(?:apps\/[^/]+\/)?(?:node_modules|dist|\.astro)(?:\/|$)/.test(p)) return false;
-  if (p.startsWith('workspace/fisher/external-activity-runtime/.env') && !p.endsWith('/.env.example')) {
+  if (/^workspace\/[^/]+\/(?:config|knowledge|observations|proposals)(?:\/|$)/.test(p)) {
+    return false;
+  }
+  if (/^workspace\/[^/]+\/external-activity-runtime\/\.env/.test(p) && !p.endsWith('/.env.example')) {
     return false;
   }
   for (const prefix of PROTECTED_PREFIXES) {

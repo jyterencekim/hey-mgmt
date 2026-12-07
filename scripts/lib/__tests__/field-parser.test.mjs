@@ -9,7 +9,7 @@ describe('parseFieldValue()', () => {
   });
 
   it('parses arrays and objects safely', () => {
-    assert.deepEqual(parseFieldValue('[alice, charlie, bob]'), ['alice', 'charlie', 'bob']);
+    assert.deepEqual(parseFieldValue('[lead, charlie, member]'), ['lead', 'charlie', 'member']);
     assert.deepEqual(parseFieldValue('{"type":"supports","target":"decision_x"}'), { type: 'supports', target: 'decision_x' });
   });
 });
@@ -17,12 +17,12 @@ describe('parseFieldValue()', () => {
 describe('parseExtraFields()', () => {
   it('parses multiple key=value pairs without naive comma splitting', () => {
     const fields = parseExtraFields([
-      'attendees=[alice, charlie, bob, dana]',
+      'attendees=[lead, charlie, member, dana]',
       'start_at=2026-03-07T10:00:00Z',
       'end_at=2026-03-07T11:00:00Z'
     ]);
 
-    assert.deepEqual(fields.attendees, ['alice', 'charlie', 'bob', 'dana']);
+    assert.deepEqual(fields.attendees, ['lead', 'charlie', 'member', 'dana']);
     assert.equal(fields.start_at, '2026-03-07T10:00:00Z');
     assert.equal(fields.end_at, '2026-03-07T11:00:00Z');
   });

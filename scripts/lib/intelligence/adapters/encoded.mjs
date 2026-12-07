@@ -72,7 +72,7 @@ export function loadEncoded(root, report, lookups = {}, options = {}) {
       activeTargetsCount++;
       missingCount++;
       if (enforceCompleteness) {
-        const msg = `missing kg-encoded/v1 YAML for ${target.source_path} (queued for Fisher kg-sync, or run './hey graph scaffold ${target.source_id}')`;
+        const msg = `missing kg-encoded/v1 YAML for ${target.source_path} (queued for system kg-sync, or run './hey graph scaffold ${target.source_id}')`;
         if (strictEncoded) {
           report.encodedErrors.push({ path: target.encoded_path, error: msg });
         } else {
@@ -103,7 +103,7 @@ export function loadEncoded(root, report, lookups = {}, options = {}) {
 
     if (res.stale) {
       staleCount++;
-      const staleMsg = `stale source_sha256 for ${target.source_path} (queued for Fisher kg-sync, or run './hey graph stamp ${target.encoded_path}')`;
+      const staleMsg = `stale source_sha256 for ${target.source_path} (queued for system kg-sync, or run './hey graph stamp ${target.encoded_path}')`;
       if (strictEncoded) {
         report.encodedErrors.push({ path: target.encoded_path, error: staleMsg });
       } else {

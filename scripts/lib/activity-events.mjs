@@ -125,7 +125,7 @@ export function mergeCoalescedItem(existing, event) {
  * Normalize a lightweight event pushed by a host-agent MCP/plugin bridge
  * (slack/drive/notion/gmail/confluence/github) into a canonical activity event.
  */
-export function normalizeAgentPushedEvent(raw = {}, { defaultWorkspaceOwner = 'alice' } = {}) {
+export function normalizeAgentPushedEvent(raw = {}, { defaultWorkspaceOwner = 'lead' } = {}) {
   if (!raw || typeof raw !== 'object') {
     throw new Error('pushed event must be a JSON object');
   }
@@ -143,7 +143,7 @@ export function normalizeAgentPushedEvent(raw = {}, { defaultWorkspaceOwner = 'a
   const changedAt = String(raw.changed_at ?? raw.updated_at ?? raw.timestamp ?? '').trim() || new Date().toISOString();
   const objectTitle = String(raw.object_title ?? raw.title ?? raw.name ?? objectId).trim();
   const objectUrl = String(raw.object_url ?? raw.url ?? raw.permalink ?? `${source}://${objectId}`).trim();
-  const workspaceOwner = String(raw.workspace_owner ?? defaultWorkspaceOwner ?? 'alice').trim().toLowerCase();
+  const workspaceOwner = String(raw.workspace_owner ?? defaultWorkspaceOwner ?? 'lead').trim().toLowerCase();
   const actor = String(raw.actor ?? raw.author ?? workspaceOwner).trim();
   const objectType = String(raw.object_type ?? raw.type ?? `${source}-item`).trim();
   const nativeChangeId = String(raw.native_change_id ?? raw.change_id ?? `${objectId}:${changedAt}`).trim();

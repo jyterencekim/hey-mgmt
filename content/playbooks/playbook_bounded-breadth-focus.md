@@ -5,7 +5,7 @@ title: "Bounded-Breadth Focus, Non-Destructive Fold, and Where-Am-I"
 created_at: 2026-11-26
 updated_at: 2026-11-27
 playbook_version: "1.1.0"
-owner: alice
+owner: team
 area: Team
 status: active
 tags:
@@ -39,7 +39,7 @@ Set team default or per-member breadth in `content/vocab/members.yml`:
 ```yaml
 focus_breadth_default: 2
 members:
-  - name: alice
+  - name: @lead
     role: product-and-engineering-lead
     focus_breadth: 2        # optional override (1..8)
     focus_breadth_work: 2   # optional plane override

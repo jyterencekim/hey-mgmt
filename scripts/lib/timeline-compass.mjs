@@ -165,7 +165,7 @@ export function readDailyPlanAndLog(repoRoot, member, dateIso) {
       section = 'log';
       continue;
     }
-    if (/^##\s+/.test(trimmed) || /^<!--\s*(?:fisher:|external-activity:)/i.test(trimmed)) {
+    if (/^##\s+/.test(trimmed) || /^<!--\s*(?:system:|external-activity:)/i.test(trimmed)) {
       section = null;
       continue;
     }
@@ -301,7 +301,7 @@ export function mutateDailyPlan(
   let planEndIdx = lines.length;
   for (let i = planIdx + 1; i < lines.length; i += 1) {
     const trimmed = lines[i].trim();
-    if (/^##\s+/.test(trimmed) || /^<!--\s*(?:fisher:|external-activity:)/i.test(trimmed)) {
+    if (/^##\s+/.test(trimmed) || /^<!--\s*(?:system:|external-activity:)/i.test(trimmed)) {
       planEndIdx = i;
       break;
     }

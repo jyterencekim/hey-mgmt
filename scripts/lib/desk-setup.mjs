@@ -14,11 +14,17 @@ import { CAPABILITIES, cmpVersion } from './capabilities.mjs';
 import { buildCatalogDatabase } from './catalog-db.mjs';
 import { parseArtifact, writeArtifact } from './content-io.mjs';
 import { buildIndexes, validateRepository } from './indexer.mjs';
-import { listMemberEntries } from './members.mjs';
+import {
+  isSystemMemberEntry,
+  listMemberEntries,
+  listSystemMemberNames,
+  resolveSystemMember,
+  resolveSystemWorkspaceDir,
+} from './members.mjs';
 import { isValidTimeZone, resolveRepoTimezone } from './timezone.mjs';
 
-const SYSTEM_MEMBERS = new Set(['team', 'fisher', 'agent']);
-const STARTER_MEMBERS = new Set(['alice', 'bob']);
+const SYSTEM_MEMBERS = new Set(['team', 'system', 'agent']);
+const STARTER_MEMBERS = new Set(['lead', 'member']);
 export const UPSTREAM_TEMPLATE_URL = 'https://github.com/jyterencekim/hey-mgmt';
 
 export function isUpstreamTemplateRemote(remote) {
@@ -83,9 +89,8 @@ export function inspectGitRemotes(repoRoot) {
 }
 
 export function isSystemOrExternalMember(memberEntry) {
-  const name = typeof memberEntry === 'string' ? memberEntry : memberEntry?.name;
   const role = typeof memberEntry === 'object' ? String(memberEntry?.role ?? '').trim().toLowerCase() : '';
-  return SYSTEM_MEMBERS.has(name) || role.startsWith('external');
+  return isSystemMemberEntry(memberEntry) || role.startsWith('external');
 }
 const TONE_MAP = {
   terse: 'concise',
@@ -447,7 +452,7 @@ export function inspectSetupStatus(repoRoot, options = {}) {
   const allMembers = listMemberEntries(root);
   const humanMembers = allMembers.filter((m) => !isSystemOrExternalMember(m));
   const externalMembers = allMembers.filter(
-    (m) => !SYSTEM_MEMBERS.has(m.name) && String(m.role ?? '').trim().toLowerCase().startsWith('external'),
+    (m) => !isSystemMemberEntry(m) && String(m.role ?? '').trim().toLowerCase().startsWith('external'),
   );
   const areas = readAreasVocab(root);
 
@@ -479,7 +484,7 @@ export function inspectSetupStatus(repoRoot, options = {}) {
     !member ||
     member === 'your-name' ||
     !memberInRoster ||
-    (member === 'alice' && isStarterState);
+    (STARTER_MEMBERS.has(member) && isStarterState);
 
   const capabilities = CAPABILITIES
     .filter((cap) => !(options.skipRemoteCheck && cap.id === 'tooling-current'))
@@ -519,7 +524,7 @@ export function inspectSetupStatus(repoRoot, options = {}) {
         name: m.name,
         role: m.role ?? null,
       })),
-      system: allMembers.filter((m) => SYSTEM_MEMBERS.has(m.name)).map((m) => m.name),
+      system: allMembers.filter((m) => isSystemMemberEntry(m)).map((m) => m.name),
     },
     areas: areas.map((a) => ({ name: a.name, description: a.description ?? '' })),
     tools: probeRuntimeTools(root),
@@ -882,7 +887,7 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
           { key: 'tz', default: status.env.timezone || status.detected_timezone || 'UTC', note: 'IANA timezone' },
           { key: 'git_author', default: status.tools.git.identity_configured ? `${status.tools.git.user_name} <${status.tools.git.user_email}>` : 'auto-set locally', note: 'Prevents commit author errors for first-time Git users' },
           { key: 'areas', default: existingAreas.join(','), note: 'Work areas (init mode)' },
-          { key: 'prune_starters', default: entryMode === 'init', note: 'Remove starter alice/bob fixtures on new desk' },
+          { key: 'prune_starters', default: entryMode === 'init', note: 'Remove starter lead/member fixtures on new desk' },
           { key: 'sync_repos_vocab', default: entryMode === 'init', note: `Register ${siblingNames.length} sibling repo(s)` },
         ],
         plain_fields: [
@@ -1073,7 +1078,7 @@ function readYamlHeaderComments(filePath) {
   return comments.length > 0 ? `${comments.join('\n')}\n` : '';
 }
 
-function updateMembersVocab(repoRoot, { member, role, tone, pruneStarters }) {
+function updateMembersVocab(repoRoot, { member, role, tone, pruneStarters, mode = 'join' }) {
   const path = resolve(repoRoot, 'content', 'vocab', 'members.yml');
   const header = readYamlHeaderComments(path);
   const data = existsSync(path) ? (parseYaml(readFileSync(path, 'utf8')) ?? {}) : {};
@@ -1100,6 +1105,20 @@ function updateMembersVocab(repoRoot, { member, role, tone, pruneStarters }) {
     } else {
       filtered.push(nextEntry);
     }
+  }
+
+  const nextAliases = (data.aliases && typeof data.aliases === 'object' && !Array.isArray(data.aliases))
+    ? { ...data.aliases }
+    : {};
+  const systemTarget = nextAliases.system || resolveSystemMember(repoRoot);
+  if (mode === 'init') {
+    nextAliases.system = systemTarget;
+    nextAliases.curator = (!nextAliases.curator || STARTER_MEMBERS.has(nextAliases.curator)) ? systemTarget : nextAliases.curator;
+    nextAliases.lead = (!nextAliases.lead || STARTER_MEMBERS.has(nextAliases.lead)) ? member : nextAliases.lead;
+    nextAliases.operator = (!nextAliases.operator || STARTER_MEMBERS.has(nextAliases.operator)) ? member : nextAliases.operator;
+  }
+  if (Object.keys(nextAliases).length > 0) {
+    data.aliases = nextAliases;
   }
 
   data.interaction_preference_default = data.interaction_preference_default || 'balanced';
@@ -1240,9 +1259,9 @@ function reassignStarterReferences(repoRoot, member) {
     writeFileSync(meetingPolicyPath, stringifyYaml(meeting), 'utf8');
   }
 
-  const fisherCfgPath = resolve(repoRoot, 'workspace', 'fisher', 'config', 'external-activity.yml');
-  if (existsSync(fisherCfgPath)) {
-    const cfg = parseYaml(readFileSync(fisherCfgPath, 'utf8')) ?? {};
+  const sysCfgPath = resolveSystemWorkspaceDir(repoRoot, 'config', 'external-activity.yml');
+  if (existsSync(sysCfgPath)) {
+    const cfg = parseYaml(readFileSync(sysCfgPath, 'utf8')) ?? {};
     if (cfg.collector && Array.isArray(cfg.collector.dm_allowlist)) {
       const cleaned = cfg.collector.dm_allowlist.filter((n) => !STARTER_MEMBERS.has(n) || n === member);
       if (!cleaned.includes(member)) cleaned.unshift(member);
@@ -1268,7 +1287,7 @@ function reassignStarterReferences(repoRoot, member) {
       }
       cfg.members = nextMembers;
     }
-    writeFileSync(fisherCfgPath, stringifyYaml(cfg), 'utf8');
+    writeFileSync(sysCfgPath, stringifyYaml(cfg), 'utf8');
   }
 
   for (const starter of STARTER_MEMBERS) {
@@ -1397,14 +1416,14 @@ function updateTimezonePolicies(repoRoot, timezone) {
     writeFileSync(meetingPolicyPath, stringifyYaml(meeting), 'utf8');
   }
 
-  const fisherCfgPath = resolve(repoRoot, 'workspace', 'fisher', 'config', 'external-activity.yml');
-  if (existsSync(fisherCfgPath)) {
-    const cfg = parseYaml(readFileSync(fisherCfgPath, 'utf8')) ?? {};
+  const sysCfgPath = resolveSystemWorkspaceDir(repoRoot, 'config', 'external-activity.yml');
+  if (existsSync(sysCfgPath)) {
+    const cfg = parseYaml(readFileSync(sysCfgPath, 'utf8')) ?? {};
     cfg.digest = { ...(cfg.digest ?? {}), timezone };
     if (cfg.inbox && typeof cfg.inbox === 'object') {
       cfg.inbox = { ...cfg.inbox, timezone };
     }
-    writeFileSync(fisherCfgPath, stringifyYaml(cfg), 'utf8');
+    writeFileSync(sysCfgPath, stringifyYaml(cfg), 'utf8');
   }
 }
 
@@ -1599,8 +1618,9 @@ function syncReposVocab(repoRoot, { scanSiblings = true } = {}) {
 export function applySetup(repoRoot, options = {}) {
   const root = resolve(repoRoot ?? process.cwd());
   const member = String(options.member ?? '').trim().toLowerCase();
-  if (!member || !/^[a-z0-9][a-z0-9_-]*$/.test(member) || SYSTEM_MEMBERS.has(member)) {
-    throw new Error(`Invalid member id '${options.member}'. Use lowercase alphanumeric/hyphen/underscore (not team/fisher/agent).`);
+  const sysNames = listSystemMemberNames(root);
+  if (!member || !/^[a-z0-9][a-z0-9_-]*$/.test(member) || sysNames.has(member)) {
+    throw new Error(`Invalid member id '${options.member}'. Use lowercase alphanumeric/hyphen/underscore (not team/system/agent).`);
   }
 
   const rawTone = String(options.tone ?? 'balanced').trim().toLowerCase();
@@ -1640,6 +1660,7 @@ export function applySetup(repoRoot, options = {}) {
     role: options.role ? String(options.role).trim() : null,
     tone,
     pruneStarters,
+    mode,
   });
 
   if (mode === 'init' && options.areas) {
@@ -1678,7 +1699,7 @@ export function applySetup(repoRoot, options = {}) {
     const [rawId, ...roleParts] = String(rawToken).split(':');
     const tmId = String(rawId ?? '').trim().toLowerCase();
     const tmRole = roleParts.join(':').trim() || 'member';
-    if (!tmId || !/^[a-z0-9][a-z0-9_-]*$/.test(tmId) || SYSTEM_MEMBERS.has(tmId) || tmId === member) {
+    if (!tmId || !/^[a-z0-9][a-z0-9_-]*$/.test(tmId) || sysNames.has(tmId) || tmId === member) {
       continue;
     }
     updateMembersVocab(root, {

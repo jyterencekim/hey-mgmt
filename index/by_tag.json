@@ -74,7 +74,7 @@
     "playbook_shared-libraries"
   ],
   "Integration": [
-    "decision_fisher-autonomous-collection",
+    "decision_system-autonomous-collection",
     "note_external-activity-integration-plan"
   ],
   "Onboarding": [
@@ -107,7 +107,6 @@
     "decision_adr-three-layer-task-timeline",
     "decision_adr-track-dev-task-phase-as-ex",
     "decision_deflate-ontology",
-    "decision_fisher-autonomous-collection",
     "decision_ideas-and-promote-workflow",
     "decision_linear-ontology-adoption",
     "decision_no-separate-kb-dir",
@@ -116,6 +115,7 @@
     "decision_simplify-frontmatter",
     "decision_slug-ids-and-letter-grades",
     "decision_staged-prioritization",
+    "decision_system-autonomous-collection",
     "decision_workspace-log-compaction",
     "goal_team-os-adoption",
     "initiative_team-workspace-onboarding",

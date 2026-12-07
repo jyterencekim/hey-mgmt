@@ -11,6 +11,8 @@ import { createHash } from 'node:crypto';
 import { resolve, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { resolveSystemWorkspaceDir } from './members.mjs';
+
 export const QMD_VERSION = '2.5.3';
 // Full HuggingFace identifier (matches qmd's own DEFAULT_EMBED_MODEL for 2.5.3);
 // pinning the full id keeps us stable even if qmd changes its default later.
@@ -19,8 +21,8 @@ export const EMBED_MODEL = 'hf:ggml-org/embeddinggemma-300M-GGUF/embeddinggemma-
 export const qmdRuntimeDir = (repoRoot) => resolve(repoRoot, '.hey/qmd/runtime');
 export const qmdIndexPath = (repoRoot) => resolve(repoRoot, '.hey/qmd/index.sqlite');
 const qmdRuntimeFingerprintPath = (repoRoot) => resolve(qmdRuntimeDir(repoRoot), '.hey-native-runtime.json');
-const fisherKnowledgeDir = (repoRoot) => resolve(repoRoot, 'workspace/fisher/knowledge');
-const fisherChunksDir = (repoRoot) => resolve(repoRoot, '.hey/qmd/fisher-knowledge');
+const systemKnowledgeDir = (repoRoot) => resolveSystemWorkspaceDir(repoRoot, 'knowledge');
+const systemChunksDir = (repoRoot) => resolve(repoRoot, '.hey/qmd/system-knowledge');
 const qmdEntry = (repoRoot) => resolve(qmdRuntimeDir(repoRoot), 'node_modules/@tobilu/qmd/dist/index.js');
 
 export const isQmdInstalled = (repoRoot) => existsSync(qmdEntry(repoRoot));
@@ -55,32 +57,32 @@ function recordQmdRuntimeFingerprint(repoRoot) {
 }
 
 // Artifacts-only corpus, mirroring the lexical manifest. Logs/inbox excluded.
-// The fisher-knowledge collection (derived row-level chunks) is added only when
-// buildFisherChunks has materialized it — see buildFisherChunks/buildQmdIndex.
+// The system-knowledge collection (derived row-level chunks) is added only when
+// buildSystemKnowledgeChunks has materialized it — see buildSystemKnowledgeChunks/buildQmdIndex.
 function collectionsConfig(repoRoot) {
   const md = '**/*.md';
   const cfg = {};
   if (existsSync(resolve(repoRoot, 'content'))) cfg.content = { path: resolve(repoRoot, 'content'), pattern: md };
   if (existsSync(resolve(repoRoot, 'docs'))) cfg.docs = { path: resolve(repoRoot, 'docs'), pattern: md };
   if (existsSync(resolve(repoRoot, 'workspace'))) cfg.workspace = { path: resolve(repoRoot, 'workspace'), pattern: md, ignore: ['**/logs/**', '**/inbox/**'] };
-  if (existsSync(fisherChunksDir(repoRoot))) cfg.fisher_knowledge = { path: fisherChunksDir(repoRoot), pattern: md };
+  if (existsSync(systemChunksDir(repoRoot))) cfg.system_knowledge = { path: systemChunksDir(repoRoot), pattern: md };
   return cfg;
 }
 
-// Row-level chunker for Fisher "knowledge" (workspace/fisher/knowledge/*.jsonl,
+// Row-level chunker for system "knowledge" (workspace/<system>/knowledge/*.jsonl,
 // one JSON object per line). qmd indexes whole files, so a multi-MB JSONL would
 // be one giant chunk; we instead emit one derived markdown doc per row into the
-// gitignored .hey/qmd/fisher-knowledge/<file>/<rowid>.md so qmd indexes per row.
+// gitignored .hey/qmd/system-knowledge/<file>/<rowid>.md so qmd indexes per row.
 // Each doc carries a stable frontmatter `id` (the row id, or a hash fallback) so
 // the result→artifact mapper resolves it. Malformed lines are skipped. No-op
 // when there are no JSONL files. Returns the count of rows written.
-export function buildFisherChunks(repoRoot) {
-  const srcDir = fisherKnowledgeDir(repoRoot);
+export function buildSystemKnowledgeChunks(repoRoot) {
+  const srcDir = systemKnowledgeDir(repoRoot);
   if (!existsSync(srcDir)) return 0;
   const files = readdirSync(srcDir).filter((f) => f.endsWith('.jsonl'));
   if (files.length === 0) return 0;
 
-  const outRoot = fisherChunksDir(repoRoot);
+  const outRoot = systemChunksDir(repoRoot);
   rmSync(outRoot, { recursive: true, force: true });
 
   let written = 0;
@@ -98,8 +100,8 @@ export function buildFisherChunks(repoRoot) {
 
       const id = typeof row.id === 'string' && row.id
         ? row.id
-        : `fisherknowledge_${createHash('sha1').update(`${stem}:${lineNo}:${raw}`).digest('hex').slice(0, 16)}`;
-      const md = fisherRowMarkdown(id, row);
+        : `systemknowledge_${createHash('sha1').update(`${stem}:${lineNo}:${raw}`).digest('hex').slice(0, 16)}`;
+      const md = systemRowMarkdown(id, row);
       if (!dirReady) { mkdirSync(outDir, { recursive: true }); dirReady = true; }
       writeFileSync(resolve(outDir, `${safeRowFilename(id, lineNo)}.md`), md);
       written += 1;
@@ -112,9 +114,9 @@ const safeRowFilename = (id, lineNo) => `${String(id).replace(/[^A-Za-z0-9_-]+/g
 
 // Render one knowledge row as a markdown doc: frontmatter id + the row's text
 // fields as body so qmd has something to embed and rank.
-function fisherRowMarkdown(id, row) {
+function systemRowMarkdown(id, row) {
   const fields = ['title', 'summary', 'source', 'date', 'url', 'repository', 'branch', 'path'];
-  const fm = [`---`, `id: ${id}`, `type: fisher_knowledge`];
+  const fm = [`---`, `id: ${id}`, `type: system_knowledge`];
   if (typeof row.title === 'string' && row.title) fm.push(`title: ${JSON.stringify(row.title)}`);
   fm.push('---', '');
   const body = [];
@@ -164,8 +166,8 @@ export async function buildQmdIndex(repoRoot, { log = console.error } = {}) {
   const pf = preflightQmd();
   if (!pf.ok) { const e = new Error(`qmd preflight failed:\n  - ${pf.problems.join('\n  - ')}`); e.preflight = pf; throw e; }
   ensureQmdInstalled(repoRoot, { log });
-  const fisherRows = buildFisherChunks(repoRoot);
-  if (fisherRows) log(`[qmd] derived ${fisherRows} fisher-knowledge row chunk(s)`);
+  const systemRows = buildSystemKnowledgeChunks(repoRoot);
+  if (systemRows) log(`[qmd] derived ${systemRows} system-knowledge row chunk(s)`);
   process.env.QMD_EMBED_MODEL ??= EMBED_MODEL;
   const { createStore } = await loadQmd(repoRoot);
   const collections = collectionsConfig(repoRoot);
@@ -222,9 +224,9 @@ export async function searchQmdHybrid(repoRoot, query, { limit = 20 } = {}) {
 
 // Freshness: index built after the newest content change?
 // Fresh iff the index is newer than every source the corpus actually indexes:
-// content/ + docs/ + workspace artifacts (logs/inbox pruned) + the Fisher
+// content/ + docs/ + workspace artifacts (logs/inbox pruned) + the system
 // knowledge .jsonl that the chunker derives from. Walking content/ alone would
-// miss docs/workspace/fisher edits and leave a silently-stale index.
+// miss docs/workspace/system edits and leave a silently-stale index.
 const PRUNE_DIRS = new Set(['logs', 'inbox', 'node_modules', '.git', '.hey']);
 export function isQmdIndexFresh(repoRoot) {
   if (!isQmdIndexBuilt(repoRoot)) return false;
@@ -246,7 +248,7 @@ export function isQmdIndexFresh(repoRoot) {
     walk(resolve(repoRoot, 'content'), md);
     walk(resolve(repoRoot, 'docs'), md);
     walk(resolve(repoRoot, 'workspace'), md);
-    walk(fisherKnowledgeDir(repoRoot), (n) => n.endsWith('.jsonl'));
+    walk(systemKnowledgeDir(repoRoot), (n) => n.endsWith('.jsonl'));
     return idxMtime >= newest;
   } catch { return false; }
 }

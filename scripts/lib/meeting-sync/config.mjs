@@ -6,7 +6,7 @@ import { resolveRepoTimezone } from '../timezone.mjs';
 const DEFAULT_CONFIG = {
   defaults: {
     timezone: 'UTC',
-    default_owner: 'alice',
+    default_owner: 'lead',
     default_project: 'Team',
     meeting_status: 'active',
     note_status: 'active',

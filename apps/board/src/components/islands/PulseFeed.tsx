@@ -289,7 +289,7 @@ export default function PulseFeed({ coreTeam, currentMember }: Props) {
       {bots.events.length > 0 && (
         <details className="mt-6 rounded-lg border border-border bg-card p-4">
           <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
-            Automated commits (Fisher) · {bots.events.length} · {bots.files.length} docs
+            Automated commits (System) · {bots.events.length} · {bots.files.length} docs
           </summary>
           <CommitList events={bots.events} />
         </details>

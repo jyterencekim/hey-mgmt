@@ -22,7 +22,7 @@ function writeManifest(entries) {
       updated_at: '2026-12-01',
       status: 'ready',
       priority: 'plan',
-      owner: 'bob',
+      owner: 'member',
       due_date: null,
       timeline_start: null,
       timeline_end: null,
@@ -49,7 +49,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
     mkdirSync(resolve(tmpRoot, 'content/vocab'), { recursive: true });
     writeFileSync(
       resolve(tmpRoot, 'content/vocab/members.yml'),
-      'members:\n  - name: bob\n    role: engineer\n  - name: alice\n    role: lead\n',
+      'members:\n  - name: member\n    role: engineer\n  - name: lead\n    role: lead\n',
       'utf8'
     );
     writeManifest([
@@ -59,7 +59,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
         title: 'Improve Core Reliability',
         path: 'content/goals/goal_reliability.md',
         status: 'active',
-        owner: 'alice',
+        owner: 'lead',
       },
       {
         id: 'initiative_swap',
@@ -67,7 +67,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
         title: 'Router Consolidation',
         path: 'content/initiatives/initiative_swap.md',
         status: 'active',
-        owner: 'bob',
+        owner: 'member',
         timeline_start: '2026-11-20',
         timeline_end: '2026-12-10',
         relations_out: [{ type: 'contributes_to', target: 'goal_reliability' }],
@@ -79,7 +79,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
         path: 'content/tasks/task_swap_cutover.md',
         status: 'doing',
         priority: 'do',
-        owner: 'bob',
+        owner: 'member',
         iteration: '2026-W49',
         due_date: '2026-11-30',
         relations_out: [{ type: 'child_of', target: 'initiative_swap' }],
@@ -91,7 +91,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
         path: 'content/tasks/task_apy_label.md',
         status: 'ready',
         priority: 'plan',
-        owner: 'bob',
+        owner: 'member',
         iteration: '2026-W49',
         target_date: '2026-12-05',
         relations_out: [{ type: 'child_of', target: 'initiative_swap' }],
@@ -105,7 +105,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
 
   it('mutates ## Plan cleanly: expands task_* IDs, deduplicates, checks off done items, and replaces open items while preserving [x]', () => {
     const added = mutateDailyPlan(tmpRoot, {
-      member: 'bob',
+      member: 'member',
       today: '2026-12-02',
       add: ['task_swap_cutover', 'CloudWatch 알람 검증', 'task_swap_cutover'],
     });
@@ -115,7 +115,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
     assert.equal(added.plan.open_plan_items[1].text, 'CloudWatch 알람 검증');
 
     const checked = mutateDailyPlan(tmpRoot, {
-      member: 'bob',
+      member: 'member',
       today: '2026-12-02',
       done: ['task_swap_cutover'],
     });
@@ -125,7 +125,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
 
     // Replacing open items must preserve already-completed `- [x]` items
     const replaced = mutateDailyPlan(tmpRoot, {
-      member: 'bob',
+      member: 'member',
       today: '2026-12-02',
       replace: ['task_apy_label'],
     });
@@ -138,7 +138,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
   it('fires First-Turn Anchor Gate at most once when ## Plan is empty, stays silent on normal turns, and fires Drift Compass only after >=3 turns and >=90m off-plan', () => {
     // 1. First turn of the day with empty ## Plan -> fires 🎯 anchor gate with timeline D-day
     const t1 = evaluateTurnCompass(tmpRoot, {
-      member: 'bob',
+      member: 'member',
       today: '2026-12-02',
       now: '2026-12-02T09:30:00+09:00',
       lang: 'ko',
@@ -153,12 +153,12 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
 
     // 2. Member locks Today Anchor -> confirms lock and resets off-plan streak
     mutateDailyPlan(tmpRoot, {
-      member: 'bob',
+      member: 'member',
       today: '2026-12-02',
       add: ['task_swap_cutover', 'task_apy_label'],
     });
     const locked = evaluateTurnCompass(tmpRoot, {
-      member: 'bob',
+      member: 'member',
       today: '2026-12-02',
       now: '2026-12-02T09:32:00+09:00',
       lang: 'ko',
@@ -169,7 +169,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
 
     // 3. Off-plan turn #1 (10:00) and #2 (10:40) -> completely silent
     const off1 = evaluateTurnCompass(tmpRoot, {
-      member: 'bob',
+      member: 'member',
       today: '2026-12-02',
       now: '2026-12-02T10:00:00+09:00',
       lang: 'ko',
@@ -179,7 +179,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
     assert.equal(off1.compass_line, null);
 
     const off2 = evaluateTurnCompass(tmpRoot, {
-      member: 'bob',
+      member: 'member',
       today: '2026-12-02',
       now: '2026-12-02T10:40:00+09:00',
       lang: 'ko',
@@ -190,7 +190,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
 
     // 4. Off-plan turn #3 at 11:35 (>= 3 turns AND 95m >= 90m since 10:00) -> fires 🧭 Drift Compass
     const off3 = evaluateTurnCompass(tmpRoot, {
-      member: 'bob',
+      member: 'member',
       today: '2026-12-02',
       now: '2026-12-02T11:35:00+09:00',
       lang: 'ko',
@@ -205,7 +205,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
 
     // 5. Cooldown guard: another off-plan turn 15m later stays silent
     const off4 = evaluateTurnCompass(tmpRoot, {
-      member: 'bob',
+      member: 'member',
       today: '2026-12-02',
       now: '2026-12-02T11:50:00+09:00',
       lang: 'ko',
@@ -216,7 +216,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
 
     // 6. Aligned turn resets off_plan_streak to 0
     const aligned = evaluateTurnCompass(tmpRoot, {
-      member: 'bob',
+      member: 'member',
       today: '2026-12-02',
       now: '2026-12-02T13:10:00+09:00',
       lang: 'ko',
@@ -230,13 +230,13 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
 
   it('auto-checks ## Plan and surfaces Initiative timeline D-day + next anchor on task closeout', () => {
     mutateDailyPlan(tmpRoot, {
-      member: 'bob',
+      member: 'member',
       today: '2026-12-02',
       add: ['task_swap_cutover', 'task_apy_label'],
     });
 
     const closeout = buildTaskCloseoutCompass(tmpRoot, {
-      member: 'bob',
+      member: 'member',
       closedTaskId: 'task_swap_cutover',
       today: '2026-12-02',
       lang: 'ko',
@@ -250,7 +250,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
     assert.match(closeout.compass_line, /오늘 ## Plan 1\/2 완료/);
     assert.match(closeout.compass_line, /Place status badge after item name/);
 
-    const daily = readDailyPlanAndLog(tmpRoot, 'bob', '2026-12-02');
+    const daily = readDailyPlanAndLog(tmpRoot, 'member', '2026-12-02');
     assert.equal(daily.done_plan_items.length, 1);
     assert.equal(daily.open_plan_items.length, 1);
   });
@@ -264,7 +264,7 @@ describe('timeline-compass: low-friction ## Plan and event-driven drift reminder
         heyPath,
         'where',
         '--member',
-        'bob',
+        'member',
         '--lang',
         'ko',
         '--cause',

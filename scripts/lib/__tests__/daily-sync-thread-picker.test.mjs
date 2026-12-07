@@ -15,7 +15,7 @@ function taskArtifact(overrides = {}) {
       id,
       type: 'task',
       title,
-      owner: overrides.owner ?? 'fisher',
+      owner: overrides.owner ?? 'system',
       status: overrides.status ?? 'ready',
       priority: overrides.priority ?? 'plan',
       due_date: overrides.due_date ?? null,
@@ -54,7 +54,7 @@ describe('pickDailySyncTaskTitles', () => {
       }),
     ];
 
-    const titles = pickDailySyncTaskTitles({ artifacts, member: 'fisher', today: TODAY });
+    const titles = pickDailySyncTaskTitles({ artifacts, member: 'system', today: TODAY });
     assert.deepEqual(titles, [
       'Actual in-flight work',
       'High priority ready work',
@@ -87,7 +87,7 @@ describe('pickDailySyncTaskTitles', () => {
       }),
     ];
 
-    const titles = pickDailySyncTaskTitles({ artifacts, member: 'fisher', today: TODAY });
+    const titles = pickDailySyncTaskTitles({ artifacts, member: 'system', today: TODAY });
     assert.deepEqual(titles, ['First ready task', 'Second ready task']);
   });
 });

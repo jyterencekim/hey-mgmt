@@ -9,7 +9,7 @@ Use this **Basic** recipe when your team wants a minimal 24/7 AI agent host (run
 | Component | Path | Purpose |
 | --- | --- | --- |
 | Gateway LLM Client | [`scripts/lib/hermes-client.mjs`](../../scripts/lib/hermes-client.mjs) | Calls `HERMES_BASE_URL` (default `http://localhost:18789`) using `HERMES_AUTH_TOKEN` or `~/.hermes/hermes.json` (`gateway.auth.token`) |
-| Cron Token Loader | [`workspace/fisher/external-activity-runtime/lib/config.mjs`](../../workspace/fisher/external-activity-runtime/lib/config.mjs) | `loadHermesSlackToken()` loads `SLACK_BOT_TOKEN` from `~/.hermes/.env` for cron subprocesses without importing unrelated gateway secrets |
+| Cron Token Loader | [`workspace/system/external-activity-runtime/lib/config.mjs`](../../workspace/system/external-activity-runtime/lib/config.mjs) | `loadHermesSlackToken()` loads `SLACK_BOT_TOKEN` from `~/.hermes/.env` for cron subprocesses without importing unrelated gateway secrets |
 | Cron Renderer | [`scripts/lib/desk-cron.mjs`](../../scripts/lib/desk-cron.mjs) | `./hey cron render --job all --json` outputs `hermes cron` registration steps alongside desktop agent examples |
 
 ---
@@ -30,7 +30,7 @@ Use this **Basic** recipe when your team wants a minimal 24/7 AI agent host (run
 
 ## 3. Prevent Double-Polling Across Laptops
 
-Set shared `api-token` sources to `execution_owner: "shared-host"` in `workspace/fisher/config/external-activity.yml` (or via `./hey connector configure <source> --execution-owner shared-host`). Member laptops automatically skip polling those shared feeds locally and receive updates via `git pull`.
+Set shared `api-token` sources to `execution_owner: "shared-host"` in `workspace/system/config/external-activity.yml` (or via `./hey connector configure <source> --execution-owner shared-host`). Member laptops automatically skip polling those shared feeds locally and receive updates via `git pull`.
 
 ---
 
@@ -50,7 +50,7 @@ Register two jobs in `hermes cron` (`deliver: local`, `cwd: /srv/<team>-mgmt`):
    - `./hey activity prepare-candidates` → **LLM agent** classifies unmatched items (`match` | `distill` | `skip`) and reflects (`promote` | `observe` | `filter`) → `./hey activity finalize-reflections --data '{...}'`
    - `./hey validate`, scoped `git add content/ workspace/`, `git commit`, and `git push origin main`
 2. **`auto-compact-knowledge` (daily):**
-   - Run `node scripts/hey.mjs activity auto-compact-knowledge` to pull `main` and compact superseded rows in `workspace/fisher/knowledge/*.jsonl` when policy thresholds are met.
+   - Run `node scripts/hey.mjs activity auto-compact-knowledge` to pull `main` and compact superseded rows in `workspace/system/knowledge/*.jsonl` when policy thresholds are met.
 
 ---
 

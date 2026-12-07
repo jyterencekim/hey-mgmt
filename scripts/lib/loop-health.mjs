@@ -165,7 +165,7 @@ export function formatHealthBanner({ heartbeat, health }) {
     // reader reach the conclusion with the evidence in front of them.
     lines.push('   Treat this as the automation not reporting, rather than a day being');
     lines.push('   skipped. Confirm on the cron host before concluding it is down:');
-    lines.push('   Check your scheduled runner or agent scheduler (./hey cron render, workspace/fisher/ceremony-crons.md).');
+    lines.push('   Check your scheduled runner or agent scheduler (./hey cron render, workspace/system/ceremony-crons.md).');
   }
 
   const over = health.rows.filter((row) => !row.within_cap);

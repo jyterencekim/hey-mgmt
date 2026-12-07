@@ -1,10 +1,13 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse as parseYaml, parseDocument } from 'yaml';
 
 export const DEFAULT_FOCUS_BREADTH = 2;
 export const MIN_FOCUS_BREADTH = 1;
 export const MAX_FOCUS_BREADTH = 8;
+export const SYSTEM_ROLES = new Set(['shared', 'system-runtime', 'agent-runtime', 'automation']);
+export const BUILTIN_SYSTEM_NAMES = new Set(['team', 'system', 'agent']);
+const MAX_ALIAS_HOPS = 6;
 
 function loadMembersDoc(root) {
   try {
@@ -36,8 +39,124 @@ export function memberEntry(root, name) {
   return listMemberEntries(root).find((m) => m.name === name) ?? null;
 }
 
+export function isSystemMemberEntry(entry) {
+  if (!entry || typeof entry !== 'object') return false;
+  if (entry.kind === 'system') return true;
+  const role = String(entry.role ?? '').trim().toLowerCase();
+  return SYSTEM_ROLES.has(role) || BUILTIN_SYSTEM_NAMES.has(entry.name);
+}
+
+export function isSystemMember(root, name) {
+  const clean = String(name ?? '').trim();
+  if (!clean) return false;
+  if (BUILTIN_SYSTEM_NAMES.has(clean)) return true;
+  const entry = memberEntry(root, clean);
+  return isSystemMemberEntry(entry);
+}
+
+export function listSystemMemberNames(root) {
+  const names = new Set(BUILTIN_SYSTEM_NAMES);
+  for (const entry of listMemberEntries(root)) {
+    if (isSystemMemberEntry(entry)) {
+      names.add(entry.name);
+    }
+  }
+  return names;
+}
+
+export function loadMemberAliases(root) {
+  const doc = loadMembersDoc(root);
+  if (!doc || typeof doc.aliases !== 'object' || doc.aliases === null || Array.isArray(doc.aliases)) {
+    return {};
+  }
+  const out = {};
+  for (const [key, val] of Object.entries(doc.aliases)) {
+    const cleanKey = String(key ?? '').trim().replace(/^@/, '');
+    const cleanVal = String(val ?? '').trim().replace(/^@/, '');
+    if (cleanKey && cleanVal) {
+      out[cleanKey] = cleanVal;
+    }
+  }
+  return out;
+}
+
+/**
+ * Resolve conceptual member/role aliases (e.g. `system`, `@curator`, `@lead`,
+ * `@operator`) from `content/vocab/members.yml`. Unknown names pass through
+ * unchanged so downstream validators report clear errors.
+ */
+export function resolveMemberAlias(root, rawTarget) {
+  if (rawTarget === null || rawTarget === undefined) return rawTarget;
+  const trimmed = String(rawTarget).trim();
+  if (!trimmed || trimmed === '@all') return trimmed;
+
+  const aliases = loadMemberAliases(root);
+  let cur = trimmed.replace(/^@/, '');
+  const visited = new Set([cur]);
+
+  for (let hop = 0; hop < MAX_ALIAS_HOPS; hop += 1) {
+    const next = aliases[cur];
+    if (!next || next === cur) return cur;
+    if (visited.has(next)) {
+      throw new Error(`Circular member alias detected in content/vocab/members.yml: ${[...visited, next].join(' -> ')}`);
+    }
+    visited.add(next);
+    cur = next;
+  }
+
+  return cur;
+}
+
+/**
+ * Resolve the active system runtime workspace member (`system` by default, or
+ * a team-configured `aliases.system` target such as a dedicated bot member).
+ */
+export function resolveSystemMember(root) {
+  const resolved = resolveMemberAlias(root, 'system');
+  if (resolved && memberEntry(root, resolved)) {
+    return resolved;
+  }
+  if (existsSync(resolve(root, 'workspace', 'system'))) return 'system';
+  return resolved || 'system';
+}
+
+export function resolveSystemWorkspaceDir(root, ...segments) {
+  return resolve(root, 'workspace', resolveSystemMember(root), ...segments);
+}
+
+export function resolveRuntimeCodeDir(engineRoot, repoRoot = engineRoot) {
+  const candidates = [
+    resolveSystemWorkspaceDir(repoRoot, 'external-activity-runtime'),
+    resolve(engineRoot, 'workspace', 'system', 'external-activity-runtime'),
+  ];
+  return candidates.find((candidate) => existsSync(candidate)) ?? candidates[0];
+}
+
+/**
+ * Determine whether `buildLoopBrief` should surface open `system` inbox items
+ * to `member` so bot-less teams never miss system notifications (`flag-gap`,
+ * `initiative alert`).
+ */
+export function shouldSurfaceSystemInbox(root, member) {
+  const sys = resolveSystemMember(root);
+  if (!sys || member === sys || !existsSync(resolve(root, 'workspace', sys, 'inbox'))) {
+    return false;
+  }
+  if (!member) return true;
+
+  const guardians = ['lead', 'curator', 'operator']
+    .map((key) => resolveMemberAlias(root, key))
+    .filter((name) => name && !isSystemMember(root, name) && memberEntry(root, name));
+
+  if (guardians.length > 0) {
+    return guardians.includes(member);
+  }
+  return !isSystemMember(root, member);
+}
+
 export function assertKnownMember(root, name) {
-  const entry = memberEntry(root, name);
+  const resolved = resolveMemberAlias(root, name);
+  const entry = memberEntry(root, resolved);
   if (!entry) {
     const known = listMemberEntries(root).map((m) => m.name).join(', ');
     throw new Error(`unknown member '${name}' (not in content/vocab/members.yml: ${known})`);
@@ -165,6 +284,84 @@ export function validateMembersFocusConfig(membersDoc) {
     checkField(entry.x_focus_breadth_work, `member '${name}' x_focus_breadth_work`, name);
     checkField(entry.focus_breadth_inbox, `member '${name}' focus_breadth_inbox`, name);
     checkField(entry.x_focus_breadth_inbox, `member '${name}' x_focus_breadth_inbox`, name);
+  }
+
+  return issues;
+}
+
+/**
+ * Validate `aliases` map in `content/vocab/members.yml` (format, cycles, targets).
+ */
+export function validateMembersAliasesConfig(membersDoc) {
+  const issues = [];
+  if (!membersDoc || typeof membersDoc !== 'object' || membersDoc.aliases === undefined || membersDoc.aliases === null) {
+    return issues;
+  }
+  if (typeof membersDoc.aliases !== 'object' || Array.isArray(membersDoc.aliases)) {
+    issues.push({
+      level: 'error',
+      id: 'vocab_members_aliases',
+      path: 'content/vocab/members.yml',
+      message: 'aliases must be a mapping of alias_name: member_name',
+    });
+    return issues;
+  }
+
+  const memberNames = new Set(
+    (Array.isArray(membersDoc.members) ? membersDoc.members : [])
+      .map((entry) => entry?.name)
+      .filter(Boolean),
+  );
+
+  for (const [rawKey, rawVal] of Object.entries(membersDoc.aliases)) {
+    const key = String(rawKey ?? '').trim();
+    const val = String(rawVal ?? '').trim().replace(/^@/, '');
+    if (!/^[a-z0-9][a-z0-9_-]*$/.test(key)) {
+      issues.push({
+        level: 'error',
+        id: `vocab_alias_${key || 'empty'}`,
+        path: 'content/vocab/members.yml',
+        message: `alias '${key}' must match /^[a-z0-9][a-z0-9_-]*$/`,
+      });
+      continue;
+    }
+
+    let cur = val;
+    const visited = new Set([key]);
+    let cycle = false;
+    if (cur && cur !== key) {
+      visited.add(cur);
+      for (let hop = 0; hop < MAX_ALIAS_HOPS; hop += 1) {
+        const nextRaw = membersDoc.aliases[cur];
+        const next = nextRaw ? String(nextRaw).trim().replace(/^@/, '') : '';
+        if (!next || next === cur) break;
+        if (visited.has(next)) {
+          cycle = true;
+          break;
+        }
+        visited.add(next);
+        cur = next;
+      }
+    }
+
+    if (cycle) {
+      issues.push({
+        level: 'error',
+        id: `vocab_alias_${key}`,
+        path: 'content/vocab/members.yml',
+        message: `circular member alias detected starting at '${key}'`,
+      });
+      continue;
+    }
+
+    if (!cur || !memberNames.has(cur)) {
+      issues.push({
+        level: 'error',
+        id: `vocab_alias_${key}`,
+        path: 'content/vocab/members.yml',
+        message: `alias '${key}' resolves to unknown member '${cur || ''}'`,
+      });
+    }
   }
 
   return issues;

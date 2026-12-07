@@ -6,7 +6,7 @@
 
 defaults:
   default_area: Team
-  default_owner: alice
+  default_owner: lead
   status: active
 
 gmail:
@@ -27,13 +27,13 @@ matching:
 # Map member keys (from content/vocab/members.yml) to their email addresses and Notion display names
 # so imported meetings automatically resolve `owner` and `attendees`.
 members:
-  alice:
+  lead:
     gmail_addresses:
-      - alice@example.com
+      - lead@example.com
     notion_people:
-      - Alice
-  bob:
+      - Lead
+  member:
     gmail_addresses:
-      - bob@example.com
+      - member@example.com
     notion_people:
-      - Bob
+      - Member

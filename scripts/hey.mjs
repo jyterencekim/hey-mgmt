@@ -53,11 +53,12 @@ import {
   runFocusUnfold,
 } from './lib/focus-locus.mjs';
 import { validateSkillsRegistry } from './lib/tacit.mjs';
+import { resolveMemberAlias, resolveSystemMember, resolveSystemWorkspaceDir } from './lib/members.mjs';
 
 // Load .env files for member identity and external integration credentials
 for (const envPath of [
   resolve(import.meta.dirname, '..', '.env'),
-  resolve(import.meta.dirname, '..', 'workspace', 'fisher', 'external-activity-runtime', '.env'),
+  resolveSystemWorkspaceDir(resolve(import.meta.dirname, '..'), 'external-activity-runtime', '.env'),
 ]) {
   if (existsSync(envPath)) {
     const envContent = readFileSync(envPath, 'utf8');
@@ -1480,9 +1481,9 @@ initiativeCmd
 
 initiativeCmd
   .command('alert')
-  .description('Send one inbox item per product initiative with gaps to its owner (Fisher delivers to Slack); lists only gaps not reminded to that owner within 7 days')
+  .description('Send one inbox item per product initiative with gaps to its owner; lists only gaps not reminded to that owner within 7 days')
   .option('--member <member>', 'Restrict to one initiative owner')
-  .option('--from <member>', 'Sender recorded on the inbox item', 'fisher')
+  .option('--from <member>', 'Sender recorded on the inbox item', 'system')
   .option('--today <date>', 'Override today (YYYY-MM-DD)')
   .option('--dry-run', 'List what would be sent without writing')
   .option('--json', 'Output JSON')
@@ -2171,9 +2172,9 @@ inbox
 
 inbox
   .command('flag-gap')
-  .description('Flag stale, missing, or drifted team knowledge/skills for Fisher or domain-owner curation')
+  .description('Flag stale, missing, or drifted team knowledge/skills for curator or domain-owner review')
   .option('--from <member>', 'Sender member name (defaults to $MEMBER from .env)')
-  .option('--to <member>', 'Curator recipient (defaults to fisher)', 'fisher')
+  .option('--to <member>', 'Curator recipient (defaults to curator -> system)', 'curator')
   .requiredOption('--title <title>', 'Short gap summary')
   .requiredOption('--kind <kind>', 'Gap kind (stale-doc, missing-rule, schema-drift, skill-fix)')
   .requiredOption('--target <target>', 'Target artifact ID, repo-relative path, or skill name')
@@ -2182,7 +2183,7 @@ inbox
   .option('--evidence <ref>', 'Supporting file:line, commit hash, endpoint, or command')
   .option('--task-ref <taskId>', 'Related task ID')
   .option('--task <taskId>', 'Alias for --task-ref')
-  .option('--reply', 'Request an inbox reply receipt when Fisher completes curation')
+  .option('--reply', 'Request an inbox reply receipt when curation completes')
   .action(async (options) => {
     const { flagKnowledgeGap } = await import('./lib/inbox.mjs');
     const sender = options.from || process.env.MEMBER;
@@ -2205,14 +2206,16 @@ inbox
       reply: Boolean(options.reply),
     });
 
+    const resolvedTo = resolveMemberAlias(repoRoot, options.to);
+    const systemMember = resolveSystemMember(repoRoot);
     console.log(JSON.stringify({
       flagged: true,
       id: result.item.id,
       from: sender,
-      to: options.to,
+      to: resolvedTo,
       kind: options.kind,
       target: options.target,
-      ...(options.to === 'fisher' ? { cmd: 'curate-knowledge' } : {}),
+      ...(resolvedTo === systemMember ? { cmd: 'curate-knowledge' } : {}),
       path: result.path.replace(`${repoRoot}/`, ''),
     }, null, 2));
   });
@@ -2278,15 +2281,15 @@ inboxSlack
       const { WebClient } = await import('@slack/web-api');
       const {
         InboxNotifier,
-      } = await import('../workspace/fisher/external-activity-runtime/lib/inbox-notifier.mjs');
+      } = await import('../workspace/system/external-activity-runtime/lib/inbox-notifier.mjs');
       const {
         loadEnvFile,
         loadExternalActivityRuntimeConfig,
-      } = await import('../workspace/fisher/external-activity-runtime/lib/config.mjs');
+      } = await import('../workspace/system/external-activity-runtime/lib/config.mjs');
 
       for (const envPath of [
         resolve(repoRoot, '.env'),
-        resolve(repoRoot, 'workspace', 'fisher', 'external-activity-runtime', '.env'),
+        resolveSystemWorkspaceDir(repoRoot, 'external-activity-runtime', '.env'),
       ]) {
         if (existsSync(envPath)) loadEnvFile(envPath);
       }
@@ -2316,15 +2319,15 @@ inboxSlack
       const { WebClient } = await import('@slack/web-api');
       const {
         InboxNotifier,
-      } = await import('../workspace/fisher/external-activity-runtime/lib/inbox-notifier.mjs');
+      } = await import('../workspace/system/external-activity-runtime/lib/inbox-notifier.mjs');
       const {
         loadEnvFile,
         loadExternalActivityRuntimeConfig,
-      } = await import('../workspace/fisher/external-activity-runtime/lib/config.mjs');
+      } = await import('../workspace/system/external-activity-runtime/lib/config.mjs');
 
       for (const envPath of [
         resolve(repoRoot, '.env'),
-        resolve(repoRoot, 'workspace', 'fisher', 'external-activity-runtime', '.env'),
+        resolveSystemWorkspaceDir(repoRoot, 'external-activity-runtime', '.env'),
       ]) {
         if (existsSync(envPath)) loadEnvFile(envPath);
       }
@@ -2858,7 +2861,7 @@ activity
   .description('Poll a source for new events (slack, confluence, drive, github, meeting)')
   .action(async (source) => {
     try {
-      const result = process.env.FISHER_ACTIVITY_BATCH_NO_GIT_SYNC === '1'
+      const result = (process.env.SYSTEM_ACTIVITY_BATCH_NO_GIT_SYNC === '1' || process.env.FISHER_ACTIVITY_BATCH_NO_GIT_SYNC === '1')
         ? await (async () => {
             const { pollOnlySource } = await import('./lib/activity-runner.mjs');
             return pollOnlySource({ repoRoot, source });
@@ -2952,7 +2955,7 @@ activity
 
 activity
   .command('compact-knowledge')
-  .description('Compact Fisher knowledge JSONL files with deterministic logical upsert')
+  .description('Compact system knowledge JSONL files with deterministic logical upsert')
   .action(async () => {
     try {
       const { compactKnowledgeEntries } = await import('./lib/activity-state.mjs');
@@ -2966,7 +2969,7 @@ activity
 
 activity
   .command('auto-compact-knowledge')
-  .description('Compact Fisher knowledge JSONL files only when cooldown and garbage thresholds allow it')
+  .description('Compact system knowledge JSONL files only when cooldown and garbage thresholds allow it')
   .option('--force', 'Ignore cooldown and threshold gates')
   .action(async (options) => {
     try {
@@ -3030,7 +3033,7 @@ activity
 
 activity
   .command('post-digest')
-  .description('Post Fisher activity digest to Slack channel')
+  .description('Post system activity digest to Slack channel')
   .option('--channel <id>', 'Slack channel ID (default: digest channel from config)')
   .option('--date <date>', 'Date to digest (YYYY-MM-DD, defaults to today in KST)')
   .option('--schedule <label>', 'Schedule label for the digest header (defaults to current KST HH:MM)')
@@ -3052,11 +3055,11 @@ activity
         loadExternalActivityRuntimeConfig,
         loadEnvFile,
         loadHermesSlackToken,
-      } = await import('../workspace/fisher/external-activity-runtime/lib/config.mjs');
+      } = await import('../workspace/system/external-activity-runtime/lib/config.mjs');
 
       for (const envPath of [
         resolve(repoRoot, '.env'),
-        resolve(repoRoot, 'workspace', 'fisher', 'external-activity-runtime', '.env'),
+        resolveSystemWorkspaceDir(repoRoot, 'external-activity-runtime', '.env'),
       ]) {
         if (existsSync(envPath)) loadEnvFile(envPath);
       }
@@ -3115,7 +3118,7 @@ activity
 
       const data = await postSlackMessage('chat.postMessage', {
         channel,
-        text: `Fisher Digest — ${schedule} KST`,
+        text: `System Activity Digest — ${schedule} KST`,
         blocks,
       });
 
@@ -3182,7 +3185,7 @@ activity
 
 activity
   .command('status')
-  .description('Show Fisher pipeline health and status')
+  .description('Show system activity pipeline health and status')
   .option('--json', 'Output raw JSON')
   .action(async (options) => {
     try {
@@ -3194,7 +3197,7 @@ activity
       if (options.json) {
         console.log(JSON.stringify(status, null, 2));
       } else {
-        console.log('Fisher Status Report');
+        console.log('System Activity Status Report');
         console.log('====================');
         console.log('');
         console.log('Source Health:');
@@ -3221,16 +3224,16 @@ activity
 
 activity
   .command('post-status')
-  .description('Post Fisher status report to Slack channel')
+  .description('Post system activity status report to Slack channel')
   .option('--channel <id>', 'Slack channel ID (default: digest channel from config)')
   .action(async (options) => {
     try {
       const { gatherStatus, buildStatusBlocks } = await import('./lib/activity-status.mjs');
-      const { loadExternalActivityRuntimeConfig, loadEnvFile } = await import('../workspace/fisher/external-activity-runtime/lib/config.mjs');
+      const { loadExternalActivityRuntimeConfig, loadEnvFile } = await import('../workspace/system/external-activity-runtime/lib/config.mjs');
       const { existsSync } = await import('node:fs');
       const { resolve } = await import('node:path');
 
-      for (const envPath of [resolve(repoRoot, '.env'), resolve(repoRoot, 'workspace', 'fisher', 'external-activity-runtime', '.env')]) {
+      for (const envPath of [resolve(repoRoot, '.env'), resolveSystemWorkspaceDir(repoRoot, 'external-activity-runtime', '.env')]) {
         if (existsSync(envPath)) loadEnvFile(envPath);
       }
 
@@ -3245,7 +3248,7 @@ activity
       const res = await fetch('https://slack.com/api/chat.postMessage', {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${process.env.SLACK_BOT_TOKEN}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ channel, text: 'Fisher Status Report', blocks }),
+        body: JSON.stringify({ channel, text: 'System Activity Status Report', blocks }),
       });
       const data = await res.json();
       if (data.ok) {
@@ -3290,7 +3293,7 @@ activity
       const result = await pushAgentActivityEvents({
         repoRoot,
         rawInput,
-        defaultWorkspaceOwner: options.owner || process.env.MEMBER || 'alice',
+        defaultWorkspaceOwner: options.owner || process.env.MEMBER || 'lead',
         prepare: Boolean(options.prepare),
       });
       console.log(JSON.stringify(result, null, 2));
@@ -3340,7 +3343,7 @@ setupCmd
   .option('--teammates <csv>', 'Optional comma-separated teammate id[:role] pairs to scaffold')
   .option('--git-name <name>', 'Git commit author name (auto-set locally if unset)')
   .option('--git-email <email>', 'Git commit author email (auto-set locally if unset)')
-  .option('--prune-starters', 'Remove untouched starter fixtures (alice/bob) in init mode')
+  .option('--prune-starters', 'Remove untouched starter fixtures (lead/member) in init mode')
   .option('--sync-repos-vocab', 'Sync content/vocab/repos.yml with repo name, siblings, and prune placeholders')
   .option('--no-sync-repos-vocab', 'Skip syncing content/vocab/repos.yml')
   .option('--no-repos-scan', 'Skip auto-generating workspace/<member>/repos.yml')

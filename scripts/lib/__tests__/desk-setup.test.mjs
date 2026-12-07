@@ -34,7 +34,7 @@ function buildStarterFixture(root) {
   writeFile(
     resolve(root, '.env.example'),
     [
-      'MEMBER=alice',
+      'MEMBER=lead',
       'LANGUAGE=en',
       'HEY_TONE=concise',
       '# SLACK_BOT_TOKEN=xoxb-placeholder',
@@ -47,17 +47,17 @@ function buildStarterFixture(root) {
       '# Roster',
       'interaction_preference_default: balanced',
       'members:',
-      '  - name: alice',
+      '  - name: lead',
       '    role: lead',
       '    interaction_preference: balanced',
-      '  - name: bob',
+      '  - name: member',
       '    role: engineer',
       '    interaction_preference: balanced',
       '  - name: guest',
       '    role: external-advisor',
       '  - name: team',
       '    role: shared',
-      '  - name: fisher',
+      '  - name: system',
       '    role: agent-runtime',
       '  - name: agent',
       '    role: automation',
@@ -100,45 +100,45 @@ function buildStarterFixture(root) {
   writeFile(resolve(root, 'content', 'policies', 'governance.yml'), 'version: 1\nsources_policy:\n  decision:\n    min_refs: 2\n');
   writeFile(
     resolve(root, 'content', 'policies', 'external-activity.yml'),
-    'sources:\n  slack:\n    enabled: false\napproval:\n  artifact_owner_fallback: alice\nlogging:\n  fallback_workspace: alice\n',
+    'sources:\n  slack:\n    enabled: false\napproval:\n  artifact_owner_fallback: lead\nlogging:\n  fallback_workspace: lead\n',
   );
   writeFile(
     resolve(root, 'content', 'policies', 'meeting-ingestion.yml'),
-    'defaults:\n  default_owner: alice\nmembers:\n  alice:\n    gmail_addresses: [alice@example.com]\n  bob:\n    gmail_addresses: [bob@example.com]\n',
+    'defaults:\n  default_owner: lead\nmembers:\n  lead:\n    gmail_addresses: [lead@example.com]\n  member:\n    gmail_addresses: [member@example.com]\n',
   );
   writeFile(
-    resolve(root, 'workspace', 'fisher', 'config', 'external-activity.yml'),
-    'collector:\n  dm_allowlist: [alice, bob]\napproval:\n  default_approver: alice\nmembers:\n  alice:\n    slack_user_id: ""\n  bob:\n    slack_user_id: ""\n',
+    resolve(root, 'workspace', 'system', 'config', 'external-activity.yml'),
+    'collector:\n  dm_allowlist: [lead, member]\napproval:\n  default_approver: lead\nmembers:\n  lead:\n    slack_user_id: ""\n  member:\n    slack_user_id: ""\n',
   );
-  writeFile(resolve(root, 'workspace', 'alice', 'profile.md'), '# Alice\n');
-  writeFile(resolve(root, 'workspace', 'bob', 'profile.md'), '# Bob\n');
+  writeFile(resolve(root, 'workspace', 'lead', 'profile.md'), '# Lead\n');
+  writeFile(resolve(root, 'workspace', 'member', 'profile.md'), '# Member\n');
   writeFile(
     resolve(root, 'content', 'goals', 'goal_team-os.md'),
-    `---\nid: goal_team-os\ntype: goal\ntitle: Adopt Team OS\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nstatus: active\nowner: alice\narea: Team\n---\n\n## Outcome\nTest.\n`,
+    `---\nid: goal_team-os\ntype: goal\ntitle: Adopt Team OS\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nstatus: active\nowner: lead\narea: Team\n---\n\n## Outcome\nTest.\n`,
   );
   writeFile(
     resolve(root, 'content', 'initiatives', '2026', '11', 'initiative_onboarding.md'),
-    `---\nid: initiative_onboarding\ntype: initiative\ntitle: Onboarding\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nstatus: active\nowner: alice\narea: Team\nx_initiative_kind: ops\ndefinition_of_done:\n  - Complete onboarding\nrelations:\n  - type: contributes_to\n    target: goal_team-os\n---\n\n## Objective\nTest.\n`,
+    `---\nid: initiative_onboarding\ntype: initiative\ntitle: Onboarding\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nstatus: active\nowner: lead\narea: Team\nx_initiative_kind: ops\ndefinition_of_done:\n  - Complete onboarding\nrelations:\n  - type: contributes_to\n    target: goal_team-os\n---\n\n## Objective\nTest.\n`,
   );
   writeFile(
     resolve(root, 'content', 'tasks', '2026', '11', 'task_starter-check.md'),
-    `---\nid: task_starter-check\ntype: task\ntitle: Starter check\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nstatus: ready\nowner: bob\narea: Team\npriority: do\niteration: 2026-W47\ndefinition_of_done:\n  - Verify setup\nrelations:\n  - type: child_of\n    target: initiative_onboarding\n---\n\n## Steps\nVerify.\n`,
+    `---\nid: task_starter-check\ntype: task\ntitle: Starter check\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nstatus: ready\nowner: member\narea: Team\npriority: do\niteration: 2026-W47\ndefinition_of_done:\n  - Verify setup\nrelations:\n  - type: child_of\n    target: initiative_onboarding\n---\n\n## Steps\nVerify.\n`,
   );
   writeFile(
     resolve(root, 'content', 'decisions', 'decision_starter-adr.md'),
-    `---\nid: decision_starter-adr\ntype: decision\ntitle: Starter ADR\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\ndecision_status: accepted\nowners:\n  - alice\nwatchers:\n  - bob\narea: Core\nsources:\n  - kind: doc\n    ref: README.md\n    title: README\n  - kind: doc\n    ref: ARCHITECTURE.md\n    title: Architecture\n---\n\n## Context\nStarter.\n`,
+    `---\nid: decision_starter-adr\ntype: decision\ntitle: Starter ADR\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\ndecision_status: accepted\nowners:\n  - lead\nwatchers:\n  - member\narea: Core\nsources:\n  - kind: doc\n    ref: README.md\n    title: README\n  - kind: doc\n    ref: ARCHITECTURE.md\n    title: Architecture\n---\n\n## Context\nStarter.\n`,
   );
   writeFile(
     resolve(root, 'content', 'playbooks', 'playbook_starter-guide.md'),
-    `---\nid: playbook_starter-guide\ntype: playbook\ntitle: Starter Guide\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nplaybook_version: "1.0.0"\nstatus: active\nowner: alice\narea: Team\n---\n\n## Steps\nGuide.\n`,
+    `---\nid: playbook_starter-guide\ntype: playbook\ntitle: Starter Guide\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nplaybook_version: "1.0.0"\nstatus: active\nowner: lead\narea: Team\n---\n\n## Steps\nGuide.\n`,
   );
   writeFile(
     resolve(root, 'content', 'notes', '2026', '11', 'note_starter-note.md'),
-    `---\nid: note_starter-note\ntype: note\ntitle: Starter Note\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nstatus: active\nowner: bob\narea: Team\n---\n\n## Summary\nNote.\n`,
+    `---\nid: note_starter-note\ntype: note\ntitle: Starter Note\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nstatus: active\nowner: member\narea: Team\n---\n\n## Summary\nNote.\n`,
   );
   writeFile(
     resolve(root, 'content', 'meetings', '2026', '11', 'meeting_starter-sync.md'),
-    `---\nid: meeting_starter-sync\ntype: meeting\ntitle: Starter Sync\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nstart_at: '2026-11-05T10:00:00Z'\nend_at: '2026-11-05T11:00:00Z'\nstatus: active\nowner: alice\nattendees:\n  - alice\n  - bob\narea: Team\n---\n\n## Notes\nSync.\n`,
+    `---\nid: meeting_starter-sync\ntype: meeting\ntitle: Starter Sync\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nstart_at: '2026-11-05T10:00:00Z'\nend_at: '2026-11-05T11:00:00Z'\nstatus: active\nowner: lead\nattendees:\n  - lead\n  - member\narea: Team\n---\n\n## Notes\nSync.\n`,
   );
 }
 
@@ -213,8 +213,8 @@ describe('desk-setup', () => {
     assert.equal(res.synced_repos_vocab, true);
     assert.equal(res.validation.errors, 0);
     assert.equal(res.validation.warnings, 0);
-    assert.equal(existsSync(resolve(repo, 'workspace', 'alice')), false);
-    assert.equal(existsSync(resolve(repo, 'workspace', 'bob')), false);
+    assert.equal(existsSync(resolve(repo, 'workspace', 'lead')), false);
+    assert.equal(existsSync(resolve(repo, 'workspace', 'member')), false);
     assert.equal(existsSync(resolve(repo, 'workspace', 'mina', 'profile.md')), true);
     assert.equal(existsSync(resolve(repo, 'workspace', 'mina', 'inbox', 'discarded')), false);
     assert.match(readFileSync(resolve(repo, 'workspace', 'mina', 'profile.md'), 'utf8'), /\| custom-mgmt \| Owner \|/);
@@ -514,7 +514,7 @@ describe('desk-setup', () => {
 
     applySetup(repo, {
       mode: 'init',
-      member: 'alice',
+      member: 'lead',
       lang: 'ko',
       tone: 'balanced',
       tz: 'Asia/Seoul',
@@ -525,7 +525,7 @@ describe('desk-setup', () => {
 
     const teamStamp = readTeamSetupStamp(repo);
     assert.ok(teamStamp);
-    assert.equal(teamStamp.initialized_by, 'alice');
+    assert.equal(teamStamp.initialized_by, 'lead');
 
     // Even after Stage 2 apply flips needs_bootstrap=false, Stages 3-5 remain pending until completed/skipped
     const s2 = buildSetupWizardSpec(repo, { scanParent: false });
@@ -541,7 +541,7 @@ describe('desk-setup', () => {
     assert.equal(s5.state.next_stage_number, null);
     assert.equal(s5.state.next_stage, null);
 
-    // Teammate cloning an already-initialized repo (no local .env, founder named alice) still detects join mode
+    // Teammate cloning an already-initialized repo (no local .env, founder named lead) still detects join mode
     rmSync(resolve(repo, '.env'), { force: true });
     rmSync(resolve(repo, '.hey'), { recursive: true, force: true });
     const joinStatus = inspectSetupStatus(repo, { scanParent: false, skipRemoteCheck: true });
@@ -563,7 +563,7 @@ describe('desk-setup', () => {
     });
     assert.equal(parseGithubRepoTarget('git@github.com:acme-org/team-mgmt.git')?.full_name, 'acme-org/team-mgmt');
     assert.equal(parseGithubRepoTarget('acme-org/team-mgmt')?.full_name, 'acme-org/team-mgmt');
-    assert.equal(parseGithubRepoTarget('/Users/alice/origin/team-mgmt.git'), null);
+    assert.equal(parseGithubRepoTarget('/Users/lead/origin/team-mgmt.git'), null);
     assert.equal(parseGithubRepoTarget('./relative-repo'), null);
   });
 

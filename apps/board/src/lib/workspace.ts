@@ -1,11 +1,30 @@
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs"
 import { resolve, join, dirname, relative } from "node:path"
 import { fileURLToPath } from "node:url"
+import { parse as parseYaml } from "yaml"
 import type { InboxItem, Task, SerializedTask } from "./types.js"
 import { repoRoot, toVsCodeHref } from "./repo.js"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const workspaceRoot = resolve(__dirname, "../../../../workspace")
+const membersVocabPath = resolve(__dirname, "../../../../content/vocab/members.yml")
+const SYSTEM_ROLES = new Set(["shared", "system-runtime", "agent-runtime", "automation"])
+
+function loadNonHumanWorkspaces(): Set<string> {
+  const out = new Set(["system", "agent", "team"])
+  if (!existsSync(membersVocabPath)) return out
+  try {
+    const parsed = parseYaml(readFileSync(membersVocabPath, "utf8")) as { members?: Array<{ name?: string; kind?: string; role?: string }> } | null
+    for (const m of parsed?.members ?? []) {
+      if (!m?.name) continue
+      const role = String(m.role ?? "").trim().toLowerCase()
+      if (m.kind === "system" || SYSTEM_ROLES.has(role)) {
+        out.add(m.name)
+      }
+    }
+  } catch { /* fallback to defaults */ }
+  return out
+}
 
 // ── Member scanning ─────────────────────────────────────────────
 
@@ -26,7 +45,7 @@ export function listMembers(): string[] {
 
 // Non-human workspaces excluded from the sidebar Team list and Inbox member chips.
 // Current member is always included.
-export const NON_HUMAN_WORKSPACES = new Set(["fisher", "agent", "team"])
+export const NON_HUMAN_WORKSPACES = loadNonHumanWorkspaces()
 
 export function listCoreTeam(current?: string): string[] {
   return listMembers().filter(

@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statS
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import YAML from 'yaml';
-import { assertKnownMember, listMemberEntries } from './members.mjs';
+import { assertKnownMember, isSystemMember, listMemberEntries } from './members.mjs';
 import { generateUlid, scaffoldArtifact } from './scaffold.mjs';
 import { parseArtifact, writeArtifact } from './content-io.mjs';
 import {
@@ -29,7 +29,6 @@ export const TACIT_SEVERITIES = ['low', 'normal', 'high'];
 export const TACIT_GRADUATIONS = ['rule', 'skill', 'adr', 'deterministic-guard'];
 
 const EVENT_FILE_RE = /^events-(\d{4}-\d{2})\.jsonl$/;
-const NON_HUMAN_MEMBERS = new Set(['fisher', 'agent', 'team']);
 const ACCEPTED_SCHEMAS = new Set(['hey.tacit.event.v1', 'mgmt.tacit.event.v1']);
 const DEDUP_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -82,7 +81,7 @@ export function listTacitEventFiles(repoRoot, member) {
  */
 export function assertTacitCaptureAllowed(repoRoot, member, { consent = false } = {}) {
   assertKnownMember(repoRoot, member);
-  if (NON_HUMAN_MEMBERS.has(member)) {
+  if (isSystemMember(repoRoot, member)) {
     throw new Error(`Cannot record human tacit patterns for non-human member '${member}'.`);
   }
   if (hasPromptPrivacyOptIn(repoRoot, member) && !consent) {
@@ -96,7 +95,7 @@ export function assertTacitCaptureAllowed(repoRoot, member, { consent = false } 
 export function listHumanMembersWithWorkspaces(repoRoot) {
   return listMemberEntries(repoRoot)
     .map((e) => e.name ?? e.id)
-    .filter((id) => id && !NON_HUMAN_MEMBERS.has(id) && existsSync(resolve(repoRoot, 'workspace', id)));
+    .filter((id) => id && !isSystemMember(repoRoot, id) && existsSync(resolve(repoRoot, 'workspace', id)));
 }
 
 function opRank(op) {

@@ -51,7 +51,7 @@ describe('hasDigestMarker()', () => {
 
   it('rejects prose that merely mentions the marker', () => {
     // The bug this pins: a log entry documenting the mechanism inline, e.g.
-    // "writes between `<!-- fisher:digest:start -->` and …", satisfied a
+    // "writes between `<!-- system:digest:start -->` and …", satisfied a
     // substring search. A heartbeat that can be satisfied by *writing about
     // itself* reports healthy while the cron is dead — strictly worse than no
     // heartbeat, because it silences the real signal.

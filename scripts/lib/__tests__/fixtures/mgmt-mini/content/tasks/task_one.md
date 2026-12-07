@@ -2,7 +2,7 @@
 id: task_one
 type: task
 title: Task one
-owner: alice
+owner: lead
 updated_at: 2026-09-02
 relations:
   - type: child_of

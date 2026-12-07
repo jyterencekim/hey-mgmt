@@ -6,7 +6,7 @@ import { listInboxItems } from './inbox.mjs';
 import { listScheduledActionPackets } from './scheduled-packets.mjs';
 import { groupRunAttemptsByTask, listRunAttempts, summarizeRunAttempts } from './work-runs.mjs';
 import { buildWhereAmI } from './focus-locus.mjs';
-import { assertKnownMember } from './members.mjs';
+import { assertKnownMember, resolveMemberAlias, resolveSystemMember, shouldSurfaceSystemInbox } from './members.mjs';
 
 export const LOOP_LANES = [
   'Needs decision',
@@ -224,11 +224,15 @@ export function summarizeUndated(tasks) {
 
 export function buildLoopBrief(repoRoot, options = {}) {
   const root = resolve(repoRoot ?? process.cwd());
-  const member = options.member ?? null;
+  const member = options.member ? resolveMemberAlias(root, options.member) : null;
   const today = dateOnly(options.today ?? new Date().toISOString());
-  const board = buildLoopBoard(root, options);
+  const board = buildLoopBoard(root, { ...options, member });
   const inbox_open = member
     ? listInboxItems({ repoRoot: root, workspace: member, status: 'open', includeAll: false })
+    : [];
+  const system_inbox_member = resolveSystemMember(root);
+  const system_inbox_open = shouldSurfaceSystemInbox(root, member)
+    ? listInboxItems({ repoRoot: root, workspace: system_inbox_member, status: 'open', includeAll: false })
     : [];
   const due_packets = listScheduledActionPackets(root, {
     member,
@@ -266,6 +270,8 @@ export function buildLoopBrief(repoRoot, options = {}) {
     focus_locus: focusLocus,
     recommendations,
     inbox_open,
+    system_inbox_member,
+    system_inbox_open,
     due_packets,
     active_runs,
     lanes: board.lanes,
@@ -568,6 +574,15 @@ export function formatLoopBrief(brief) {
     lines.push(`  - ${item.id}: ${item.title}`);
   }
   lines.push('');
+
+  if ((brief.system_inbox_open?.length ?? 0) > 0) {
+    const sysMember = brief.system_inbox_member ?? 'system';
+    lines.push(`System inbox (${sysMember}: ${brief.system_inbox_open.length} open — ./hey inbox list --workspace system)`);
+    for (const item of brief.system_inbox_open.slice(0, 10)) {
+      lines.push(`  - ${item.id}: ${item.title}`);
+    }
+    lines.push('');
+  }
 
   lines.push(`Due packets (${brief.due_packets.length})`);
   for (const packet of brief.due_packets.slice(0, 10)) {

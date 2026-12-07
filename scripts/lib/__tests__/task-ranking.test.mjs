@@ -121,7 +121,7 @@ describe('rankFocusTasks', () => {
   it('filters by member when provided', () => {
     const tasks = [
       task({ id: 'mine', owner: 'charlie' }),
-      task({ id: 'theirs', owner: 'bob' }),
+      task({ id: 'theirs', owner: 'member' }),
     ];
     const ids = rankFocusTasks({ tasks, today: TODAY, member: 'charlie' }).map((r) => r.task.id);
     assert.deepEqual(ids, ['mine']);

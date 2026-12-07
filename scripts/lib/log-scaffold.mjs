@@ -3,12 +3,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { loadManifest } from './indexer.mjs';
-import { assertKnownMember } from './members.mjs';
+import { assertKnownMember, resolveSystemWorkspaceDir } from './members.mjs';
 import { listRunAttempts } from './work-runs.mjs';
 import { formatDateInTz, resolveRepoTimezone, todayInTz } from './timezone.mjs';
 
-export const SCAFFOLD_START = '<!-- fisher:scaffold:start -->';
-export const SCAFFOLD_END = '<!-- fisher:scaffold:end -->';
+export const SCAFFOLD_START = '<!-- system:scaffold:start -->';
+export const SCAFFOLD_END = '<!-- system:scaffold:end -->';
 
 function dateOnly(value) {
   const raw = String(value ?? '').trim();
@@ -28,10 +28,10 @@ function kstDate(iso, tz) {
 
 function memberAuthors(root, member) {
   const authors = new Set([member]);
-  // github_login lives in the Fisher runtime config, the same mapping the
+  // github_login lives in the system runtime config, the same mapping the
   // activity pipeline uses for actor resolution.
   try {
-    const configPath = resolve(root, 'workspace', 'fisher', 'config', 'external-activity.yml');
+    const configPath = resolveSystemWorkspaceDir(root, 'config', 'external-activity.yml');
     const config = parseYaml(readFileSync(configPath, 'utf8')) ?? {};
     const login = config?.members?.[member]?.github_login;
     if (login) authors.add(login);
@@ -112,7 +112,7 @@ export function renderScaffoldSection(scaffold) {
   const lines = [
     SCAFFOLD_START,
     '## Auto scaffold',
-    '<!-- Written by Fisher (D2): pastward facts only. Reflection and judgment lines stay member-authored. -->',
+    '<!-- Written by system scaffold (D2): pastward facts only. Reflection and judgment lines stay member-authored. -->',
     `Generated at ${scaffold.generated_at} for ${scaffold.date}.`,
     '',
     `### Commits (${scaffold.commits.length})`,

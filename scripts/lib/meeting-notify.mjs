@@ -2,20 +2,16 @@ import { readFileSync, appendFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import matter from 'gray-matter';
 import { sendInboxItem } from './inbox.mjs';
-import { listMemberEntries } from './members.mjs';
+import { isSystemMemberEntry, listMemberEntries } from './members.mjs';
 
-export const MEETING_NOTIFICATION_RECIPIENTS = ['alice', 'bob'];
-
-const NON_HUMAN_OR_EXTERNAL_ROLES = new Set(['shared', 'automation', 'agent-runtime']);
-const NON_HUMAN_NAMES = new Set(['team', 'agent', 'fisher']);
+export const MEETING_NOTIFICATION_RECIPIENTS = ['lead', 'member'];
 
 export function resolveMeetingNotificationRecipients(repoRoot) {
   const entries = listMemberEntries(repoRoot);
   const internal = entries
     .filter((m) => {
       const role = String(m.role ?? '').toLowerCase();
-      if (NON_HUMAN_NAMES.has(m.name)) return false;
-      if (NON_HUMAN_OR_EXTERNAL_ROLES.has(role)) return false;
+      if (isSystemMemberEntry(m)) return false;
       if (role.startsWith('external')) return false;
       return true;
     })

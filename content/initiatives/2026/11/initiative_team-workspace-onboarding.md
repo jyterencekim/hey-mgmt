@@ -5,7 +5,7 @@ title: Team Workspace & Vocabulary Onboarding
 created_at: '2026-11-05'
 updated_at: '2026-11-05'
 status: active
-owner: alice
+owner: lead
 area: Team
 x_initiative_kind: ops
 x_timeline_start: '2026-11-05'

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, appendFileSync, rmSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { generateUlid } from './scaffold.mjs';
+import { resolveSystemWorkspaceDir } from './members.mjs';
 
 function ensureDir(path) {
   mkdirSync(path, { recursive: true });
@@ -107,7 +108,7 @@ export function markActivitySignatures(repoRoot, config, signatures, stage, meta
 // ── Knowledge index (durable, git-tracked pointers) ──────────────────────────
 
 function knowledgeDir(repoRoot) {
-  return resolve(repoRoot, 'workspace', 'fisher', 'knowledge');
+  return resolveSystemWorkspaceDir(repoRoot, 'knowledge');
 }
 
 function knowledgeFilePath(repoRoot, date) {

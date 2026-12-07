@@ -18,7 +18,7 @@ function fakeMessage() {
     payload: {
       headers: [
         { name: 'From', value: 'Gemini <gemini-notes@google.com>' },
-        { name: 'To', value: 'alice@example.com' },
+        { name: 'To', value: 'lead@example.com' },
         { name: 'Subject', value: 'Notes: “(Confirmed) Core Platform Daily” Mar 23, 2026' },
       ],
       parts: [

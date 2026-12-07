@@ -16,7 +16,7 @@ import { checkDependencies } from '../deps.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HAS_LEDGERS = existsSync(resolve(HERE, '../questions.mjs')) && existsSync(resolve(HERE, '../tacit.mjs'));
-const HAS_FISHER_KG_CLI = existsSync(resolve(HERE, '../../../workspace/fisher/kg-maintenance/cli.mjs'));
+const HAS_SYSTEM_KG_CLI = existsSync(resolve(HERE, '../../../workspace/system/kg-maintenance/cli.mjs'));
 
 const FIXTURE = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures/mgmt-mini');
 const edgeStr = (e) => `${e.src} ${e.rel} ${e.dst}`;
@@ -34,11 +34,11 @@ function scratch() {
   return { dir, mgmt, outDir, dbPath, rebuild, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-test('v3 adapters: mgmt + vocab + skills + questions + tacit + memory + fisher join cleanly', () => {
+test('v3 adapters: mgmt + vocab + skills + questions + tacit + memory + system join cleanly', () => {
   const { mgmt, rebuild, cleanup } = scratch();
   try {
     mkdirSync(join(mgmt, 'content/vocab'), { recursive: true });
-    writeFileSync(join(mgmt, 'content/vocab/members.yml'), 'members:\n  - name: alice\n    role: engineer\n  - name: bob\n    role: engineer\n');
+    writeFileSync(join(mgmt, 'content/vocab/members.yml'), 'members:\n  - name: lead\n    role: engineer\n  - name: member\n    role: engineer\n');
     writeFileSync(join(mgmt, 'content/vocab/areas.yml'), 'areas:\n  - name: Core\n    status: active\n');
     writeFileSync(join(mgmt, 'content/vocab/tags.yml'), 'tags:\n  - Engineering\n  - ChangeImpact\n');
     writeFileSync(join(mgmt, 'content/vocab/entities.yml'), 'entities:\n  - canonical: VaultJPY\n    type: product\n    aliases: [jpy-vault]\n');
@@ -77,27 +77,27 @@ dependencies:
     writeFileSync(join(mgmt, 'skills/deploy-helper/SKILL.md'), `---
 name: deploy-helper
 description: Deploy helper skill
-owner: alice
+owner: lead
 applies_to: [core-service]
 ---
 Follow playbook_deploy before shipping.
 `);
 
-    mkdirSync(join(mgmt, 'workspace/alice/questions'), { recursive: true });
-    writeFileSync(join(mgmt, 'workspace/alice/questions/events-2026-12.jsonl'), JSON.stringify({
-      event_id: 'qev_1', ts: '2026-12-01T10:00:00Z', member: 'alice', id: 'q_1', op: 'log',
+    mkdirSync(join(mgmt, 'workspace/lead/questions'), { recursive: true });
+    writeFileSync(join(mgmt, 'workspace/lead/questions/events-2026-12.jsonl'), JSON.stringify({
+      event_id: 'qev_1', ts: '2026-12-01T10:00:00Z', member: 'lead', id: 'q_1', op: 'log',
       question: 'Why does deploy need a dry run?', kind: 'why', locus: 'task_one', led_to: ['task_two'], status: 'open',
     }) + '\n');
 
-    mkdirSync(join(mgmt, 'workspace/alice/tacit'), { recursive: true });
-    writeFileSync(join(mgmt, 'workspace/alice/tacit/events-2026-12.jsonl'), [
+    mkdirSync(join(mgmt, 'workspace/lead/tacit'), { recursive: true });
+    writeFileSync(join(mgmt, 'workspace/lead/tacit/events-2026-12.jsonl'), [
       JSON.stringify({
-        schema: 'hey.tacit.event.v1', event_id: 'tev_1', member: 'alice', ts: '2026-12-01T10:00:00Z',
+        schema: 'hey.tacit.event.v1', event_id: 'tev_1', member: 'lead', ts: '2026-12-01T10:00:00Z',
         id: 't_1', op: 'capture', kind: 'instruction', layer: 'know-how', severity: 'high',
         pattern: 'Always dry-run before prod deploy', source: 'cli',
       }),
       JSON.stringify({
-        schema: 'hey.tacit.event.v1', event_id: 'tev_2', member: 'alice', ts: '2026-12-01T11:00:00Z',
+        schema: 'hey.tacit.event.v1', event_id: 'tev_2', member: 'lead', ts: '2026-12-01T11:00:00Z',
         id: 't_1', op: 'promote', layer: 'team-standard', target_ref: 'skills/deploy-helper/SKILL.md',
       }),
     ].join('\n') + '\n');
@@ -133,7 +133,7 @@ test('prompt-privacy opt-in excludes questions, tacit, and memories unless conse
   const { mgmt, rebuild, cleanup } = scratch();
   try {
     mkdirSync(join(mgmt, 'content/vocab'), { recursive: true });
-    writeFileSync(join(mgmt, 'content/vocab/members.yml'), 'members:\n  - name: alice\n    role: engineer\n  - name: eb\n    role: engineer\n');
+    writeFileSync(join(mgmt, 'content/vocab/members.yml'), 'members:\n  - name: lead\n    role: engineer\n  - name: eb\n    role: engineer\n');
     mkdirSync(join(mgmt, 'workspace/eb/questions'), { recursive: true });
     mkdirSync(join(mgmt, 'workspace/eb/tacit'), { recursive: true });
     mkdirSync(join(mgmt, 'workspace/eb/memory'), { recursive: true });
@@ -187,9 +187,9 @@ test('sanitized public export excludes private namespaces and external_dep with 
     mkdirSync(join(mgmt, 'content/vocab'), { recursive: true });
     writeFileSync(join(mgmt, 'content/vocab/entities.yml'), 'entities:\n  - canonical: EarnUSDT\n    type: product\n');
     writeFileSync(join(mgmt, 'content/vocab/external-dependencies.yml'), 'version: 1\ndependencies:\n  - id: cex.route\n    provider: Bybit\n    what: route\n    used_by:\n      tasks: [task_one]\n');
-    mkdirSync(join(mgmt, 'workspace/alice/questions'), { recursive: true });
-    writeFileSync(join(mgmt, 'workspace/alice/questions/events-2026-12.jsonl'), JSON.stringify({
-      event_id: 'q1', ts: '2026-12-01T00:00:00Z', member: 'alice', id: 'q_1', op: 'log', question: 'Q?', locus: 'task_one',
+    mkdirSync(join(mgmt, 'workspace/lead/questions'), { recursive: true });
+    writeFileSync(join(mgmt, 'workspace/lead/questions/events-2026-12.jsonl'), JSON.stringify({
+      event_id: 'q1', ts: '2026-12-01T00:00:00Z', member: 'lead', id: 'q_1', op: 'log', question: 'Q?', locus: 'task_one',
     }) + '\n');
 
     const db = rebuild();
@@ -199,7 +199,7 @@ test('sanitized public export excludes private namespaces and external_dep with 
     assert.ok(ids.has('vocab:entity:EarnUSDT'));
     assert.equal(ids.has('vocab:dep:cex.route'), false);
     assert.equal(ids.has('question:q_1'), false);
-    assert.equal(ids.has('mem:alice/feedback_push_hazard'), false);
+    assert.equal(ids.has('mem:lead/feedback_push_hazard'), false);
     assert.equal(ids.has('ext:kn_01'), false);
     for (const e of edges) {
       assert.ok(ids.has(e.src) && ids.has(e.dst), `dangling exported edge: ${e.src} -> ${e.dst}`);
@@ -221,7 +221,7 @@ test('consumers: compileContextPack & checkDependencies use KG typed edges, skil
     mkdirSync(join(mgmt, 'content/vocab'), { recursive: true });
     mkdirSync(join(mgmt, 'content/policies'), { recursive: true });
     writeFileSync(join(mgmt, 'content/policies/governance.yml'), 'sources_policy: {}\n');
-    writeFileSync(join(mgmt, 'content/vocab/members.yml'), 'members:\n  - name: alice\n    role: engineer\n');
+    writeFileSync(join(mgmt, 'content/vocab/members.yml'), 'members:\n  - name: lead\n    role: engineer\n');
     writeFileSync(join(mgmt, 'content/vocab/areas.yml'), 'areas:\n  - name: Core\n    status: active\n');
     writeFileSync(join(mgmt, 'content/vocab/tags.yml'), 'tags:\n  - Engineering\n  - ChangeImpact\n');
     writeFileSync(join(mgmt, 'content/vocab/entities.yml'), 'entities:\n  - canonical: VaultUSD\n    type: product\n');
@@ -233,7 +233,7 @@ type: task
 title: First task
 created_at: 2026-12-01
 updated_at: 2026-12-01
-owner: alice
+owner: lead
 area: Core
 status: ready
 iteration: 2026-W49
@@ -245,10 +245,10 @@ Body of task_one.
 
     // Add an owned skill referencing task_one & a ChangeImpact note
     mkdirSync(join(mgmt, 'skills/core-check'), { recursive: true });
-    writeFileSync(join(mgmt, 'skills/core-check/SKILL.md'), '---\nname: core-check\nowner: alice\ndescription: check\n---\nSee task_one.\n');
-    mkdirSync(join(mgmt, 'workspace/alice/questions'), { recursive: true });
-    writeFileSync(join(mgmt, 'workspace/alice/questions/events-2026-12.jsonl'), JSON.stringify({
-      event_id: 'q1', ts: '2026-12-01T00:00:00Z', member: 'alice', id: 'q_open', op: 'log',
+    writeFileSync(join(mgmt, 'skills/core-check/SKILL.md'), '---\nname: core-check\nowner: lead\ndescription: check\n---\nSee task_one.\n');
+    mkdirSync(join(mgmt, 'workspace/lead/questions'), { recursive: true });
+    writeFileSync(join(mgmt, 'workspace/lead/questions/events-2026-12.jsonl'), JSON.stringify({
+      event_id: 'q1', ts: '2026-12-01T00:00:00Z', member: 'lead', id: 'q_open', op: 'log',
       question: 'Is task_one safe?', locus: 'task_one', status: 'open',
     }) + '\n');
 
@@ -258,7 +258,7 @@ type: note
 title: Core contract guard
 created_at: 2026-12-01
 updated_at: 2026-12-01
-owner: alice
+owner: lead
 area: Core
 status: active
 tags: [ChangeImpact]
@@ -319,7 +319,7 @@ test('kg-encoded/v1: validates, projects rule:* & proc:*, serves guidance/rules/
   const { mgmt, rebuild, cleanup } = scratch();
   try {
     mkdirSync(join(mgmt, 'content/vocab'), { recursive: true });
-    writeFileSync(join(mgmt, 'content/vocab/members.yml'), 'members:\n  - name: alice\n    role: engineer\n');
+    writeFileSync(join(mgmt, 'content/vocab/members.yml'), 'members:\n  - name: lead\n    role: engineer\n');
     writeFileSync(join(mgmt, 'content/vocab/areas.yml'), 'areas:\n  - name: Core\n    status: active\n');
     writeFileSync(join(mgmt, 'content/vocab/tags.yml'), 'tags:\n  - Engineering\n');
     writeFileSync(join(mgmt, 'content/vocab/repos.yml'), `repos:
@@ -340,7 +340,7 @@ type: decision
 title: "ADR: Core Invariant"
 status: active
 decision_status: accepted
-owner: alice
+owner: lead
 created_at: 2026-12-01
 updated_at: 2026-12-01
 sources:
@@ -356,7 +356,7 @@ id: playbook_deploy
 type: playbook
 title: Deploy Playbook
 status: active
-owner: alice
+owner: lead
 created_at: 2026-12-01
 updated_at: 2026-12-01
 ---
@@ -493,13 +493,13 @@ procedure:
     assert.equal(assemble({ mgmtRoot: mgmt }).report.encodedErrors.length, 0);
 
     // 2. Adding a new active playbook without index/kg-encoded/*.yml emits a warning in default mode,
-    //    and a hard error only when strictEncoded is enabled (Fisher post-encoding gate).
+    //    and a hard error only when strictEncoded is enabled (System post-encoding gate).
     writeFileSync(join(mgmt, 'content/playbooks/playbook_missing-encoded.md'), `---
 id: playbook_missing-encoded
 type: playbook
 title: Missing Encoded
 status: active
-owner: alice
+owner: lead
 created_at: 2026-12-03
 updated_at: 2026-12-03
 ---
@@ -562,23 +562,23 @@ procedure:
   }
 });
 
-test('fisher kg-maintenance cli: prepare prunes orphans and verify stamps + rebuilds cleanly', { skip: !HAS_FISHER_KG_CLI }, async () => {
-  const { runPrepare: runFisherKgPrepare, runVerify: runFisherKgVerify } = await import('../../../workspace/fisher/kg-maintenance/cli.mjs');
+test('system kg-maintenance cli: prepare prunes orphans and verify stamps + rebuilds cleanly', { skip: !HAS_SYSTEM_KG_CLI }, async () => {
+  const { runPrepare: runSystemKgPrepare, runVerify: runSystemKgVerify } = await import('../../../workspace/system/kg-maintenance/cli.mjs');
   const { mgmt, cleanup } = scratch();
   try {
     mkdirSync(join(mgmt, 'content/vocab'), { recursive: true });
-    writeFileSync(join(mgmt, 'content/vocab/members.yml'), 'members:\n  - name: alice\n    role: engineer\n');
+    writeFileSync(join(mgmt, 'content/vocab/members.yml'), 'members:\n  - name: lead\n    role: engineer\n');
     writeFileSync(join(mgmt, 'content/vocab/areas.yml'), 'areas:\n  - name: Core\n    status: active\n');
     writeFileSync(join(mgmt, 'content/vocab/tags.yml'), 'tags:\n  - Engineering\n');
     writeFileSync(join(mgmt, 'content/vocab/repos.yml'), 'repos:\n  - name: core-service\n    org: example-org\n    status: active\n');
     writeFileSync(join(mgmt, 'content/vocab/entities.yml'), 'entities:\n  - canonical: JPYC\n    type: product\n');
     mkdirSync(join(mgmt, 'content/playbooks'), { recursive: true });
-    writeFileSync(join(mgmt, 'content/playbooks/playbook_fisher-test.md'), `---
-id: playbook_fisher-test
+    writeFileSync(join(mgmt, 'content/playbooks/playbook_system-test.md'), `---
+id: playbook_system-test
 type: playbook
-title: Fisher Test Playbook
+title: System Test Playbook
 status: active
-owner: alice
+owner: lead
 created_at: 2026-12-03
 updated_at: 2026-12-03
 ---
@@ -587,7 +587,7 @@ updated_at: 2026-12-03
     mkdirSync(join(mgmt, 'index/kg-encoded'), { recursive: true });
     writeFileSync(join(mgmt, 'index/kg-encoded/playbook_old-orphan.yml'), 'schema: kg-encoded/v1\n');
 
-    const prep = runFisherKgPrepare(mgmt, { applyPrune: true, limit: 5 });
+    const prep = runSystemKgPrepare(mgmt, { applyPrune: true, limit: 5 });
     assert.equal(prep.ok, true);
     assert.deepEqual(prep.pruned_orphans, ['index/kg-encoded/playbook_old-orphan.yml']);
     assert.equal(prep.needs_agent_encoding, true);
@@ -595,13 +595,13 @@ updated_at: 2026-12-03
     assert.equal(prep.batch[0].reason, 'missing');
     assert.ok(prep.vocab_hints.repos.includes('vocab:repo:core-service'));
 
-    writeFileSync(join(mgmt, 'index/kg-encoded/playbook_fisher-test.yml'), `schema: kg-encoded/v1
-source_id: mgmt:playbook_fisher-test
-source_path: content/playbooks/playbook_fisher-test.md
+    writeFileSync(join(mgmt, 'index/kg-encoded/playbook_system-test.yml'), `schema: kg-encoded/v1
+source_id: mgmt:playbook_system-test
+source_path: content/playbooks/playbook_system-test.md
 source_sha256: placeholder
-encoded_by: agent:fisher
+encoded_by: agent:system
 encoded_at: 2026-12-03
-summary: Fisher test playbook procedure
+summary: System test playbook procedure
 procedure:
   cycle_policy: acyclic
   nodes:
@@ -625,7 +625,7 @@ procedure:
       guidance: Complete
 `);
 
-    const ver = runFisherKgVerify(mgmt, { paths: 'index/kg-encoded/playbook_fisher-test.yml' });
+    const ver = runSystemKgVerify(mgmt, { paths: 'index/kg-encoded/playbook_system-test.yml' });
     assert.equal(ver.ok, true);
     assert.equal(ver.remaining.missing, 0);
     assert.equal(ver.remaining.stale, 0);
@@ -640,7 +640,7 @@ test('ledgers link isolated question/tacit nodes to vocab repos & entities and s
   const { mgmt, rebuild, cleanup } = scratch();
   try {
     mkdirSync(join(mgmt, 'content/vocab'), { recursive: true });
-    writeFileSync(join(mgmt, 'content/vocab/members.yml'), 'members:\n  - name: alice\n    role: engineer\n');
+    writeFileSync(join(mgmt, 'content/vocab/members.yml'), 'members:\n  - name: lead\n    role: engineer\n');
     writeFileSync(join(mgmt, 'content/vocab/areas.yml'), 'areas:\n  - name: Core\n    status: active\n');
     writeFileSync(join(mgmt, 'content/vocab/tags.yml'), 'tags:\n  - Engineering\n');
     writeFileSync(join(mgmt, 'content/vocab/repos.yml'), `repos:
@@ -663,7 +663,7 @@ id: task_design-check
 type: task
 title: Check design-research template
 status: doing
-owner: alice
+owner: lead
 created_at: 2026-12-03
 updated_at: 2026-12-03
 sources:
@@ -673,14 +673,14 @@ definition_of_done: ["Verified"]
 ---
 Review design-research.
 `);
-    mkdirSync(join(mgmt, 'workspace/alice/questions'), { recursive: true });
-    writeFileSync(join(mgmt, 'workspace/alice/questions/events-2026-12.jsonl'), `${JSON.stringify({
-      event_id: 'qev_01', ts: '2026-12-03T01:00:00Z', member: 'alice', id: 'q_01', op: 'log',
+    mkdirSync(join(mgmt, 'workspace/lead/questions'), { recursive: true });
+    writeFileSync(join(mgmt, 'workspace/lead/questions/events-2026-12.jsonl'), `${JSON.stringify({
+      event_id: 'qev_01', ts: '2026-12-03T01:00:00Z', member: 'lead', id: 'q_01', op: 'log',
       question: 'Should we fork ExampleApp 디자인 템플릿?', kind: 'premise', status: 'open',
     })}\n`);
-    mkdirSync(join(mgmt, 'workspace/alice/tacit'), { recursive: true });
-    writeFileSync(join(mgmt, 'workspace/alice/tacit/events-2026-12.jsonl'), `${JSON.stringify({
-      event_id: 'tev_01', ts: '2026-12-03T01:00:00Z', member: 'alice', id: 't_01', op: 'capture',
+    mkdirSync(join(mgmt, 'workspace/lead/tacit'), { recursive: true });
+    writeFileSync(join(mgmt, 'workspace/lead/tacit/events-2026-12.jsonl'), `${JSON.stringify({
+      event_id: 'tev_01', ts: '2026-12-03T01:00:00Z', member: 'lead', id: 't_01', op: 'capture',
       pattern: 'Right-align numeric columns in tables', kind: 'taste', layer: 'personal', status: 'captured',
     })}\n`);
 
@@ -731,7 +731,7 @@ test('kg v3.2: facets, repo.role, open_entities, n-ary frames, commutation, anal
   const { mgmt, rebuild, cleanup } = scratch();
   try {
     mkdirSync(join(mgmt, 'content/vocab'), { recursive: true });
-    writeFileSync(join(mgmt, 'content/vocab/members.yml'), 'members:\n  - name: alice\n    role: engineer\n');
+    writeFileSync(join(mgmt, 'content/vocab/members.yml'), 'members:\n  - name: lead\n    role: engineer\n');
     writeFileSync(join(mgmt, 'content/vocab/repos.yml'), `repos:
   - name: design-research
     role: research-corpus
@@ -777,7 +777,7 @@ type: decision
 title: FX and UI design test
 status: active
 decision_status: accepted
-owner: alice
+owner: lead
 created_at: 2026-12-03
 updated_at: 2026-12-03
 ---
@@ -933,7 +933,7 @@ created_at: 2026-06-01
 updated_at: 2026-09-01
 status: active
 decision_status: superseded
-owners: [alice]
+owners: [lead]
 sources:
   - type: doc
     ref: docs/old.md
@@ -959,7 +959,7 @@ Old policy.
 source_id: mgmt:decision_old-policy
 source_path: content/decisions/decision_old-policy.md
 source_sha256: ${oldTarget.expected_sha256}
-encoded_by: member:alice
+encoded_by: member:lead
 encoded_at: 2026-09-01
 summary: Historical superseded rule.
 propositions:

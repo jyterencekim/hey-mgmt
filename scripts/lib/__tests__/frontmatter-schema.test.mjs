@@ -24,7 +24,7 @@ const vocab = {
       { canonical: 'Keeper', aliases: ['keeper bot'], type: 'module' }
     ]
   },
-  members: { members: [{ name: 'alice' }, { name: 'team' }] },
+  members: { members: [{ name: 'lead' }, { name: 'team' }] },
   areas: { areas: [{ name: 'TeamOSCore' }] },
   repos: { repos: [{ name: 'hey-mgmt', remote: 'https://github.com/example-org/hey-mgmt' }] }
 };
@@ -38,7 +38,7 @@ describe('validateArtifacts()', () => {
       created_at: '2026-03-06',
       updated_at: '2026-03-06',
       status: 'ready',
-      owner: 'alice',
+      owner: 'lead',
       area: 'TeamOSCore',
       priority: 'plan',
       due: '2026-03-15',
@@ -59,7 +59,7 @@ describe('validateArtifacts()', () => {
       created_at: '2026-03-06',
       updated_at: '2026-03-06',
       status: 'ready',
-      owner: 'alice',
+      owner: 'lead',
       area: 'TeamOSCore',
       priority: 'plan',
       iteration: '2026-W10',
@@ -79,7 +79,7 @@ describe('validateArtifacts()', () => {
       created_at: '2026-03-06',
       updated_at: '2026-03-06',
       status: 'ready',
-      owner: 'alice',
+      owner: 'lead',
       watchers: ['team'],
       area: 'TeamOSCore',
       priority: 'plan',
@@ -99,7 +99,7 @@ describe('validateArtifacts()', () => {
       created_at: '2026-03-06',
       updated_at: '2026-03-06',
       status: 'ready',
-      owner: 'alice',
+      owner: 'lead',
       watchers: 'team',
       area: 'TeamOSCore',
       priority: 'plan',
@@ -120,7 +120,7 @@ describe('validateArtifacts()', () => {
       created_at: '2026-03-06',
       updated_at: '2026-03-06',
       status: 'ready',
-      owner: 'alice',
+      owner: 'lead',
       watchers: ['ghost'],
       area: 'TeamOSCore',
       priority: 'plan',
@@ -141,7 +141,7 @@ describe('validateArtifacts()', () => {
       created_at: '2026-03-06',
       updated_at: '2026-03-06',
       status: 'ready',
-      owner: 'alice',
+      owner: 'lead',
       area: 'TeamOSCore',
       priority: 'plan',
       definition_of_done: ['Ship']
@@ -160,7 +160,7 @@ describe('validateArtifacts()', () => {
       created_at: '2026-03-06',
       updated_at: '2026-03-06',
       status: 'active',
-      owner: 'alice',
+      owner: 'lead',
       area: 'TeamOSCore',
       priority: 'plan',
       iteration: '2026-W10',
@@ -179,7 +179,7 @@ describe('validateArtifacts()', () => {
       created_at: '2026-03-06',
       updated_at: '2026-03-06',
       status: 'active',
-      owner: 'alice',
+      owner: 'lead',
       area: 'TeamOSCore'
     });
     const report = validateArtifacts([artifact], {}, vocab);
@@ -194,7 +194,7 @@ describe('validateArtifacts()', () => {
       created_at: '2026-03-06',
       updated_at: '2026-03-06',
       status: 'active',
-      owner: 'alice',
+      owner: 'lead',
       area: 'TeamOSCore',
       tags: ['ChangeImpact'],
       x_change_contract: {
@@ -230,7 +230,7 @@ describe('validateArtifacts()', () => {
       created_at: '2026-08-10',
       updated_at: '2026-08-10',
       status: 'active',
-      owner: 'alice',
+      owner: 'lead',
       area: 'TeamOSCore',
       decision_status: 'accepted',
       tags: ['Ops'],

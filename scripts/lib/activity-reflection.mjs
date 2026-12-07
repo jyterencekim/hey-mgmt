@@ -1,7 +1,7 @@
 /**
  * activity-reflection.mjs
  *
- * Second-pass reflection router for the Fisher autonomous collection pipeline.
+ * Second-pass reflection router for the autonomous collection pipeline.
  * Routes classified agent decisions into promote / observe / filter tiers.
  */
 

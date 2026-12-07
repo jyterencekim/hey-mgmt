@@ -19,7 +19,7 @@ function manifestLine(overrides) {
     status: 'ready',
     priority: 'plan',
     phase: null,
-    owner: 'alice',
+    owner: 'lead',
     due_date: null,
     iteration: '2026-W19',
     tags: [],

@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { loadManifest } from './indexer.mjs';
 import { parseArtifact, writeArtifact } from './content-io.mjs';
 import { sendInboxItem } from './inbox.mjs';
+import { resolveMemberAlias } from './members.mjs';
 import {
   ALERT_RESEND_DAYS,
   DROPPED_STATUSES,
@@ -275,13 +276,13 @@ function alertBody(product, entries, remainingCount) {
 /**
  * Send one inbox item per active product initiative to its owner, listing only
  * the gaps not already reminded to that owner within ALERT_RESEND_DAYS.
- * Fisher's member-inbox Slack job delivers the item; this command records the
+ * A shared-host bot or human guardian delivers/reviews the item; this command records the
  * inbox item only, never Slack delivery.
  */
 export function sendProductGapAlerts(repoRoot, options = {}) {
   const root = resolve(repoRoot);
   const report = buildProductInitiativeReport(root, { today: options.today, member: options.member });
-  const from = options.from ?? 'fisher';
+  const from = resolveMemberAlias(root, options.from ?? 'system');
   const results = [];
   for (const product of report.products) {
     if (product.red_flag_count === 0) continue;

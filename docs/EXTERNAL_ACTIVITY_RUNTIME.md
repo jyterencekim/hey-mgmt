@@ -71,7 +71,7 @@ Because external ingestion relies on an **LLM agent turn** (`./hey activity prep
 
 #### Scheduled maintenance (shared runner)
 
-- Run `node scripts/hey.mjs activity auto-compact-knowledge` daily to pull `main` and compact `workspace/fisher/knowledge/*.jsonl` when thresholds in `content/policies/external-activity.yml` are met.
+- Run `node scripts/hey.mjs activity auto-compact-knowledge` daily to pull `main` and compact `workspace/system/knowledge/*.jsonl` when thresholds in `content/policies/external-activity.yml` are met.
 - Manual compaction remains available via `node scripts/hey.mjs activity compact-knowledge`.
 
 ### Laptop-Only (Topology 1 & 2) vs. Shared Runner (Topology 3)
@@ -101,7 +101,7 @@ Use this when your AI agent (Claude Code, Antigravity, Codex, Cursor, OpenCode) 
 ./hey connector test confluence --json
 
 # 3. Smoke-test pushing normalized events from your agent MCP tool
-echo '[{"source":"slack","object_id":"slack-msg-1","changed_at":"2026-11-16T01:00:00Z","title":"Thread in #eng","actor":"alice","summary":"Short grounded summary","url":"https://your-workspace.slack.com/archives/C0123456789/p1"}]' \
+echo '[{"source":"slack","object_id":"slack-msg-1","changed_at":"2026-11-16T01:00:00Z","title":"Thread in #eng","actor":"lead","summary":"Short grounded summary","url":"https://your-workspace.slack.com/archives/C0123456789/p1"}]' \
   | ./hey activity push-events --stdin --owner "$MEMBER" --prepare --json
 ```
 
@@ -128,7 +128,7 @@ Use this for unattended polling (`./hey activity poll <source>`) or headless cro
    ./hey connector configure slack --mode api-token --channels "C0123456789,C0987654321"
    ./hey connector test slack --json
    ```
-5. **Attribution mapping (if needed):** If a member's Slack username/email prefix differs from their slug in `content/vocab/members.yml`, set `members.<id>.slack_user_id` in [`workspace/fisher/config/external-activity.yml`](../workspace/fisher/config/external-activity.yml).
+5. **Attribution mapping (if needed):** If a member's Slack username/email prefix differs from their slug in `content/vocab/members.yml`, set `members.<id>.slack_user_id` in [`workspace/system/config/external-activity.yml`](../workspace/system/config/external-activity.yml).
 
 #### 2. Confluence (`ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN`, `ATLASSIAN_BASE_URL`)
 
@@ -142,8 +142,8 @@ Use this for unattended polling (`./hey activity poll <source>`) or headless cro
      --set-env ATLASSIAN_BASE_URL=https://your-domain.atlassian.net
    ./hey connector test confluence --json
    ```
-   > **Important:** Always set `--spaces` via `./hey connector configure` rather than hand-writing `spaces: ["ENG", "PROD"]` in `workspace/fisher/config/external-activity.yml`. `ConfluenceCollector` requires space objects (`{ key: "ENG", include_recent_pages: 25 }`) to search recently modified pages; bare strings cause it to poll 0 pages (`no_pages`).
-3. **Attribution mapping:** Add each member's Confluence display name (including localized full names) to `members.<id>.confluence_names` in [`workspace/fisher/config/external-activity.yml`](../workspace/fisher/config/external-activity.yml).
+   > **Important:** Always set `--spaces` via `./hey connector configure` rather than hand-writing `spaces: ["ENG", "PROD"]` in `workspace/system/config/external-activity.yml`. `ConfluenceCollector` requires space objects (`{ key: "ENG", include_recent_pages: 25 }`) to search recently modified pages; bare strings cause it to poll 0 pages (`no_pages`).
+3. **Attribution mapping:** Add each member's Confluence display name (including localized full names) to `members.<id>.confluence_names` in [`workspace/system/config/external-activity.yml`](../workspace/system/config/external-activity.yml).
 
 #### 3. GitHub, Google Drive, Notion & Gmail
 
@@ -194,5 +194,5 @@ Use this for unattended polling (`./hey activity poll <source>`) or headless cro
 ./hey connector status --json
 ./hey cron list --json
 ./hey validate
-node --test scripts/lib/__tests__/activity.test.mjs scripts/lib/__tests__/desk-connectors.test.mjs scripts/lib/__tests__/desk-cron.test.mjs workspace/fisher/external-activity-runtime/lib/*.test.mjs
+node --test scripts/lib/__tests__/activity.test.mjs scripts/lib/__tests__/desk-connectors.test.mjs scripts/lib/__tests__/desk-cron.test.mjs workspace/system/external-activity-runtime/lib/*.test.mjs
 ```

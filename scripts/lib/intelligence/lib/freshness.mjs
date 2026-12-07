@@ -4,7 +4,7 @@ const DAY = 86400;
 
 // Budget per namespace (seconds). null = not on a cadence (verdict n/a).
 export const BUDGETS = {
-  ext: 7 * DAY,        // Fisher external activity is re-ingested continuously
+  ext: 7 * DAY,        // System external activity is re-ingested continuously
   question: 30 * DAY,  // open human questions older than 30 days need triage
   mgmt: 60 * DAY,      // an active artifact untouched for two months is suspect
   tacit: 60 * DAY,     // captured tacit items should be reviewed/promoted

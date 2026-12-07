@@ -21,7 +21,7 @@ sources:
     ref: content/playbooks/playbook_file-placement.md
     title: File placement and canonical artifact routing
   - kind: doc
-    ref: workspace/fisher/README.md
+    ref: workspace/system/README.md
     title: External activity knowledge search surface
 ---
 
@@ -38,7 +38,7 @@ knowledge, or external-source context.
 
 Retrieval Proof is REQUIRED when the request cannot be answered correctly
 without locating an existing artifact, prior discussion, git history, Slack,
-Drive, Gmail, Confluence, Fisher knowledge, attachment, or current repo state.
+Drive, Gmail, Confluence, System knowledge, attachment, or current repo state.
 
 For ordinary generation, editing, implementation, or drafting work, Retrieval
 Proof is only a soft reminder. Do not block the work on RP5 unless the request
@@ -51,7 +51,7 @@ Common trigger phrases include:
 - `찾아봐`, `뭐였지`, `어디있지`, `링크 줘`, `불러와봐`, `예전에`,
   `저번주`, `최근`, `관련 context`
 - `task`, `note`, `meeting`, `decision`, `playbook`, `doc`, `Slack`, `Drive`,
-  `Gmail`, `Fisher search`
+  `Gmail`, `System search`
 
 The trigger is intent-based, not keyword-based. If the user says "that D14 cap
 thing" or "the Harvey-style page from yesterday", treat it as retrieval even if
@@ -71,7 +71,7 @@ Separate the retrieval target before searching:
 
 - object type: task, note, meeting, decision, playbook, doc, Slack thread, file
 - time window: today, yesterday, last week, current iteration, recent months
-- owner or actor: alice, dana, charlie, bob, fisher, agent
+- owner or actor: @lead, dana, charlie, @operator, system, agent
 - lifecycle: final, done, ready, current, draft, uploaded, attached
 - semantic clues: domain terms, numbers, caps, APIs, filenames, partner names
 
@@ -89,7 +89,7 @@ Use the narrowest useful source classes first:
 2. canonical `content/` and `workspace/` artifacts
 3. linked assets such as docx, pdf, html, CSV, screenshots, and meeting exports
 4. git log and recent diffs for creation, attachment, closeout, and rename clues
-5. Fisher knowledge and external activity index when Slack, Drive, Gmail,
+5. System knowledge and external activity index when Slack, Drive, Gmail,
    Confluence, or GitHub activity may contain the source
 6. memory or prior-run summaries as hints, not proof
 7. broad grep only after narrow sources fail

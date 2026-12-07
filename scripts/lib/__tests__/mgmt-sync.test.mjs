@@ -71,7 +71,7 @@ function setupMockMgmtRemote() {
   run('git', ['config', 'user.email', 'test@example.com'], { cwd: seed });
 
   writeFile(resolve(seed, 'content', 'notes', 'base.md'), '# Base\n');
-  writeFile(resolve(seed, 'workspace', 'alice', 'logs', '2026-12-04.md'), '# Log\n');
+  writeFile(resolve(seed, 'workspace', 'lead', 'logs', '2026-12-04.md'), '# Log\n');
   writeFile(
     resolve(seed, '.agents', 'skills', 'demo-skill', 'SKILL.md'),
     `---\nname: demo-skill\ndescription: Demo skill for testing\napplies_to: [hey-mgmt, testing]\n---\n\n# Demo\n`,
@@ -88,11 +88,11 @@ function setupMockMgmtRemote() {
   run('git', ['push', '-u', 'origin', 'main'], { cwd: seed });
 
   run('git', ['clone', bare, clone], { cwd: root });
-  run('git', ['config', 'user.name', 'Alice'], { cwd: clone });
-  run('git', ['config', 'user.email', 'alice@example.com'], { cwd: clone });
+  run('git', ['config', 'user.name', 'Lead'], { cwd: clone });
+  run('git', ['config', 'user.email', 'lead@example.com'], { cwd: clone });
   writeFile(
     resolve(clone, '.env'),
-    'SLACK_BOT_TOKEN=xoxb-do-not-leak\nMEMBER=alice\nLANGUAGE=ko\n',
+    'SLACK_BOT_TOKEN=xoxb-do-not-leak\nMEMBER=lead\nLANGUAGE=ko\n',
   );
 
   run('git', ['clone', bare, peer], { cwd: root });
@@ -141,7 +141,7 @@ describe('scripts/mgmt-sync.sh', () => {
     assert.doesNotMatch(out, /xoxb-do-not-leak/);
     const parsed = JSON.parse(out);
     assert.equal(parsed.branch, 'main');
-    assert.equal(parsed.member, 'alice');
+    assert.equal(parsed.member, 'lead');
     assert.equal(parsed.language, 'ko');
     assert.equal(parsed.skills_count, 1);
   });
@@ -183,7 +183,7 @@ describe('scripts/mgmt-sync.sh', () => {
     assert.match(rejected.stderr, /outside content\/ and workspace\//i);
 
     writeFile(resolve(clone, 'content', 'notes', 'base.md'), '# Unrelated dirty\n');
-    writeFile(resolve(clone, 'workspace', 'alice', 'logs', '2026-12-04.md'), '# Log\n- 15:00 — test\n');
+    writeFile(resolve(clone, 'workspace', 'lead', 'logs', '2026-12-04.md'), '# Log\n- 15:00 — test\n');
 
     writeFile(resolve(peer, 'content', 'notes', 'concurrent.md'), '# Concurrent\n');
     run('git', ['add', 'content/notes/concurrent.md'], { cwd: peer });
@@ -192,7 +192,7 @@ describe('scripts/mgmt-sync.sh', () => {
 
     const out = run(
       REAL_SYNC,
-      ['push', '--message', 'alice log', '--paths', 'workspace/alice/logs/2026-12-04.md'],
+      ['push', '--message', 'lead log', '--paths', 'workspace/lead/logs/2026-12-04.md'],
       { cwd: makeTempDir('ext-push'), env: { MGMT_DIR: clone } },
     );
     assert.match(out, /pushed .* to origin\/main/);
@@ -203,7 +203,7 @@ describe('scripts/mgmt-sync.sh', () => {
 
     run('git', ['pull', '--rebase', 'origin', 'main'], { cwd: peer });
     assert.match(
-      readFileSync(resolve(peer, 'workspace', 'alice', 'logs', '2026-12-04.md'), 'utf8'),
+      readFileSync(resolve(peer, 'workspace', 'lead', 'logs', '2026-12-04.md'), 'utf8'),
       /15:00 — test/,
     );
   });
@@ -253,8 +253,8 @@ describe('scripts/mgmt-sync.sh', () => {
     const root = makeTempDir('mgmt-sync-local');
     const mgmt = resolve(root, 'local-mgmt');
     run('git', ['init', '-b', 'main', mgmt], { cwd: root });
-    run('git', ['config', 'user.name', 'Alice'], { cwd: mgmt });
-    run('git', ['config', 'user.email', 'alice@example.com'], { cwd: mgmt });
+    run('git', ['config', 'user.name', 'Lead'], { cwd: mgmt });
+    run('git', ['config', 'user.email', 'lead@example.com'], { cwd: mgmt });
     writeFile(resolve(mgmt, 'content', 'notes', 'base.md'), '# Base\n');
     writeFile(resolve(mgmt, 'hey'), `#!/usr/bin/env bash\nexit 0\n`, 0o755);
     run('git', ['add', '.'], { cwd: mgmt });

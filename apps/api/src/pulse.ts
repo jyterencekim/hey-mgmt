@@ -17,7 +17,7 @@ export type PulseEvent = {
   ts: string // ISO time
   actor: string // author name
   member: string | null // members.yml name the author maps to
-  bot: boolean // automated commit (Fisher, CI)
+  bot: boolean // automated commit (System, CI)
   subject: string // commit message subject
   files: PulseFile[]
 }
@@ -25,16 +25,16 @@ export type PulseEvent = {
 // Git author identities → members.yml names. Matched on email first, then
 // on author name; anything unmapped shows under its raw author name.
 const AUTHOR_EMAILS: Record<string, string> = {
-  "alice@example.com": "alice",
-  "bob@example.com": "bob",
+  "lead@example.com": "lead",
+  "member@example.com": "member",
 }
 const AUTHOR_NAMES: Record<string, string> = {
-  alice: "alice",
-  bob: "bob",
+  lead: "lead",
+  member: "member",
 }
-// Automated writers: Fisher and CI bots.
-const BOT_EMAIL = /@hey-fisher\.local$|\[bot\]@|noreply@github\.com$/i
-const BOT_NAMES = new Set(["hey-mgmt", "fisher", "agent", "github-actions"])
+// Automated writers: system runtime and CI bots.
+const BOT_EMAIL = /@hey-system\.local$|\[bot\]@|noreply@github\.com$/i
+const BOT_NAMES = new Set(["hey-mgmt", "system", "agent", "github-actions"])
 
 function resolveAuthor(name: string, email: string) {
   const bot = BOT_EMAIL.test(email) || BOT_NAMES.has(name.toLowerCase())

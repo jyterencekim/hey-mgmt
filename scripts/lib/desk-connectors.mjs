@@ -4,16 +4,16 @@ import { dirname, resolve } from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { externalActivityConfigPath, loadExternalActivityConfig } from './activity-config.mjs';
 import { parseEnvFile, upsertEnvVariables } from './desk-setup.mjs';
-import { listMemberEntries } from './members.mjs';
+import { isSystemMemberEntry, listMemberEntries, resolveSystemWorkspaceDir } from './members.mjs';
 import { loadMeetingIngestionConfig, meetingIngestionConfigPath } from './meeting-sync/config.mjs';
 import {
   externalActivityRuntimeConfigPath,
   loadExternalActivityRuntimeConfig,
-} from '../../workspace/fisher/external-activity-runtime/lib/config.mjs';
+} from '../../workspace/system/external-activity-runtime/lib/config.mjs';
 import {
   GoogleServiceAccountAuth,
   loadGoogleServiceAccount,
-} from '../../workspace/fisher/external-activity-runtime/lib/google-auth.mjs';
+} from '../../workspace/system/external-activity-runtime/lib/google-auth.mjs';
 
 export const CONNECTOR_SOURCES = ['github', 'slack', 'drive', 'notion', 'gmail', 'confluence'];
 
@@ -24,12 +24,12 @@ const GMAIL_OAUTH_SCOPES = [
 ];
 
 function loadMergedEnv(repoRoot) {
-  const fisherEnv = parseEnvFile(
-    resolve(repoRoot, 'workspace', 'fisher', 'external-activity-runtime', '.env'),
+  const sysEnv = parseEnvFile(
+    resolveSystemWorkspaceDir(repoRoot, 'external-activity-runtime', '.env'),
   );
   const rootEnv = parseEnvFile(resolve(repoRoot, '.env'));
   return {
-    ...fisherEnv,
+    ...sysEnv,
     ...rootEnv,
     ...process.env,
   };
@@ -116,7 +116,7 @@ function collectTailLines(filePath, maxLines = 300) {
  * Derive latest known observation/poll timestamps per source across:
  *   1) connector-watermarks.json
  *   2) tail of .hey/external-activity/events.jsonl
- *   3) tail of latest workspace/fisher/knowledge/YYYY-MM.jsonl files
+ *   3) tail of latest workspace/system/knowledge/YYYY-MM.jsonl files
  */
 function gatherLatestSourceTimestamps(repoRoot, policyRaw) {
   const maxBySource = {};
@@ -135,7 +135,7 @@ function gatherLatestSourceTimestamps(repoRoot, policyRaw) {
     } catch { /* skip malformed */ }
   }
 
-  const knowledgeDir = resolve(repoRoot, 'workspace', 'fisher', 'knowledge');
+  const knowledgeDir = resolveSystemWorkspaceDir(repoRoot, 'knowledge');
   if (existsSync(knowledgeDir)) {
     try {
       const files = readdirSync(knowledgeDir)
@@ -254,8 +254,8 @@ function evaluateCredentials(source, env) {
 function resolveConnectorList(repoRoot, { maxAgeMinutes = 120, now = Date.now() } = {}) {
   const root = resolve(repoRoot ?? process.cwd());
   const policyRaw = readRawYaml(externalActivityConfigPath(root));
-  const fisherRaw = readRawYaml(externalActivityRuntimeConfigPath(root));
-  const fisherCfg = loadExternalActivityRuntimeConfig(root);
+  const runtimeRaw = readRawYaml(externalActivityRuntimeConfigPath(root));
+  const runtimeCfg = loadExternalActivityRuntimeConfig(root);
   const meetingCfg = loadMeetingIngestionConfig(root);
   const env = loadMergedEnv(root);
   const latestBySource = gatherLatestSourceTimestamps(root, policyRaw);
@@ -267,22 +267,22 @@ function resolveConnectorList(repoRoot, { maxAgeMinutes = 120, now = Date.now() 
     let targets = [];
 
     if (source === 'github') {
-      enabled = enabled || Boolean(fisherRaw?.github?.enabled);
-      targets = policySource.repos?.length ? policySource.repos : (fisherCfg?.github?.repos ?? []);
+      enabled = enabled || Boolean(runtimeRaw?.github?.enabled);
+      targets = policySource.repos?.length ? policySource.repos : (runtimeCfg?.github?.repos ?? []);
     } else if (source === 'slack') {
-      enabled = enabled || Boolean(fisherRaw?.collector?.enabled);
+      enabled = enabled || Boolean(runtimeRaw?.collector?.enabled);
       targets = policySource.channels?.length
         ? policySource.channels
-        : (fisherCfg?.collector?.channels ?? []).map((c) => (typeof c === 'string' ? c : c.id)).filter(Boolean);
+        : (runtimeCfg?.collector?.channels ?? []).map((c) => (typeof c === 'string' ? c : c.id)).filter(Boolean);
     } else if (source === 'drive') {
-      enabled = enabled || Boolean(fisherRaw?.drive?.enabled);
+      enabled = enabled || Boolean(runtimeRaw?.drive?.enabled);
       targets = [
-        ...(fisherCfg?.drive?.folders ?? []),
-        ...(policySource.shared_drives ?? fisherCfg?.drive?.shared_drives ?? []),
+        ...(runtimeCfg?.drive?.folders ?? []),
+        ...(policySource.shared_drives ?? runtimeCfg?.drive?.shared_drives ?? []),
       ];
     } else if (source === 'confluence') {
-      enabled = enabled || Boolean(fisherRaw?.confluence?.enabled);
-      const rawSpaces = policySource.spaces?.length ? policySource.spaces : (fisherCfg?.confluence?.spaces ?? []);
+      enabled = enabled || Boolean(runtimeRaw?.confluence?.enabled);
+      const rawSpaces = policySource.spaces?.length ? policySource.spaces : (runtimeCfg?.confluence?.spaces ?? []);
       targets = rawSpaces.map((s) => (typeof s === 'string' ? s : s.key)).filter(Boolean);
     } else if (source === 'notion') {
       const notionCfg = meetingCfg?.notion ?? {};
@@ -439,7 +439,7 @@ export async function discoverConnectorTargets(repoRoot, source, options = {}) {
     });
     const users = await client.users.list({ limit: 200 });
     const roster = listMemberEntries(root).filter(
-      (m) => !['team', 'fisher', 'agent'].includes(m.name) && !String(m.role ?? '').startsWith('external'),
+      (m) => !isSystemMemberEntry(m) && !String(m.role ?? '').startsWith('external'),
     );
     const activeUsers = (users.members ?? []).filter((u) => !u.deleted && !u.is_bot);
     const suggestedMembers = roster.map((member) => {
@@ -560,8 +560,8 @@ export function configureConnector(repoRoot, source, options = {}) {
   const policy = existsSync(policyPath) ? readRawYaml(policyPath) : { sources: {} };
   policy.sources = policy.sources ?? {};
 
-  const fisherPath = externalActivityRuntimeConfigPath(root);
-  const fisher = existsSync(fisherPath) ? readRawYaml(fisherPath) : {};
+  const runtimePath = externalActivityRuntimeConfigPath(root);
+  const runtime = existsSync(runtimePath) ? readRawYaml(runtimePath) : {};
 
   const repos = parseCsvList(options.repos);
   const channels = parseCsvList(options.channels);
@@ -579,8 +579,8 @@ export function configureConnector(repoRoot, source, options = {}) {
 
   if (normalizedSource === 'github') {
     if (repos) policy.sources.github.repos = repos;
-    fisher.github = {
-      ...(fisher.github ?? {}),
+    runtime.github = {
+      ...(runtime.github ?? {}),
       enabled,
       ...(repos ? { repos } : {}),
     };
@@ -588,37 +588,37 @@ export function configureConnector(repoRoot, source, options = {}) {
     if (channels) {
       policy.sources.slack.channels = channels;
       const existingById = new Map(
-        (fisher.collector?.channels ?? [])
+        (runtime.collector?.channels ?? [])
           .filter((c) => c && typeof c === 'object' && c.id)
           .map((c) => [c.id, c]),
       );
-      fisher.collector = {
-        ...(fisher.collector ?? {}),
+      runtime.collector = {
+        ...(runtime.collector ?? {}),
         channels: channels.map((id) => existingById.get(id) ?? { id, name: id, visibility: 'public' }),
       };
     }
   } else if (normalizedSource === 'drive') {
     if (sharedDrives) policy.sources.drive.shared_drives = sharedDrives;
-    fisher.drive = {
-      ...(fisher.drive ?? {}),
+    runtime.drive = {
+      ...(runtime.drive ?? {}),
       enabled,
       ...(folders ? { folders } : {}),
       ...(sharedDrives ? { shared_drives: sharedDrives } : {}),
     };
   } else if (normalizedSource === 'confluence') {
     if (spaces) policy.sources.confluence.spaces = spaces;
-    fisher.confluence = {
-      ...(fisher.confluence ?? {}),
+    runtime.confluence = {
+      ...(runtime.confluence ?? {}),
       enabled,
       ...(spaces ? { spaces: spaces.map((key) => ({ key, include_recent_pages: 25 })) } : {}),
     };
   }
 
   if (options.memberMappings && typeof options.memberMappings === 'object') {
-    fisher.members = fisher.members ?? {};
+    runtime.members = runtime.members ?? {};
     for (const [memberKey, mapping] of Object.entries(options.memberMappings)) {
-      fisher.members[memberKey] = {
-        ...(fisher.members[memberKey] ?? {}),
+      runtime.members[memberKey] = {
+        ...(runtime.members[memberKey] ?? {}),
         ...mapping,
       };
     }
@@ -643,14 +643,14 @@ export function configureConnector(repoRoot, source, options = {}) {
     writeYamlFile(meetingPath, meeting);
 
     const anyMeetingEnabled = Boolean(meeting.notion?.enabled || meeting.gmail?.enabled);
-    fisher.meeting = {
-      ...(fisher.meeting ?? {}),
+    runtime.meeting = {
+      ...(runtime.meeting ?? {}),
       enabled: anyMeetingEnabled,
     };
   }
 
   writeYamlFile(policyPath, policy);
-  writeYamlFile(fisherPath, fisher);
+  writeYamlFile(runtimePath, runtime);
 
   const secretSlots = options.prepareEnv ? prepareConnectorSecretSlots(root, normalizedSource) : null;
 

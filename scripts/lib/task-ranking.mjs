@@ -1,5 +1,5 @@
 // Shared focus-task ranker. Single source of truth for "what should I work on?"
-// across `/morning`, `/check`, `/standup`, Fisher's daily-sync digest, and any
+// across `/morning`, `/check`, `/standup`, daily-sync digest, and any
 // other surface that needs an ordered shortlist of a member's tasks.
 //
 // Priority labels are Eisenhower quadrants (do/plan/routine/drop) — see

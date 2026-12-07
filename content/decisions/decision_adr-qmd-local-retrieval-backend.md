@@ -151,7 +151,7 @@ frontmatter, IDs, and commands. qmd is a **read-only, derived** layer.
   into `.hey/qmd/runtime/` on first run (prints download size + estimate), then
   builds/refreshes the index — rebuilt alongside the lexical index.
 - **Scope of rollout:** the engineering machines that actually run `./hey`
-  (charlie, alice, bob, dana) plus the Fisher host. The ~28 names in
+  (charlie, @lead, @operator, dana) plus the System host. The ~28 names in
   `members.yml` are mostly external partners who never run the CLI; this is not
   a 28-machine install.
 - **Off-device agents** (cloud, CI) are out of scope; revisit hosting only if
@@ -166,7 +166,7 @@ frontmatter, IDs, and commands. qmd is a **read-only, derived** layer.
   fast-but-worse lexical result, because this repo updates frequently and the
   semantic win is large. Lexical only when qmd isn't installed or a build/query
   errors. (Freshness is checked against the whole indexed corpus — content,
-  docs, workspace artifacts, and the Fisher knowledge `.jsonl`.)
+  docs, workspace artifacts, and the System knowledge `.jsonl`.)
 - **Empty-query listings** (`./hey search "" --type task --status ready`, used
   by `/morning`, `/standup`, `/check`, the iteration commands, etc.) are
   deterministic filters and **always** use lexical — qmd is never invoked.
@@ -253,7 +253,7 @@ backend), the `llm_semantic_match` policy label, and business uses of the word
 | GGUF model drift | Pinned embedding model; manual upgrade only |
 | Hyphenated tokens (`2-hop`) reject in vector path | Adapter sanitizes before forwarding |
 | Parallel ingest SQLite locking (seen in benchmark) | Ingest/refresh collections serially |
-| Fisher-knowledge granularity | Row-level JSONL chunker before Fisher adds the collection |
+| System-knowledge granularity | Row-level JSONL chunker before System adds the collection |
 | `brew install sqlite` missing on macOS | Install hook checks and documents it |
 
 ## Plan
@@ -268,7 +268,7 @@ Tracked under `initiative_qmd-as-a-per-developer-derived`:
    mapping and silent lexical fallback. `--backend lexical|qmd` as debug override.
 3. **Benchmark harness** — promote the 149-query labeled set + runner into
    `scripts/` (committed) so results are reproducible.
-4. **fisher-jsonl chunker** — row-level chunks.
-5. **Fisher host install** — scripted, models pre-pulled (no auto-pull mid-run).
+4. **system-jsonl chunker** — row-level chunks.
+5. **System host install** — scripted, models pre-pulled (no auto-pull mid-run).
 6. **Cutover** — qmd is auto-on wherever the `.hey/qmd/` index exists (opt-in is
    building it). Expansion/rerank dropped (measured worse — `note_qmd-benchmark-2026-06-02`).

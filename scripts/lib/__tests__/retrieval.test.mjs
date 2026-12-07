@@ -53,7 +53,7 @@ function setupTmpRepo() {
       type: 'note',
       status: 'active',
       title: 'External Schedule and Partner Dependencies (2026 Q1-Q2)',
-      owner: 'alice',
+      owner: 'lead',
       project: 'TeamOSCore',
       path: 'content/notes/note_external-schedule-2026q1q2.md'
     }),
@@ -62,7 +62,7 @@ function setupTmpRepo() {
       type: 'decision',
       status: 'active',
       title: 'ADR: Deflate artifact ontology from 10 to 5 types',
-      owner: 'alice',
+      owner: 'lead',
       project: null,
       path: 'content/decisions/decision_deflate-ontology.md'
     })
@@ -90,7 +90,7 @@ function setupTmpRepo() {
         type: 'note',
         project: 'TeamOSCore',
         status: 'active',
-        owner: 'alice',
+        owner: 'lead',
         text: 'External Schedule and Partner Dependencies release timeline partner dependencies'
       },
       {
@@ -100,7 +100,7 @@ function setupTmpRepo() {
         type: 'decision',
         project: null,
         status: 'active',
-        owner: 'alice',
+        owner: 'lead',
         text: 'ADR Deflate artifact ontology from 10 to 5 types artifact simplification'
       }
     ]
@@ -125,7 +125,7 @@ describe('searchRepository()', () => {
   });
 
   it('still supports empty-query filtered listings', () => {
-    const results = searchRepository('', { owner: 'alice', type: 'note', status: 'active' }, { repoRoot: tmpRoot });
+    const results = searchRepository('', { owner: 'lead', type: 'note', status: 'active' }, { repoRoot: tmpRoot });
     assert.deepEqual(results.map((item) => item.id), ['note_external-schedule-2026q1q2']);
   });
 
@@ -161,7 +161,7 @@ created_at: 2026-06-20
 updated_at: 2026-09-01
 status: active
 decision_status: superseded
-owners: [alice]
+owners: [lead]
 area: Core
 entities:
   - VaultJPY
@@ -187,7 +187,7 @@ created_at: 2026-09-18
 updated_at: 2026-09-18
 status: active
 decision_status: accepted
-owners: [alice]
+owners: [lead]
 area: Core
 entities:
   - VaultJPY

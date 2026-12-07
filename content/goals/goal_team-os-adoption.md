@@ -5,7 +5,7 @@ title: Adopt hey-mgmt as the Shared Team Operating System
 created_at: '2026-11-05'
 updated_at: '2026-11-05'
 status: active
-owner: alice
+owner: lead
 area: Team
 target_date: '2026-12-31'
 tags:

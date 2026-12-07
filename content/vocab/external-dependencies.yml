@@ -13,6 +13,6 @@ dependencies: []
   #     entities: ["HeyMgmt"]
   #     areas: ["Infra", "Team"]
   #     repos: ["hey-mgmt"]
-  #     code_hints: ["workspace/fisher/external-activity-runtime/lib/github-collector.mjs"]
+  #     code_hints: ["workspace/system/external-activity-runtime/lib/github-collector.mjs"]
   #   failure_modes:
   #     - Webhook payload changes can break external activity ingestion.

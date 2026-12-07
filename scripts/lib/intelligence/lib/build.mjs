@@ -10,7 +10,7 @@ import { loadSkills } from '../adapters/skills.mjs';
 import { loadMgmt } from '../adapters/mgmt.mjs';
 import { loadLedgers } from '../adapters/ledgers.mjs';
 import { loadMemories } from '../adapters/memory.mjs';
-import { loadFisherKnowledge } from '../adapters/fisher.mjs';
+import { loadSystemKnowledge } from '../adapters/system-knowledge.mjs';
 import { loadEncoded } from '../adapters/encoded.mjs';
 
 export function newReport() {
@@ -61,9 +61,9 @@ export function assemble({ mgmtRoot, strictEncoded = false }) {
     skillSlugs: skills.skillSlugs,
   });
   const memories = loadMemories(mgmtRoot, report, { repoLookup: vocab.repoLookup });
-  const fisher = loadFisherKnowledge(mgmtRoot, report, { repoLookup: vocab.repoLookup });
+  const systemKnowledge = loadSystemKnowledge(mgmtRoot, report, { repoLookup: vocab.repoLookup });
 
-  const parts = [vocab, skills, mgmt, encoded, ledgers, memories, fisher];
+  const parts = [vocab, skills, mgmt, encoded, ledgers, memories, systemKnowledge];
 
   const nodes = new Map();
   for (const p of parts) {

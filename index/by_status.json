@@ -55,11 +55,11 @@
     "decision_adr-qmd-local-retrieval-backend",
     "decision_adr-replace-p0-p3-priority-wit",
     "decision_adr-task-watchers-field",
-    "decision_fisher-autonomous-collection",
     "decision_no-separate-kb-dir",
     "decision_simplify-frontmatter",
     "decision_slug-ids-and-letter-grades",
     "decision_staged-prioritization",
+    "decision_system-autonomous-collection",
     "decision_workspace-log-compaction"
   ],
   "ready": [

@@ -10,7 +10,7 @@ import {
   fromPath,
   resultId,
   rrf,
-  buildFisherChunks,
+  buildSystemKnowledgeChunks,
   ensureQmdInstalled,
   isQmdRuntimeCompatible,
   qmdRuntimeFingerprint,
@@ -101,12 +101,12 @@ describe('rrf fusion', () => {
   });
 });
 
-describe('buildFisherChunks', () => {
+describe('buildSystemKnowledgeChunks', () => {
   let repoRoot;
 
   beforeEach(() => {
-    repoRoot = resolve(tmpdir(), `qmd-fisher-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    mkdirSync(resolve(repoRoot, 'workspace/fisher/knowledge'), { recursive: true });
+    repoRoot = resolve(tmpdir(), `qmd-system-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    mkdirSync(resolve(repoRoot, 'workspace/system/knowledge'), { recursive: true });
   });
 
   afterEach(() => {
@@ -120,12 +120,12 @@ describe('buildFisherChunks', () => {
       JSON.stringify({ id: 'kn_bbb', title: 'Second Row', summary: 'another summary' }),
       '', // blank line, ignored
     ].join('\n');
-    writeFileSync(resolve(repoRoot, 'workspace/fisher/knowledge/2026-06.jsonl'), jsonl);
+    writeFileSync(resolve(repoRoot, 'workspace/system/knowledge/2026-06.jsonl'), jsonl);
 
-    const written = buildFisherChunks(repoRoot);
+    const written = buildSystemKnowledgeChunks(repoRoot);
     assert.equal(written, 2, 'two valid rows; malformed + blank skipped');
 
-    const outDir = resolve(repoRoot, '.hey/qmd/fisher-knowledge/2026-06');
+    const outDir = resolve(repoRoot, '.hey/qmd/system-knowledge/2026-06');
     const files = readdirSync(outDir).filter((f) => f.endsWith('.md'));
     assert.equal(files.length, 2);
 
@@ -136,24 +136,24 @@ describe('buildFisherChunks', () => {
 
   it('hashes a stable fallback id when a row has no id', () => {
     writeFileSync(
-      resolve(repoRoot, 'workspace/fisher/knowledge/x.jsonl'),
+      resolve(repoRoot, 'workspace/system/knowledge/x.jsonl'),
       JSON.stringify({ title: 'No Id Row', summary: 's' }),
     );
-    const written = buildFisherChunks(repoRoot);
+    const written = buildSystemKnowledgeChunks(repoRoot);
     assert.equal(written, 1);
-    const outDir = resolve(repoRoot, '.hey/qmd/fisher-knowledge/x');
+    const outDir = resolve(repoRoot, '.hey/qmd/system-knowledge/x');
     const id = parseId(readFileSync(resolve(outDir, readdirSync(outDir)[0]), 'utf8'));
-    assert.match(id, /^fisherknowledge_[0-9a-f]{16}$/);
+    assert.match(id, /^systemknowledge_[0-9a-f]{16}$/);
   });
 
   it('is a no-op when there are no JSONL files', () => {
     // knowledge dir exists (from beforeEach) but holds no .jsonl files.
-    assert.equal(buildFisherChunks(repoRoot), 0);
-    assert.equal(existsSync(resolve(repoRoot, '.hey/qmd/fisher-knowledge')), false);
+    assert.equal(buildSystemKnowledgeChunks(repoRoot), 0);
+    assert.equal(existsSync(resolve(repoRoot, '.hey/qmd/system-knowledge')), false);
   });
 
   it('is a no-op when the knowledge dir is absent', () => {
-    rmSync(resolve(repoRoot, 'workspace/fisher/knowledge'), { recursive: true, force: true });
-    assert.equal(buildFisherChunks(repoRoot), 0);
+    rmSync(resolve(repoRoot, 'workspace/system/knowledge'), { recursive: true, force: true });
+    assert.equal(buildSystemKnowledgeChunks(repoRoot), 0);
   });
 });

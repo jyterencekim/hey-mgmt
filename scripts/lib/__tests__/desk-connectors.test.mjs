@@ -21,7 +21,7 @@ import {
   detectGitRemoteAndBranch,
   gitCommitAndPush,
   gitPull,
-} from '../../../workspace/fisher/external-activity-runtime/lib/git-sync.mjs';
+} from '../../../workspace/system/external-activity-runtime/lib/git-sync.mjs';
 
 let tmpRoot;
 
@@ -32,7 +32,7 @@ function write(path, content) {
 
 function setupRepo() {
   tmpRoot = resolve(tmpdir(), `desk-conn-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-  write(resolve(tmpRoot, 'content', 'vocab', 'members.yml'), 'members:\n  - name: alice\n    role: lead\n');
+  write(resolve(tmpRoot, 'content', 'vocab', 'members.yml'), 'members:\n  - name: lead\n    role: lead\n');
   write(resolve(tmpRoot, 'content', 'vocab', 'areas.yml'), 'areas:\n  - name: Core\n');
   write(resolve(tmpRoot, 'content', 'vocab', 'tags.yml'), 'tags: []\n');
   write(resolve(tmpRoot, 'content', 'vocab', 'entities.yml'), 'entities: []\n');
@@ -42,13 +42,13 @@ function setupRepo() {
   );
   write(
     resolve(tmpRoot, 'content', 'policies', 'meeting-ingestion.yml'),
-    'defaults:\n  default_owner: alice\ngmail:\n  enabled: false\n  query: from:gemini-notes@google.com\nnotion:\n  enabled: false\n  known_databases: []\n',
+    'defaults:\n  default_owner: lead\ngmail:\n  enabled: false\n  query: from:gemini-notes@google.com\nnotion:\n  enabled: false\n  known_databases: []\n',
   );
   write(
-    resolve(tmpRoot, 'workspace', 'fisher', 'config', 'external-activity.yml'),
+    resolve(tmpRoot, 'workspace', 'system', 'config', 'external-activity.yml'),
     'collector:\n  channels: []\ndrive:\n  enabled: false\n  folders: []\n  shared_drives: []\ngithub:\n  enabled: false\n  repos: []\nmeeting:\n  enabled: false\n',
   );
-  mkdirSync(resolve(tmpRoot, 'workspace', 'alice'), { recursive: true });
+  mkdirSync(resolve(tmpRoot, 'workspace', 'lead'), { recursive: true });
 }
 
 describe('desk-connectors', () => {
@@ -125,9 +125,9 @@ describe('desk-connectors', () => {
     });
     assert.equal(notionRes.ok, true);
 
-    const fisherCfg = parseYaml(readFileSync(resolve(tmpRoot, 'workspace', 'fisher', 'config', 'external-activity.yml'), 'utf8'));
-    assert.deepEqual(fisherCfg.drive.folders, ['FolderXYZ']);
-    assert.equal(fisherCfg.meeting.enabled, true);
+    const systemCfg = parseYaml(readFileSync(resolve(tmpRoot, 'workspace', 'system', 'config', 'external-activity.yml'), 'utf8'));
+    assert.deepEqual(systemCfg.drive.folders, ['FolderXYZ']);
+    assert.equal(systemCfg.meeting.enabled, true);
 
     const meetingCfg = parseYaml(readFileSync(resolve(tmpRoot, 'content', 'policies', 'meeting-ingestion.yml'), 'utf8'));
     assert.equal(meetingCfg.notion.enabled, true);
@@ -160,7 +160,7 @@ describe('desk-connectors', () => {
     const nowIso = '2026-11-16T03:00:00.000Z';
     const pushRes = await pushAgentActivityEvents({
       repoRoot: tmpRoot,
-      defaultWorkspaceOwner: 'alice',
+      defaultWorkspaceOwner: 'lead',
       prepare: true,
       rawInput: JSON.stringify([
         {
@@ -213,7 +213,7 @@ describe('desk-connectors', () => {
       `${JSON.stringify({ source: 'slack', changed_at: eventsTs })}\n`,
     );
     write(
-      resolve(tmpRoot, 'workspace', 'fisher', 'knowledge', '2026-12.jsonl'),
+      resolve(tmpRoot, 'workspace', 'system', 'knowledge', '2026-12.jsonl'),
       `${JSON.stringify({ source: 'drive', changed_at: knowledgeTs })}\n`,
     );
 
@@ -273,7 +273,7 @@ describe('desk-connectors', () => {
     const pullOk = await gitPull(tmpRoot, logger);
     assert.equal(pullOk, true);
 
-    write(resolve(tmpRoot, 'workspace', 'alice', 'note.md'), '# local note\n');
+    write(resolve(tmpRoot, 'workspace', 'lead', 'note.md'), '# local note\n');
     const committed = gitCommitAndPush(tmpRoot, 'activity: local test', logger);
     assert.equal(committed, true);
 

@@ -192,7 +192,7 @@ function chooseStatusPatch(events) {
 }
 
 function candidateOwner(approvers, fallbackApprover) {
-  return approvers[0] ?? fallbackApprover ?? 'alice';
+  return approvers[0] ?? fallbackApprover ?? 'lead';
 }
 
 function markSupersededCandidates(repoRoot, config, candidateKey, keepId) {
@@ -545,7 +545,7 @@ export function finalizeAgentDecisions({ repoRoot, config, decisions }) {
       const matchExisting = existingByKey.get(matchKey);
       const mergedEvents = mergeEvents(matchExisting?.events, events);
       const signature = buildCandidateSignature(artifact.id, mergedEvents);
-      const approvers = resolveArtifactApprovers(artifact, config.approval?.artifact_owner_fallback ?? 'alice');
+      const approvers = resolveArtifactApprovers(artifact, config.approval?.artifact_owner_fallback ?? 'lead');
 
       const candidate = writeCandidate(repoRoot, config, {
         id: matchExisting?.id,
@@ -556,7 +556,7 @@ export function finalizeAgentDecisions({ repoRoot, config, decisions }) {
         artifact_id: artifact.id,
         artifact_path: artifact.relativePath,
         artifact_type: artifact.type,
-        owner: candidateOwner(approvers, config.approval?.artifact_owner_fallback ?? 'alice'),
+        owner: candidateOwner(approvers, config.approval?.artifact_owner_fallback ?? 'lead'),
         approvers,
         approval_policy: 'any_approver',
         reference_day: decision._event_data?.kst_date ?? todayKst(repoRoot),
@@ -577,7 +577,7 @@ export function finalizeAgentDecisions({ repoRoot, config, decisions }) {
       const event = decision._event_data ?? {};
       const distillKey = `distill_review:${event.source ?? 'agent'}:${event.object_id ?? stableHash(eventSignatures)}:${event.kst_date ?? todayKst(repoRoot)}`;
       const distillExisting = existingByKey.get(distillKey);
-      const approvers = uniqueOrdered([event.workspace_owner, config.approval?.artifact_owner_fallback ?? 'alice'].filter(Boolean));
+      const approvers = uniqueOrdered([event.workspace_owner, config.approval?.artifact_owner_fallback ?? 'lead'].filter(Boolean));
 
       const highlights = decision.summary_points ?? [];
       const artifactType = decision.artifact_type ?? 'note';
@@ -592,7 +592,7 @@ export function finalizeAgentDecisions({ repoRoot, config, decisions }) {
         artifact_id: null,
         artifact_path: null,
         artifact_type: artifactType,
-        owner: candidateOwner(approvers, config.approval?.artifact_owner_fallback ?? 'alice'),
+        owner: candidateOwner(approvers, config.approval?.artifact_owner_fallback ?? 'lead'),
         approvers,
         approval_policy: 'any_approver',
         reference_day: event.kst_date ?? todayKst(repoRoot),
@@ -600,7 +600,7 @@ export function finalizeAgentDecisions({ repoRoot, config, decisions }) {
         domain_tag: decision.domain_tag ?? null,
         signal_score: Math.round((decision.confidence ?? 0) * 10),
         selection_reason: decision.match_reason ?? 'agent classification',
-        suggested_artifact: { type: artifactType, title, owner: 'alice' },
+        suggested_artifact: { type: artifactType, title, owner: 'lead' },
         draft: {
           type: artifactType,
           title,
@@ -820,7 +820,7 @@ export function finalizeReflectionDecisions({ repoRoot, config, decisions }) {
           suggested_artifact: {
             type: promo.artifact_type ?? 'note',
             title: promo.title ?? eventData.object_title ?? 'Untitled',
-            owner: eventData.workspace_owner ?? config.approval?.artifact_owner_fallback ?? 'alice',
+            owner: eventData.workspace_owner ?? config.approval?.artifact_owner_fallback ?? 'lead',
           },
           domain_tag: promo.domain_tag,
           unmatched_ref: {

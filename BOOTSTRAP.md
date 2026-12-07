@@ -98,7 +98,7 @@ Present the `[Stage 2/5]` card (`plain_fields` in `plain` mode; `fields` in `dev
 2. **Git Author Name & Email (`--git-name`, `--git-email`):** If `preflight.git_identity_configured === false`, ask for their display name and email (or confirm `<Name>` + `<member>@users.noreply.local` for local-only use). This guarantees `git commit` never fails with `Author identity unknown`.
 3. **Language & tone:** `LANGUAGE` (`ko` | `en` | `ja` | `zh`) and `HEY_TONE` (`concise` | `balanced` | `coaching`, default: `balanced`).
 4. **Timezone (`--tz`):** Auto-detected from `preflight.detected_timezone` (show friendly label like `서울/한국 시간 (Asia/Seoul)` in `plain` mode).
-5. **Work `areas` (`init` only):** Default `Product,Core,App,Infra,Team` (or customized plain list like `기획,운영,마케팅,Team`). Starter `alice`/`bob` sample workspaces are pruned automatically (`--prune-starters`).
+5. **Work `areas` (`init` only):** Default `Product,Core,App,Infra,Team` (or customized plain list like `기획,운영,마케팅,Team`). Starter `lead`/`member` sample workspaces are pruned automatically (`--prune-starters`).
 6. **Sibling repos (`--sync-repos-vocab`):** Only show in `plain` mode when `sibling_git_repos.length > 0`.
 
 *Execute after user reply:*

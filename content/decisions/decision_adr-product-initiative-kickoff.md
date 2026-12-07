@@ -51,7 +51,7 @@ sources:
   - kind: user_request
     ref: claude-code session 2026-11-03
     title: >-
-      Alice sets product initiative rules: dates, PRD, component tasks,
+      @lead sets product initiative rules: dates, PRD, component tasks,
       inbox+Slack alerts, weekly red flag, scope-change display
 ---
 
@@ -138,7 +138,7 @@ A gap is any of: missing D2 field, product task without `x_component`,
 initiative's list, or a passed `x_target_date` on an open task.
 
 - **Inbox + Slack:** a weekday run sends one inbox item per initiative to
-  its owner, delivered through Fisher's existing Slack inbox job. Reminders
+  its owner, delivered through System's existing Slack inbox job. Reminders
   dedupe by initiative or task, missing field and recipient: the same missing
   item is reminded at most once a week, and an item lists only the gaps not
   already reminded that week.
@@ -161,13 +161,13 @@ initiative's list, or a passed `x_target_date` on an open task.
 - Implemented 2026-11-03: schema and validator rules, indexer fields,
   `./hey initiative check | kickoff | alert`, a hygiene section, `/task` and
   scaffold prompts, the `/weekly-report` red-flag and scope rendering, and the
-  board timeline. Alerts reach Slack through Fisher's existing member-inbox
+  board timeline. Alerts reach Slack through System's existing member-inbox
   job once the `hey-mgmt-product-initiative-alert` cron is registered on the
-  Mac Mini (`task_register-fisher-product-initia`).
+  Mac Mini (`task_register-system-product-initia`).
 - Existing initiatives are not classified automatically: a missing kind is
   missing information. An agent-drafted proposal for the 51 active
   initiatives (27 product, 13 business, 3 marketing, 8 ops, 9 uncertain) is in
-  `workspace/alice/note_initiative-kind-classification-proposal.md` for Alice
+  `workspace/lead/note_initiative-kind-classification-proposal.md` for @lead
   and owners to confirm. Until a kind is set, the validator warns and the
   weekly flags the initiative as unclassified.
 - A kickoff baseline is agreed with the owner, not reconstructed by an agent.

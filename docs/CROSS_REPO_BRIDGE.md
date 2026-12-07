@@ -33,7 +33,7 @@ When a user asks you to set up the `hey-mgmt` bridge in their working repository
    - Run `"$MGMT_DIR/scripts/mgmt-sync.sh" pull --force` (automatically skips cleanly when local-only without an `origin` remote). If `node_modules` is missing, run `pnpm --dir "$MGMT_DIR" install --frozen-lockfile` (or `npm --prefix "$MGMT_DIR" install`).
    - Run `"$MGMT_DIR/hey" setup status --json` (never print or overwrite existing `.env` secrets).
    - If `needs_bootstrap` is `true`:
-     - When `is_starter_state` is `true` (brand-new desk), ask for `MEMBER` ID, `LANGUAGE`, `tone`, IANA timezone (`--tz`), primary `areas` (`--areas`), and whether to prune starter `alice`/`bob` fixtures (`--prune-starters`), then run `"$MGMT_DIR/hey" setup apply --mode init --member <id> --lang <lang> --tone <tone> --tz "<iana>" --areas "<csv>" --prune-starters --sync-repos-vocab --json`.
+     - When `is_starter_state` is `true` (brand-new desk), ask for `MEMBER` ID, `LANGUAGE`, `tone`, IANA timezone (`--tz`), primary `areas` (`--areas`), and whether to prune starter `lead`/`member` fixtures (`--prune-starters`), then run `"$MGMT_DIR/hey" setup apply --mode init --member <id> --lang <lang> --tone <tone> --tz "<iana>" --areas "<csv>" --prune-starters --sync-repos-vocab --json`.
      - When `is_starter_state` is `false` (existing team desk), ask for `MEMBER` ID (from `members.human` or new slug), `LANGUAGE`, and `tone`, then run `"$MGMT_DIR/hey" setup apply --mode join --member <id> --lang <lang> --tone <tone> --json`.
    - Confirm the current working repository appears in `"$MGMT_DIR/workspace/$MEMBER/repos.yml"` (or `"$MGMT_DIR/content/vocab/repos.yml"`).
 

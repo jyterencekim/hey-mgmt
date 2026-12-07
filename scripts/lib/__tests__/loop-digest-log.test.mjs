@@ -26,7 +26,7 @@ function digestFixture(overrides = {}) {
 }
 
 describe('buildDigestLogSection()', () => {
-  it('never emits a `## Plan` — a commitment is member-authored, not Fisher-authored', () => {
+  it('never emits a `## Plan` — a commitment is member-authored, not System-authored', () => {
     // This is the load-bearing property. The 21:30 double-check reads "log
     // exists but has no ## Plan" as "the machine ran, the human did not
     // commit". If the digest ever wrote a Plan, that signal would silently

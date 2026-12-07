@@ -4,10 +4,11 @@ import { parse as parseYaml } from 'yaml';
 import { loadRepositoryArtifacts } from './lib/repository-artifacts.mjs';
 import { pickDailySyncTaskTitles } from './lib/daily-sync-thread-picker.mjs';
 import { resolveRepoTimezone, todayInTz } from './lib/timezone.mjs';
+import { resolveSystemWorkspaceDir } from './lib/members.mjs';
 
 const repoRoot = process.cwd();
-const configPath = resolve(repoRoot, 'workspace', 'fisher', 'config', 'external-activity.yml');
-const envPaths = [resolve(repoRoot, '.env'), resolve(repoRoot, 'workspace', 'fisher', 'external-activity-runtime', '.env')];
+const configPath = resolveSystemWorkspaceDir(repoRoot, 'config', 'external-activity.yml');
+const envPaths = [resolve(repoRoot, '.env'), resolveSystemWorkspaceDir(repoRoot, 'external-activity-runtime', '.env')];
 for (const path of envPaths) {
   if (!existsSync(path)) continue;
   for (const line of readFileSync(path, 'utf8').split('\n')) {

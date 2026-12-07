@@ -4,7 +4,7 @@ This repository implements the Markdown-first Agentic Team OS spec with a **port
 
 - Canonical shared artifacts: `content/`
 - Canonical personal artifacts: `workspace/{member}/`
-- Optional agent runtime: `workspace/fisher/`
+- Optional agent runtime: `workspace/system/`
 - Derived: `index/`
 - Optional local DB: `.hey/catalog.sqlite`
 - Single CLI: `./hey`

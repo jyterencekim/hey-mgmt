@@ -5,12 +5,12 @@ import { fetchGoogleDocSnapshot } from '../meeting-sync/google-docs.mjs';
 const config = {
   defaults: {
     timezone: 'Asia/Seoul',
-    default_owner: 'alice',
+    default_owner: 'lead',
   },
   members: {
-    alice: {
-      gmail_addresses: ['alice@example.com'],
-      notion_people: ['Alice', 'Alice Lee'],
+    lead: {
+      gmail_addresses: ['lead@example.com'],
+      notion_people: ['Lead', 'Lead Lee'],
     },
   },
 };
@@ -34,13 +34,13 @@ function docsFixture() {
         },
         {
           paragraph: {
-            elements: [{ textRun: { content: 'Attendees: Alice Lee, Partner X\n' } }],
+            elements: [{ textRun: { content: 'Attendees: Lead Lee, Partner X\n' } }],
             paragraphStyle: { namedStyleType: 'NORMAL_TEXT' },
           },
         },
         {
           paragraph: {
-            elements: [{ textRun: { content: 'Owner: Alice Lee\n' } }],
+            elements: [{ textRun: { content: 'Owner: Lead Lee\n' } }],
             paragraphStyle: { namedStyleType: 'NORMAL_TEXT' },
           },
         },
@@ -88,8 +88,8 @@ describe('meeting sync google docs', () => {
 
     assert.equal(snapshot.google_doc_id, 'doc_12345');
     assert.equal(snapshot.title, 'Core Platform Daily');
-    assert.equal(snapshot.owner, 'alice');
-    assert.deepEqual(snapshot.attendees, ['alice']);
+    assert.equal(snapshot.owner, 'lead');
+    assert.deepEqual(snapshot.attendees, ['lead']);
     assert.deepEqual(snapshot.external_attendees, ['Partner X']);
     assert.equal(snapshot.parse_status, 'ready');
     assert.match(snapshot.notes_md, /Bridge status reviewed/);

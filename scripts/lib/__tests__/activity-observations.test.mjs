@@ -28,17 +28,17 @@ const baseObs = {
   signature: 'sig-abc123',
   source: 'slack',
   title: 'Team standup notes',
-  actor: 'alice',
+  actor: 'lead',
   time: '09:00 KST',
   url: 'https://slack.example/msg-1',
   relevance: 'high',
-  reason: 'Mentions Fisher rollout',
+  reason: 'Mentions System rollout',
 };
 
 describe('observationFilePath', () => {
   it('returns correct path', () => {
     const filePath = observationFilePath(tmpRoot, '2026-04-08');
-    assert.equal(filePath, resolve(tmpRoot, 'workspace/fisher/observations/2026-04-08.md'));
+    assert.equal(filePath, resolve(tmpRoot, 'workspace/system/observations/2026-04-08.md'));
   });
 });
 
@@ -47,10 +47,10 @@ describe('writeObservation', () => {
     writeObservation(tmpRoot, baseObs);
     const filePath = observationFilePath(tmpRoot, baseObs.date);
     const raw = readFileSync(filePath, 'utf8');
-    assert.ok(raw.startsWith('# Fisher Observations — 2026-04-08\n'));
+    assert.ok(raw.startsWith('# System Observations — 2026-04-08\n'));
     assert.ok(raw.includes('<!-- obs:sig-abc123 tier:observed -->'));
     assert.ok(raw.includes('### [slack] Team standup notes'));
-    assert.ok(raw.includes('**Actor**: alice'));
+    assert.ok(raw.includes('**Actor**: lead'));
     assert.ok(raw.includes('**Relevance**: high'));
   });
 
@@ -96,7 +96,7 @@ describe('readObservations', () => {
     assert.equal(entry.tier, 'observed');
     assert.equal(entry.source, 'slack');
     assert.equal(entry.title, 'Team standup notes');
-    assert.equal(entry.actor, 'alice');
+    assert.equal(entry.actor, 'lead');
     assert.equal(entry.relevance, 'high');
   });
 

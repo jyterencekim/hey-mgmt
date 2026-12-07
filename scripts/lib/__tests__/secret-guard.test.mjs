@@ -93,13 +93,13 @@ describe('secret-guard', () => {
 
   it('scrubs secrets before writing inbox items or normalizing activity events', () => {
     const repo = resolve(sandboxDir, 'mgmt');
-    mkdirSync(resolve(repo, 'workspace', 'alice', 'inbox', 'open'), { recursive: true });
+    mkdirSync(resolve(repo, 'workspace', 'lead', 'inbox', 'open'), { recursive: true });
     const fakeSlack = `xoxb-1234567890-1234567890123-${'AbCdEfGhIjKlMnOpQrSt'}`;
     const fakeEvm = `0x${'f0e1d2c3'.repeat(8)}`;
 
     const { item, path } = captureInboxItem({
       repoRoot: repo,
-      workspace: 'alice',
+      workspace: 'lead',
       title: `Key check ${fakeSlack}`,
       body: `private_key=${fakeEvm}`,
     });
@@ -118,8 +118,8 @@ describe('secret-guard', () => {
       object_id: 'm1',
       object_title: `Msg with ${fakeSlack}`,
       object_url: 'https://slack.com/x',
-      actor: 'alice',
-      workspace_owner: 'alice',
+      actor: 'lead',
+      workspace_owner: 'lead',
       changed_at: '2026-12-07T01:00:00Z',
       native_change_id: 'c1',
       summary: `Summary with private_key=${fakeEvm}`,

@@ -6,6 +6,7 @@ import { join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeNode, makeEdge } from '../lib/model.mjs';
 import { isArtifactId } from '../lib/frontmatter.mjs';
+import { listSystemMemberNames } from '../../members.mjs';
 
 const require = createRequire(import.meta.url);
 const questionsUrl = new URL('../../questions.mjs', import.meta.url);
@@ -30,7 +31,6 @@ function loadLedgerHelpers() {
   }
 }
 
-const NON_HUMAN = new Set(['fisher', 'agent', 'team']);
 const SKILL_REF_RE = /(?:skills|\.claude\/skills|\.agents\/skills)\/([a-z0-9-]+)(?:\/SKILL\.md)?/;
 const ARTIFACT_ID_GLOBAL_RE = /\b(task|decision|meeting|playbook|note|initiative|goal)_[a-z0-9][a-z0-9-]{0,48}[a-z0-9]\b/g;
 const ASCII_KEY_RE = /^[a-z0-9][a-z0-9_.-]*[a-z0-9]$/i;
@@ -76,8 +76,9 @@ function discoverMembers(root, listHumanMembersWithWorkspaces) {
   }
   const ws = join(root, 'workspace');
   if (!existsSync(ws)) return [];
+  const nonHuman = listSystemMemberNames(root);
   return readdirSync(ws, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && !d.name.startsWith('.') && !NON_HUMAN.has(d.name))
+    .filter((d) => d.isDirectory() && !d.name.startsWith('.') && !nonHuman.has(d.name))
     .map((d) => d.name);
 }
 

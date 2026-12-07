@@ -1,5 +1,5 @@
 /**
- * Builds Slack Block Kit blocks for the Fisher twice-daily digest.
+ * Builds Slack Block Kit blocks for the twice-daily activity digest.
  *
  * Strategy:
  *   - Lead with a short, human-readable bulletin: the most important iteration
@@ -277,7 +277,7 @@ function buildPromotedGroupBlock({ key, items }) {
     text: { type: 'mrkdwn', text: lines.join('\n') },
     accessory: {
       type: 'button',
-      action_id: 'fisher_activity_revoke',
+      action_id: 'system_activity_revoke',
       text: { type: 'plain_text', text: isGroup ? `Revoke (${count})` : 'Revoke' },
       style: 'danger',
       value: encodeActionValue({
@@ -363,7 +363,7 @@ function buildObservedBlock(item) {
     text: { type: 'mrkdwn', text: lines.join('\n') },
     accessory: {
       type: 'button',
-      action_id: 'fisher_activity_delete_observation',
+      action_id: 'system_activity_delete_observation',
       text: { type: 'plain_text', text: 'Delete' },
       style: 'danger',
       value: encodeActionValue({

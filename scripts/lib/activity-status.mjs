@@ -5,7 +5,7 @@ import { loadMergedKnowledgeEntries } from './activity-state.mjs';
 import { formatDateInTz, resolveRepoTimezone } from './timezone.mjs';
 
 /**
- * Gather Fisher pipeline health data.
+ * Gather system activity pipeline health data.
  * Returns a structured status object.
  */
 export function gatherStatus(repoRoot, config) {
@@ -126,7 +126,7 @@ export function buildStatusBlocks(status) {
 
   blocks.push({
     type: 'header',
-    text: { type: 'plain_text', text: 'Fisher Status Report' },
+    text: { type: 'plain_text', text: 'System Activity Status Report' },
   });
 
   const sourceLines = [];

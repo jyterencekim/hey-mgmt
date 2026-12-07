@@ -113,12 +113,12 @@ describe('enrichReposVocab & resolveSituations', () => {
       const mgmtRoot = join(sandbox, 'team-mgmt');
       const siblingResearch = join(sandbox, 'onchain-analysis');
       const customAuditor = join(sandbox, 'custom', 'auditor-clone');
-      mkdirSync(join(mgmtRoot, 'workspace', 'alice'), { recursive: true });
+      mkdirSync(join(mgmtRoot, 'workspace', 'lead'), { recursive: true });
       mkdirSync(siblingResearch, { recursive: true });
       mkdirSync(customAuditor, { recursive: true });
 
       writeFileSync(
-        join(mgmtRoot, 'workspace', 'alice', 'repos.yml'),
+        join(mgmtRoot, 'workspace', 'lead', 'repos.yml'),
         `repos:\n  - name: data-auditor\n    path: ${customAuditor}\n`,
         'utf8'
       );
@@ -166,7 +166,7 @@ describe('enrichReposVocab & resolveSituations', () => {
         ],
       };
 
-      const enriched = enrichReposVocab(vocab, { repoRoot: mgmtRoot, member: 'alice' });
+      const enriched = enrichReposVocab(vocab, { repoRoot: mgmtRoot, member: 'lead' });
       const auditorRepo = enriched.repoByName.get('data-auditor');
       const researchRepo = enriched.repoByName.get('domain-research');
       assert.equal(auditorRepo.local_path, customAuditor);
@@ -176,7 +176,7 @@ describe('enrichReposVocab & resolveSituations', () => {
 
       const matches = resolveSituations(vocab, 'auditor yield strategy oa', {
         repoRoot: mgmtRoot,
-        member: 'alice',
+        member: 'lead',
       });
       assert.equal(matches.length, 1);
       assert.equal(matches[0].id, 'yield-research');

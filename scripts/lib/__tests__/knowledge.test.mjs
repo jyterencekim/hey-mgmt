@@ -8,7 +8,7 @@ const testRoot = resolve(tmpdir(), `knowledge-test-${Date.now()}`);
 
 function setupTestRepo() {
   mkdirSync(resolve(testRoot, 'content'), { recursive: true });
-  mkdirSync(resolve(testRoot, 'workspace/fisher/knowledge'), { recursive: true });
+  mkdirSync(resolve(testRoot, 'workspace/system/knowledge'), { recursive: true });
   mkdirSync(resolve(testRoot, 'index'), { recursive: true });
   // Minimal manifest for catalog-db
   writeFileSync(resolve(testRoot, 'index/manifest.jsonl'), '', 'utf8');
@@ -26,8 +26,8 @@ function makeEvent(overrides = {}) {
     object_type: 'slack-thread',
     object_title: '#team-internal: vault rebalancing 논의',
     object_url: 'https://slack.com/archives/C0AC9CBPPJS/p123456',
-    actor: 'Alice',
-    workspace_owner: 'alice',
+    actor: 'Lead',
+    workspace_owner: 'lead',
     summary: 'Team discussed vault rebalancing thresholds for custom strategy',
     changed_at: '2026-04-08T09:30:00.000Z',
     kst_date: '2026-04-08',
@@ -50,13 +50,13 @@ describe('knowledge entry writer', () => {
     });
     appendKnowledgeEntry(testRoot, entry);
 
-    const filePath = resolve(testRoot, 'workspace/fisher/knowledge/2026-04.jsonl');
+    const filePath = resolve(testRoot, 'workspace/system/knowledge/2026-04.jsonl');
     assert.ok(existsSync(filePath), 'monthly JSONL file should exist');
     const parsed = JSON.parse(readFileSync(filePath, 'utf8').trim());
     assert.equal(parsed.source, 'slack');
     assert.equal(parsed.classification, 'skip');
     assert.equal(parsed.status, 'indexed');
-    assert.equal(parsed.workspace_owner, 'alice');
+    assert.equal(parsed.workspace_owner, 'lead');
   });
 
   it('computes relevance_score for skip', async () => {
@@ -111,7 +111,7 @@ describe('knowledge entry writer', () => {
     });
     assert.equal(entry, null);
     assert.equal(appendKnowledgeEntry(testRoot, entry), null);
-    assert.equal(existsSync(resolve(testRoot, 'workspace/fisher/knowledge/unknown.jsonl')), false);
+    assert.equal(existsSync(resolve(testRoot, 'workspace/system/knowledge/unknown.jsonl')), false);
   });
 
   it('excludes GitHub commit records from the knowledge base', async () => {
@@ -133,9 +133,9 @@ describe('knowledge entry writer', () => {
     });
 
     assert.equal(appendKnowledgeEntry(testRoot, entry), null);
-    assert.equal(existsSync(resolve(testRoot, 'workspace/fisher/knowledge/2026-04.jsonl')), false);
+    assert.equal(existsSync(resolve(testRoot, 'workspace/system/knowledge/2026-04.jsonl')), false);
 
-    writeFileSync(resolve(testRoot, 'workspace/fisher/knowledge/2026-04.jsonl'), JSON.stringify(entry) + '\n', 'utf8');
+    writeFileSync(resolve(testRoot, 'workspace/system/knowledge/2026-04.jsonl'), JSON.stringify(entry) + '\n', 'utf8');
     assert.deepEqual(loadMergedKnowledgeEntries(testRoot), []);
   });
 
@@ -158,7 +158,7 @@ describe('knowledge entry writer', () => {
     appendKnowledgeEntry(testRoot, first);
     appendKnowledgeEntry(testRoot, second);
 
-    const filePath = resolve(testRoot, 'workspace/fisher/knowledge/2026-04.jsonl');
+    const filePath = resolve(testRoot, 'workspace/system/knowledge/2026-04.jsonl');
     const rows = readFileSync(filePath, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
     assert.equal(rows.length, 2, 'physical writes should remain append-only to reduce git conflicts');
 
@@ -173,18 +173,18 @@ describe('knowledge entry writer', () => {
     const first = {
       id: 'kn_one', source: 'slack', object_id: 'obj1', object_type: 'slack-message',
       title: 'One', summary: 'One', url: 'https://example.com/1',
-      actors: [], workspace_owner: 'alice', date: '2026-04-08',
+      actors: [], workspace_owner: 'lead', date: '2026-04-08',
       changed_at: '2026-04-08T09:00:00Z', topics: [], classification: 'match',
       status: 'pending', linked_artifact: null, relevance_score: 0.5, signature: 'sig_status_all',
     };
     const second = { ...first, id: 'kn_two', date: '2026-05-01' };
-    writeFileSync(resolve(testRoot, 'workspace/fisher/knowledge/2026-04.jsonl'), JSON.stringify(first) + '\n', 'utf8');
-    writeFileSync(resolve(testRoot, 'workspace/fisher/knowledge/2026-05.jsonl'), JSON.stringify(second) + '\n', 'utf8');
+    writeFileSync(resolve(testRoot, 'workspace/system/knowledge/2026-04.jsonl'), JSON.stringify(first) + '\n', 'utf8');
+    writeFileSync(resolve(testRoot, 'workspace/system/knowledge/2026-05.jsonl'), JSON.stringify(second) + '\n', 'utf8');
 
     const changed = updateKnowledgeEntryStatus(testRoot, 'sig_status_all', 'linked', 'task_oracle-fallback');
     assert.equal(changed, true);
     const physicalRows = ['2026-04.jsonl', '2026-05.jsonl']
-      .flatMap((file) => readFileSync(resolve(testRoot, 'workspace/fisher/knowledge', file), 'utf8').trim().split('\n').filter(Boolean));
+      .flatMap((file) => readFileSync(resolve(testRoot, 'workspace/system/knowledge', file), 'utf8').trim().split('\n').filter(Boolean));
     assert.equal(physicalRows.length, 3);
 
     const [merged] = loadMergedKnowledgeEntries(testRoot);
@@ -215,7 +215,7 @@ describe('knowledge entry writer', () => {
     assert.equal(result.read, 2);
     assert.equal(result.written, 1);
 
-    const rows = readFileSync(resolve(testRoot, 'workspace/fisher/knowledge/2026-04.jsonl'), 'utf8')
+    const rows = readFileSync(resolve(testRoot, 'workspace/system/knowledge/2026-04.jsonl'), 'utf8')
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line));
@@ -312,11 +312,11 @@ describe('knowledge table in catalog SQLite', () => {
 
   it('populates knowledge table from JSONL', async () => {
     const { buildCatalogDatabase, queryCatalog } = await import('../catalog-db.mjs');
-    const knowledgePath = resolve(testRoot, 'workspace/fisher/knowledge/2026-04.jsonl');
+    const knowledgePath = resolve(testRoot, 'workspace/system/knowledge/2026-04.jsonl');
     writeFileSync(knowledgePath, JSON.stringify({
       id: 'kn_test1', source: 'slack', object_id: 'obj1', object_type: 'slack-message',
       title: 'Test entry', summary: 'Test summary', url: 'https://example.com',
-      actors: ['Alice'], workspace_owner: 'alice', date: '2026-04-08',
+      actors: ['Lead'], workspace_owner: 'lead', date: '2026-04-08',
       changed_at: '2026-04-08T09:00:00Z', topics: [], classification: 'skip',
       status: 'indexed', linked_artifact: null, agent_reason: 'test',
       relevance_score: 0.5, signature: 'sig_001',
@@ -326,15 +326,15 @@ describe('knowledge table in catalog SQLite', () => {
     const rows = queryCatalog({ repoRoot: testRoot, sql: 'SELECT * FROM knowledge' });
     assert.equal(rows.length, 1);
     assert.equal(rows[0].id, 'kn_test1');
-    assert.equal(rows[0].workspace_owner, 'alice');
+    assert.equal(rows[0].workspace_owner, 'lead');
   });
 
   it('skips malformed JSONL lines', async () => {
     const { buildCatalogDatabase, queryCatalog } = await import('../catalog-db.mjs');
-    const knowledgePath = resolve(testRoot, 'workspace/fisher/knowledge/2026-04.jsonl');
+    const knowledgePath = resolve(testRoot, 'workspace/system/knowledge/2026-04.jsonl');
     const validLine = JSON.stringify({
       id: 'kn_test2', source: 'slack', object_id: 'obj2', object_type: 'slack-message',
-      title: 'Valid', summary: 'Valid', url: '', actors: [], workspace_owner: 'alice',
+      title: 'Valid', summary: 'Valid', url: '', actors: [], workspace_owner: 'lead',
       date: '2026-04-08', changed_at: '2026-04-08T09:00:00Z', topics: [],
       classification: 'skip', status: 'indexed', relevance_score: 0.5, signature: 'sig_002',
     });
@@ -347,7 +347,7 @@ describe('knowledge table in catalog SQLite', () => {
 
   it('handles missing knowledge directory gracefully', async () => {
     const { buildCatalogDatabase, queryCatalog } = await import('../catalog-db.mjs');
-    rmSync(resolve(testRoot, 'workspace/fisher/knowledge'), { recursive: true, force: true });
+    rmSync(resolve(testRoot, 'workspace/system/knowledge'), { recursive: true, force: true });
     buildCatalogDatabase(testRoot);
     const rows = queryCatalog({ repoRoot: testRoot, sql: 'SELECT * FROM knowledge' });
     assert.equal(rows.length, 0);
@@ -355,10 +355,10 @@ describe('knowledge table in catalog SQLite', () => {
 
   it('deduplicates by signature', async () => {
     const { buildCatalogDatabase, queryCatalog } = await import('../catalog-db.mjs');
-    const knowledgePath = resolve(testRoot, 'workspace/fisher/knowledge/2026-04.jsonl');
+    const knowledgePath = resolve(testRoot, 'workspace/system/knowledge/2026-04.jsonl');
     const entry = {
       id: 'kn_dup1', source: 'slack', object_id: 'obj3', object_type: 'slack-message',
-      title: 'First', summary: 'First', url: '', actors: [], workspace_owner: 'alice',
+      title: 'First', summary: 'First', url: '', actors: [], workspace_owner: 'lead',
       date: '2026-04-08', changed_at: '2026-04-08T09:00:00Z', topics: [],
       classification: 'skip', status: 'indexed', relevance_score: 0.5, signature: 'sig_dup',
     };
@@ -373,11 +373,11 @@ describe('knowledge table in catalog SQLite', () => {
 
   it('detects a stale catalog when knowledge JSONL is newer than SQLite', async () => {
     const { buildCatalogDatabase, catalogDbNeedsBuild } = await import('../catalog-db.mjs');
-    const knowledgePath = resolve(testRoot, 'workspace/fisher/knowledge/2026-04.jsonl');
+    const knowledgePath = resolve(testRoot, 'workspace/system/knowledge/2026-04.jsonl');
     writeFileSync(knowledgePath, JSON.stringify({
       id: 'kn_stale', source: 'slack', object_id: 'obj4', object_type: 'slack-message',
       title: 'Stale check', summary: 'Initial', url: 'https://example.com',
-      actors: [], workspace_owner: 'alice', date: '2026-04-08',
+      actors: [], workspace_owner: 'lead', date: '2026-04-08',
       changed_at: '2026-04-08T09:00:00Z', topics: [], classification: 'skip',
       status: 'indexed', relevance_score: 0.5, signature: 'sig_stale',
     }) + '\n', 'utf8');

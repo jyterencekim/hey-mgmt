@@ -2,11 +2,11 @@
 id: playbook_deploy
 type: playbook
 title: Deploy
-owner: alice
+owner: lead
 updated_at: 2026-09-03
 sources:
   - kind: doc
-    ref: "workspace/alice/memory/feedback_push_hazard.md"
+    ref: "workspace/lead/memory/feedback_push_hazard.md"
     title: original pitfall
 x_procedure_graph:
   schema: procedural-graph/v0
@@ -16,5 +16,5 @@ x_procedure_graph:
     - {id: end, kind: end}
   edges:
     - {src: start, rel: LEADS_TO, dst: push, guidance: push it}
-    - {src: push, rel: LEADS_TO, dst: end, guidance: done, evidence: ["mem:alice/feedback_push_hazard"]}
+    - {src: push, rel: LEADS_TO, dst: end, guidance: done, evidence: ["mem:lead/feedback_push_hazard"]}
 ---

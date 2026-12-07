@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { assertKnownMember, listMemberEntries } from './members.mjs';
+import { assertKnownMember, isSystemMember, listMemberEntries, listSystemMemberNames } from './members.mjs';
 import { parseEnvFile } from './desk-setup.mjs';
 import { generateUlid, scaffoldArtifact } from './scaffold.mjs';
 import { parseArtifact, writeArtifact } from './content-io.mjs';
@@ -22,7 +22,6 @@ export const QUESTION_STATUSES = ['open', 'answered', 'promoted', 'archived'];
 export const QUESTION_SOURCES = ['agent-passive', 'cli', 'ritual', 'board'];
 
 const EVENT_FILE_RE = /^events-(\d{4}-\d{2})\.jsonl$/;
-const NON_HUMAN_MEMBERS = new Set(['fisher', 'agent', 'team']);
 const DEDUP_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export function resolveTimeZone(repoRoot = null) {
@@ -61,7 +60,7 @@ export function resolveInternalHumanMembers(repoRoot) {
   return listMemberEntries(repoRoot)
     .filter((entry) => {
       const name = String(entry?.name ?? '').trim();
-      if (!name || NON_HUMAN_MEMBERS.has(name)) return false;
+      if (!name || isSystemMember(repoRoot, name)) return false;
       const role = String(entry?.role ?? '').trim().toLowerCase();
       if (role.startsWith('external')) return false;
       return true;
@@ -126,7 +125,7 @@ export function hasPromptPrivacyOptIn(repoRoot, member) {
 
 export function assertQuestionCaptureAllowed(repoRoot, member, { consent = false } = {}) {
   assertKnownMember(repoRoot, member);
-  if (NON_HUMAN_MEMBERS.has(member)) {
+  if (isSystemMember(repoRoot, member)) {
     throw new Error(`Cannot record human questions for non-human member '${member}'.`);
   }
   if (hasPromptPrivacyOptIn(repoRoot, member) && !consent) {
@@ -273,10 +272,11 @@ export function listHumanMembersWithWorkspaces(repoRoot) {
   const fromVocab = resolveInternalHumanMembers(repoRoot);
   const wsRoot = resolve(repoRoot, 'workspace');
   if (!existsSync(wsRoot)) return fromVocab;
+  const systemNames = listSystemMemberNames(repoRoot);
   const wsDirs = new Set(
     readdirSync(wsRoot)
       .filter((entry) => !entry.startsWith('.') && statSync(resolve(wsRoot, entry)).isDirectory())
-      .filter((name) => !NON_HUMAN_MEMBERS.has(name))
+      .filter((name) => !systemNames.has(name))
   );
   const merged = new Set([...fromVocab.filter((n) => wsDirs.has(n)), ...wsDirs]);
   return [...merged].sort();

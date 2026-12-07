@@ -12,12 +12,12 @@ const DEFAULT_CONFIG = {
   },
   approval: {
     delivery: 'owner_dm',
-    artifact_owner_fallback: 'alice',
+    artifact_owner_fallback: 'lead',
     pr_strategy: 'per_change',
   },
   logging: {
     workspace_routing: 'actor',
-    fallback_workspace: 'alice',
+    fallback_workspace: 'lead',
     coalescing_key: ['source', 'object_id', 'kst_date'],
   },
   matching: {

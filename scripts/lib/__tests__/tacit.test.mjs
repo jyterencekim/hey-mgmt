@@ -20,23 +20,23 @@ function makeFixtureRepo() {
   const root = mkdtempSync(join(tmpdir(), 'hey-tacit-test-'));
   mkdirSync(join(root, 'content', 'vocab'), { recursive: true });
   mkdirSync(join(root, 'content', 'decisions'), { recursive: true });
-  mkdirSync(join(root, 'workspace', 'bob'), { recursive: true });
-  mkdirSync(join(root, 'workspace', 'alice'), { recursive: true });
+  mkdirSync(join(root, 'workspace', 'member'), { recursive: true });
+  mkdirSync(join(root, 'workspace', 'lead'), { recursive: true });
   mkdirSync(join(root, 'workspace', 'charlie'), { recursive: true });
 
   writeFileSync(
     join(root, 'content', 'vocab', 'members.yml'),
     [
       'members:',
-      '  - name: bob',
+      '  - name: member',
       '    role: engineer',
-      '  - name: alice',
+      '  - name: lead',
       '    role: lead',
       '  - name: charlie',
       '    role: engineer',
       '  - name: advisor',
       '    role: external-advisor',
-      '  - name: fisher',
+      '  - name: system',
       '    role: agent-runtime',
       '  - name: team',
       '    role: shared',
@@ -63,7 +63,7 @@ describe('tacit feedback loop ledger', () => {
     const root = makeFixtureRepo();
     try {
       const first = captureTacit(root, {
-        member: 'bob',
+        member: 'member',
         kind: 'taste',
         layer: 'personal',
         pattern: 'Ban "is A, not B" contrast clichés in copy',
@@ -83,7 +83,7 @@ describe('tacit feedback loop ledger', () => {
           JSON.stringify({
             schema: 'mgmt.tacit.event.v1',
             event_id: 'ev_legacy_01',
-            member: 'bob',
+            member: 'member',
             ts: '2026-12-01T01:05:00Z',
             id: 't_legacy_01',
             op: 'capture',
@@ -95,10 +95,10 @@ describe('tacit feedback loop ledger', () => {
           '\n',
         'utf8'
       );
-      assert.equal(loadTacitEvents(root, 'bob').length, 2);
+      assert.equal(loadTacitEvents(root, 'member').length, 2);
 
       const dup = captureTacit(root, {
-        member: 'bob',
+        member: 'member',
         kind: 'taste',
         pattern: 'ban "is A, not B" contrast clichés in copy',
         evidence: 'Duplicate same day',
@@ -108,7 +108,7 @@ describe('tacit feedback loop ledger', () => {
       assert.equal(dup.item.occurrences, 1);
 
       const second = captureTacit(root, {
-        member: 'bob',
+        member: 'member',
         kind: 'taste',
         pattern: 'Ban "is A, not B" contrast clichés in copy',
         evidence: 'Docs rewrite session',
@@ -128,7 +128,7 @@ describe('tacit feedback loop ledger', () => {
     const root = makeFixtureRepo();
     try {
       const high = captureTacit(root, {
-        member: 'bob',
+        member: 'member',
         kind: 'instruction',
         severity: 'high',
         pattern: 'Never leak internal approval files to public docs',
@@ -167,7 +167,7 @@ describe('tacit feedback loop ledger', () => {
     const root = makeFixtureRepo();
     try {
       const cap = captureTacit(root, {
-        member: 'bob',
+        member: 'member',
         kind: 'standard',
         severity: 'high',
         pattern: 'Pin right-most APY column across sibling tables',
@@ -177,7 +177,7 @@ describe('tacit feedback loop ledger', () => {
 
       const prom = promoteTacit(root, {
         id: cap.item.id,
-        member: 'bob',
+        member: 'member',
         layer: 'know-how',
         targetRef: '.claude/skills/ui-craft/SKILL.md',
         note: 'Shared table craft skill',
@@ -188,7 +188,7 @@ describe('tacit feedback loop ledger', () => {
 
       // Re-violation after promotion increments drift_count
       const drifted = captureTacit(root, {
-        member: 'bob',
+        member: 'member',
         pattern: 'Pin right-most APY column across sibling tables',
         evidence: 'Still used justify-between in Borrow table',
         drift: true,
@@ -198,8 +198,8 @@ describe('tacit feedback loop ledger', () => {
 
       const ev = evaluateTacit(root, {
         id: cap.item.id,
-        member: 'bob',
-        evaluator: 'alice',
+        member: 'member',
+        evaluator: 'lead',
         verdict: 'adopt',
         note: 'Matches product clarity goals',
         ts: '2026-12-02T01:00:00Z',
@@ -209,7 +209,7 @@ describe('tacit feedback loop ledger', () => {
 
       // Team-standard promotion with scaffoldDecision uses area: Team
       const cap2 = captureTacit(root, {
-        member: 'bob',
+        member: 'member',
         kind: 'instruction',
         severity: 'high',
         pattern: 'Run doc-sync-gate after schema or infra changes',
@@ -218,7 +218,7 @@ describe('tacit feedback loop ledger', () => {
       });
       const prom2 = promoteTacit(root, {
         id: cap2.item.id,
-        member: 'bob',
+        member: 'member',
         layer: 'team-standard',
         scaffoldDecision: true,
         ts: '2026-12-02T02:00:00Z',
@@ -235,9 +235,9 @@ describe('tacit feedback loop ledger', () => {
       assert.equal(weekly.counts.drift_alerts, 1);
       assert.match(formatWeeklyTacitText(weekly), /Drift alerts/);
 
-      const arch = archiveTacit(root, { id: cap2.item.id, member: 'bob', note: 'Merged into ADR' });
+      const arch = archiveTacit(root, { id: cap2.item.id, member: 'member', note: 'Merged into ADR' });
       assert.equal(arch.item.status, 'archived');
-      assert.equal(listTacit(root, { member: 'bob' }).length, 1);
+      assert.equal(listTacit(root, { member: 'member' }).length, 1);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -250,7 +250,7 @@ describe('tacit feedback loop ledger', () => {
     try {
       // Seed a promoted item with deterministic-guard and watch_terms
       const cap = captureTacit(root, {
-        member: 'bob',
+        member: 'member',
         kind: 'standard',
         severity: 'high',
         pattern: 'Keep skill description under 25 words',
@@ -259,7 +259,7 @@ describe('tacit feedback loop ledger', () => {
       });
       const prom = promoteTacit(root, {
         id: cap.item.id,
-        member: 'bob',
+        member: 'member',
         layer: 'team-standard',
         graduation: 'deterministic-guard',
         targetRef: 'scripts/lib/tacit.mjs#validateSkillsRegistry',
@@ -313,7 +313,7 @@ describe('tacit feedback loop ledger', () => {
       );
 
       const mined = mineLocalTranscripts(root, {
-        member: 'bob',
+        member: 'member',
         since: '2026-11-30',
         antigravityRoot: agyRoot,
         claudeRoot,
@@ -336,7 +336,7 @@ describe('tacit feedback loop ledger', () => {
       mkdirSync(join(root, '.claude'), { recursive: true });
       writeFileSync(
         join(root, 'skills', 'good-skill', 'SKILL.md'),
-        '---\nname: good-skill\ndescription: Short valid description.\nowner: bob\napplies_to: [hey-mgmt, tests]\n---\n',
+        '---\nname: good-skill\ndescription: Short valid description.\nowner: member\napplies_to: [hey-mgmt, tests]\n---\n',
         'utf8'
       );
       symlinkSync('../../skills/good-skill', join(root, '.agents', 'skills', 'good-skill'));
@@ -344,7 +344,7 @@ describe('tacit feedback loop ledger', () => {
       mkdirSync(join(root, 'skills', 'bad-skill'), { recursive: true });
       writeFileSync(
         join(root, 'skills', 'bad-skill', 'SKILL.md'),
-        `---\nname: wrong-name\ndescription: ${Array(27).fill('word').join(' ')}\nowner: bob\napplies_to: [a, b, c, d, e, f, g, h, i, j, k, l, m]\n---\n`,
+        `---\nname: wrong-name\ndescription: ${Array(27).fill('word').join(' ')}\nowner: member\napplies_to: [a, b, c, d, e, f, g, h, i, j, k, l, m]\n---\n`,
         'utf8'
       );
 

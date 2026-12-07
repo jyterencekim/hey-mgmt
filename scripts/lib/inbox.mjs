@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, existsSync } from 'node:fs';
 import { basename, resolve, dirname } from 'node:path';
 import { parse as parseYaml } from 'yaml';
+import { resolveMemberAlias, resolveSystemMember } from './members.mjs';
 import { generateUlid, scaffoldArtifact } from './scaffold.mjs';
 import { parseArtifact, readArtifactsWithErrors, writeArtifact } from './content-io.mjs';
 import { redactSecretsInText } from './secret-guard.mjs';
@@ -158,6 +159,7 @@ function annotateLinkedTask(item, taskLookup) {
 }
 
 export function captureInboxItem({ repoRoot, workspace, title, body, source = null, kind = 'self', metadata = {} }) {
+  const resolvedWorkspace = resolveMemberAlias(repoRoot, workspace);
   const id = `inbox_${generateUlid().toLowerCase()}`;
   const redactedRules = new Set();
   const cleanTitle = redactSecretsInText(title);
@@ -181,7 +183,7 @@ export function captureInboxItem({ repoRoot, workspace, title, body, source = nu
 
   const item = {
     id,
-    workspace,
+    workspace: resolvedWorkspace,
     title: cleanTitle.text,
     body: cleanBody.text,
     source,
@@ -192,35 +194,37 @@ export function captureInboxItem({ repoRoot, workspace, title, body, source = nu
     metadata: cleanMeta,
   };
 
-  const path = inboxPath(repoRoot, workspace, id, 'open');
+  const path = inboxPath(repoRoot, resolvedWorkspace, id, 'open');
   writeItem(path, item);
   return { item, path };
 }
 
 export function sendInboxItem({ repoRoot, from, to, title, body = '', taskRef = null, metadata = {} }) {
-  if (to === '@all') {
-    return broadcastInboxItem({ repoRoot, from, title, body, taskRef, metadata });
+  const resolvedFrom = resolveMemberAlias(repoRoot, from);
+  const resolvedTo = resolveMemberAlias(repoRoot, to);
+  if (resolvedTo === '@all') {
+    return broadcastInboxItem({ repoRoot, from: resolvedFrom, title, body, taskRef, metadata });
   }
 
   const members = loadMemberNames(repoRoot);
-  if (!members.includes(to)) {
+  if (!members.includes(resolvedTo)) {
     throw new Error(`Unknown member: "${to}". Valid members: ${members.join(', ')}`);
   }
-  const workspaceDir = resolve(repoRoot, 'workspace', to);
+  const workspaceDir = resolve(repoRoot, 'workspace', resolvedTo);
   if (!existsSync(workspaceDir)) {
-    throw new Error(`Member "${to}" has no workspace directory. Cannot deliver inbox item.`);
+    throw new Error(`Member "${resolvedTo}" has no workspace directory. Cannot deliver inbox item.`);
   }
 
   return captureInboxItem({
     repoRoot,
-    workspace: to,
+    workspace: resolvedTo,
     title,
     body,
-    source: `member:${from}`,
+    source: `member:${resolvedFrom}`,
     kind: 'member-send',
     metadata: {
       ...metadata,
-      x_from: from,
+      x_from: resolvedFrom,
       x_sent_at: new Date().toISOString(),
       ...(taskRef ? { x_task_ref: taskRef } : {}),
     },
@@ -228,12 +232,13 @@ export function sendInboxItem({ repoRoot, from, to, title, body = '', taskRef = 
 }
 
 export function broadcastInboxItem({ repoRoot, from, title, body = '', taskRef = null, metadata = {} }) {
+  const resolvedFrom = resolveMemberAlias(repoRoot, from);
   const members = loadMemberNames(repoRoot);
   const broadcastId = generateUlid().toLowerCase();
   const results = [];
 
   for (const member of members) {
-    if (member === from) continue;
+    if (member === resolvedFrom) continue;
     const workspaceDir = resolve(repoRoot, 'workspace', member);
     if (!existsSync(workspaceDir)) continue;
 
@@ -242,11 +247,11 @@ export function broadcastInboxItem({ repoRoot, from, title, body = '', taskRef =
       workspace: member,
       title,
       body,
-      source: `member:${from}`,
+      source: `member:${resolvedFrom}`,
       kind: 'broadcast',
       metadata: {
         ...metadata,
-        x_from: from,
+        x_from: resolvedFrom,
         x_sent_at: new Date().toISOString(),
         x_broadcast_id: broadcastId,
         ...(taskRef ? { x_task_ref: taskRef } : {}),
@@ -259,7 +264,8 @@ export function broadcastInboxItem({ repoRoot, from, title, body = '', taskRef =
 }
 
 export function replyToInboxItem({ repoRoot, workspace, itemId, body, title = null }) {
-  const { item } = getInboxItemRecord({ repoRoot, workspace, itemId });
+  const resolvedWorkspace = resolveMemberAlias(repoRoot, workspace);
+  const { item } = getInboxItemRecord({ repoRoot, workspace: resolvedWorkspace, itemId });
   const recipient =
     (item.metadata && typeof item.metadata.x_from === 'string' && item.metadata.x_from) ||
     (typeof item.source === 'string' && item.source.startsWith('member:')
@@ -271,7 +277,7 @@ export function replyToInboxItem({ repoRoot, workspace, itemId, body, title = nu
   const replyTitle = title && title.trim() ? title : `Re: ${item.title}`;
   const sent = sendInboxItem({
     repoRoot,
-    from: workspace,
+    from: resolvedWorkspace,
     to: recipient,
     title: replyTitle,
     body,
@@ -283,7 +289,7 @@ export function replyToInboxItem({ repoRoot, workspace, itemId, body, title = nu
     try {
       acknowledgeInboxItem({
         repoRoot,
-        workspace,
+        workspace: resolvedWorkspace,
         itemId,
         context: { command: 'inbox reply', note: `Replied to ${recipient}` },
       });
@@ -296,7 +302,8 @@ export function replyToInboxItem({ repoRoot, workspace, itemId, body, title = nu
 }
 
 export function acknowledgeInboxItem({ repoRoot, workspace, itemId, context = {} }) {
-  const { path, item } = getInboxItemRecord({ repoRoot, workspace, itemId });
+  const resolvedWorkspace = resolveMemberAlias(repoRoot, workspace);
+  const { path, item } = getInboxItemRecord({ repoRoot, workspace: resolvedWorkspace, itemId });
   const cleanContext = { ...context };
   if (typeof cleanContext.note === 'string') {
     cleanContext.note = redactSecretsInText(cleanContext.note).text;
@@ -305,7 +312,7 @@ export function acknowledgeInboxItem({ repoRoot, workspace, itemId, context = {}
     // Idempotent: item already acknowledged (e.g. moved to read/ on board view).
     // Refresh ack metadata so a re-ack with a new note still records the note.
     item.acknowledged_at = new Date().toISOString();
-    item.acknowledged_by = workspace;
+    item.acknowledged_by = resolvedWorkspace;
     item.acknowledged_via = {
       command: cleanContext.command ?? 'inbox ack',
       ...(cleanContext.note ? { note: cleanContext.note } : {}),
@@ -320,14 +327,14 @@ export function acknowledgeInboxItem({ repoRoot, workspace, itemId, context = {}
   }
   item.status = 'read';
   item.acknowledged_at = new Date().toISOString();
-  item.acknowledged_by = workspace;
+  item.acknowledged_by = resolvedWorkspace;
   item.acknowledged_via = {
     command: cleanContext.command ?? 'inbox ack',
     ...(cleanContext.note ? { note: cleanContext.note } : {}),
     ...cleanContext,
   };
   item.updated_at = new Date().toISOString();
-  const targetPath = moveInboxItem({ repoRoot, workspace, item, fromPath: path, toStatus: item.status });
+  const targetPath = moveInboxItem({ repoRoot, workspace: resolvedWorkspace, item, fromPath: path, toStatus: item.status });
   writeItem(targetPath, item);
   return item;
 }
@@ -341,6 +348,7 @@ export function listInboxItems({
   includeRead = false,
   includeTaskStatus = true,
 }) {
+  const resolvedWorkspace = resolveMemberAlias(repoRoot, workspace);
   if (status) {
     assertInboxStatus(status);
   }
@@ -351,7 +359,7 @@ export function listInboxItems({
       ? INBOX_STATUSES
       : ['open'];
 
-  const items = collectInboxPaths({ repoRoot, workspace, statuses })
+  const items = collectInboxPaths({ repoRoot, workspace: resolvedWorkspace, statuses })
     .map((path) => readItem(path))
     .filter((item) => statuses.includes(item.status))
     .sort((a, b) => (b.captured_at || '').localeCompare(a.captured_at || ''));
@@ -365,7 +373,8 @@ export function listInboxItems({
 }
 
 export function getInboxItem({ repoRoot, workspace, itemId }) {
-  return getInboxItemRecord({ repoRoot, workspace, itemId }).item;
+  const resolvedWorkspace = resolveMemberAlias(repoRoot, workspace);
+  return getInboxItemRecord({ repoRoot, workspace: resolvedWorkspace, itemId }).item;
 }
 
 function artifactRoot(repoRoot, workspace = null) {
@@ -403,11 +412,13 @@ export function promoteInboxItem({
   extraFields = {},
   targetWorkspace = null,
 }) {
+  const resolvedWorkspace = resolveMemberAlias(repoRoot, workspace);
+  const resolvedTargetWorkspace = targetWorkspace ? resolveMemberAlias(repoRoot, targetWorkspace) : null;
   const cleanType = String(type ?? '').trim().toLowerCase();
   if (cleanType === 'goal') {
     throw new Error('Cannot promote an inbox item to goal (goals are human-set only).');
   }
-  const { path: itemPath, item } = getInboxItemRecord({ repoRoot, workspace, itemId });
+  const { path: itemPath, item } = getInboxItemRecord({ repoRoot, workspace: resolvedWorkspace, itemId });
   assertInboxActionable(item, 'promote');
 
   const resolvedTitle = title ?? item.title;
@@ -415,20 +426,25 @@ export function promoteInboxItem({
     throw new Error(`Cannot promote inbox item ${itemId}: no title provided and item has no title`);
   }
 
+  const normalizedExtra = {
+    ...extraFields,
+    ...(extraFields.owner ? { owner: resolveMemberAlias(repoRoot, extraFields.owner) } : {}),
+  };
+
   const scaffolded = scaffoldArtifact({
     repoRoot,
     type,
     title: resolvedTitle,
-    extraFields,
-    workspace: targetWorkspace ?? undefined,
+    extraFields: normalizedExtra,
+    workspace: resolvedTargetWorkspace ?? undefined,
   });
-  const root = artifactRoot(repoRoot, targetWorkspace);
+  const root = artifactRoot(repoRoot, resolvedTargetWorkspace);
   const artifact = parseArtifact(scaffolded.path, root);
   const frontmatter = {
     ...artifact.frontmatter,
-    ...extraFields,
+    ...normalizedExtra,
     x_inbox_item_id: item.id,
-    x_inbox_workspace: workspace,
+    x_inbox_workspace: resolvedWorkspace,
     x_inbox_kind: item.kind ?? 'self',
     ...(item.source ? { x_inbox_source: item.source } : {}),
   };
@@ -442,11 +458,11 @@ export function promoteInboxItem({
       id: artifact.id,
       path: scaffolded.relativePath,
       type,
-      ...(targetWorkspace ? { workspace: targetWorkspace } : {}),
+      ...(resolvedTargetWorkspace ? { workspace: resolvedTargetWorkspace } : {}),
     },
     updated_at: new Date().toISOString(),
   };
-  const targetPath = moveInboxItem({ repoRoot, workspace, item: updatedItem, fromPath: itemPath, toStatus: updatedItem.status });
+  const targetPath = moveInboxItem({ repoRoot, workspace: resolvedWorkspace, item: updatedItem, fromPath: itemPath, toStatus: updatedItem.status });
   writeItem(targetPath, updatedItem);
 
   return {
@@ -460,7 +476,8 @@ export function promoteInboxItem({
 }
 
 export function discardInboxItem({ repoRoot, workspace, itemId, reason = null }) {
-  const { path: itemPath, item } = getInboxItemRecord({ repoRoot, workspace, itemId });
+  const resolvedWorkspace = resolveMemberAlias(repoRoot, workspace);
+  const { path: itemPath, item } = getInboxItemRecord({ repoRoot, workspace: resolvedWorkspace, itemId });
   assertInboxActionable(item, 'discard');
 
   const updatedItem = {
@@ -470,7 +487,7 @@ export function discardInboxItem({ repoRoot, workspace, itemId, reason = null })
     updated_at: new Date().toISOString(),
     ...(reason ? { discard_reason: reason } : {}),
   };
-  const targetPath = moveInboxItem({ repoRoot, workspace, item: updatedItem, fromPath: itemPath, toStatus: updatedItem.status });
+  const targetPath = moveInboxItem({ repoRoot, workspace: resolvedWorkspace, item: updatedItem, fromPath: itemPath, toStatus: updatedItem.status });
   writeItem(targetPath, updatedItem);
   return updatedItem;
 }
@@ -480,7 +497,7 @@ export const VALID_GAP_KINDS = ['stale-doc', 'missing-rule', 'schema-drift', 'sk
 export function flagKnowledgeGap({
   repoRoot,
   from,
-  to = 'fisher',
+  to = 'curator',
   title,
   kind,
   target,
@@ -516,9 +533,15 @@ export function flagKnowledgeGap({
     summaryLines.push('', '## Suggested Update', cleanSuggested);
   }
 
+  const systemMember = resolveSystemMember(repoRoot);
+  let resolvedTo = resolveMemberAlias(repoRoot, to);
+  if (to === 'curator' && resolvedTo === 'curator' && !loadMemberNames(repoRoot).includes('curator')) {
+    resolvedTo = systemMember;
+  }
+  const isSystemCurator = resolvedTo === systemMember || resolvedTo === 'system';
   const formattedTitle = cleanTitle.startsWith('[Gap:') ? cleanTitle : `[Gap:${kind}] ${cleanTitle}`;
   const metadata = {
-    ...(to === 'fisher' ? { x_fisher_command: 'curate-knowledge' } : {}),
+    ...(isSystemCurator ? { x_system_command: 'curate-knowledge' } : {}),
     x_gap_kind: kind,
     x_gap_target: cleanTarget,
     ...(cleanEvidence ? { x_gap_evidence: cleanEvidence } : {}),
@@ -528,7 +551,7 @@ export function flagKnowledgeGap({
   return sendInboxItem({
     repoRoot,
     from,
-    to,
+    to: resolvedTo,
     title: formattedTitle,
     body: summaryLines.join('\n'),
     taskRef,

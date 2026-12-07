@@ -258,8 +258,8 @@ export function formatLoopDigest(digest) {
   return lines.join('\n');
 }
 
-export const DIGEST_START = '<!-- fisher:digest:start -->';
-export const DIGEST_END = '<!-- fisher:digest:end -->';
+export const DIGEST_START = '<!-- system:digest:start -->';
+export const DIGEST_END = '<!-- system:digest:end -->';
 
 /**
  * Render the digest as a marker-scoped section of the member's daily log.
@@ -268,7 +268,7 @@ export const DIGEST_END = '<!-- fisher:digest:end -->';
  * date heading instead of competing with it.
  *
  * This section deliberately contains **no `## Plan`**. A plan is a commitment,
- * and commitments are member-authored — Fisher does not make them. So a log
+ * and commitments are member-authored — the system scaffold does not make them. So a log
  * carrying this section but no `## Plan` is not a broken log: it is an accurate
  * statement that the scheduled pass ran and the member has not yet committed to
  * a day. The 21:30 double-check reads exactly that distinction.

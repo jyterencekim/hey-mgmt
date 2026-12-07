@@ -16,7 +16,7 @@
 #   - `./hey repos situations`            lists all situational repo mappings
 #   - `./hey repos resolve "<query>"`     resolves which repos, entrypoints, and playbooks apply to a task
 #   - `./hey deps check "<intent>"`       indexes repo names, remotes, local_dir, and aliases for change contracts
-#   - `scripts/gh-survey.sh` & Fisher `github-collector`
+#   - `scripts/gh-survey.sh` & System `github-collector`
 #
 # Per-member local clone path overrides live in gitignored `workspace/$MEMBER/repos.yml` (see `scripts/repos.example.yml`).
 
