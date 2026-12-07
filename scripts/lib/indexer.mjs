@@ -54,21 +54,32 @@ function buildEntityAliasMap(vocab) {
 function normalizeEntities(frontmatter, aliasMap) {
   const entries = Array.isArray(frontmatter.entities) ? frontmatter.entities : [];
   const entities = [];
+  const entityIndexByCanonical = new Map();
   const unresolved = [];
 
   for (const entry of entries) {
-    const name = String(entry?.name ?? '').trim();
-    const type = String(entry?.type ?? '').trim();
+    const isString = typeof entry === 'string';
+    const name = isString ? entry.trim() : String(entry?.name ?? '').trim();
+    const type = isString ? '' : String(entry?.type ?? '').trim();
     if (!name) continue;
 
     const mapped = aliasMap.get(name.toLowerCase());
+    const resolvedType = type || mapped?.type || 'unknown';
+    const canonical = mapped ? mapped.canonical : name;
     if (!mapped) {
       unresolved.push(name);
-      entities.push({ type: type || 'unknown', canonical: name });
+    }
+
+    const existingIdx = entityIndexByCanonical.get(canonical);
+    if (existingIdx !== undefined) {
+      if (entities[existingIdx].type === 'unknown' && resolvedType !== 'unknown') {
+        entities[existingIdx].type = resolvedType;
+      }
       continue;
     }
 
-    entities.push({ type: type || mapped.type || 'unknown', canonical: mapped.canonical });
+    entityIndexByCanonical.set(canonical, entities.length);
+    entities.push({ type: resolvedType, canonical });
   }
 
   return {
@@ -203,6 +214,7 @@ function buildManifestEntries(root, artifacts) {
         updated_at: String(fm.updated_at ?? ''),
         area: asStringOrNull(fm.area),
         status: asStringOrNull(fm.status),
+        decision_status: asStringOrNull(fm.decision_status),
         priority: asStringOrNull(fm.priority),
         phase: asStringOrNull(fm.x_phase),
         owner: asStringOrNull(fm.owner),

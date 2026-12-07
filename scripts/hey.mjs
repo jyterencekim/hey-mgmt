@@ -278,7 +278,7 @@ program
 program
   .command('new')
   .description('Create a new artifact (agent-friendly, non-interactive)')
-  .requiredOption('--type <type>', 'Artifact type: task, decision, meeting, playbook, note, initiative, goal')
+  .requiredOption('--type <type>', 'Artifact type: task, decision, meeting, playbook, note, initiative (goal is human-set only)')
   .requiredOption('--title <title>', 'Artifact title')
   .option('--area <area>', 'Area name')
   .option('--owner <owner>', 'Owner')
@@ -2176,7 +2176,7 @@ inbox
   .description('Promote an inbox item into a structured artifact')
   .requiredOption('--workspace <member>', 'Source workspace member')
   .requiredOption('--item <id>', 'Inbox item ID')
-  .requiredOption('--type <type>', 'Artifact type: task, decision, meeting, playbook, note, initiative, goal')
+  .requiredOption('--type <type>', 'Artifact type: task, decision, meeting, playbook, note, initiative (goal is human-set only)')
   .option('--title <title>', 'Artifact title override')
   .option('--area <area>', 'Area name')
   .option('--owner <owner>', 'Owner')
@@ -3295,6 +3295,7 @@ setupCmd
   .option('--sync-repos-vocab', 'Sync content/vocab/repos.yml with repo name, siblings, and prune placeholders')
   .option('--no-sync-repos-vocab', 'Skip syncing content/vocab/repos.yml')
   .option('--no-repos-scan', 'Skip auto-generating workspace/<member>/repos.yml')
+  .option('--no-env', 'Skip updating .env during apply')
   .option('--no-upgrade', 'Skip building index/catalog/kg during apply')
   .option('--json', 'Output JSON')
   .action(async (options) => {
@@ -3311,6 +3312,7 @@ setupCmd
         pruneStarters: Boolean(options.pruneStarters),
         syncReposVocab: options.syncReposVocab,
         scanSiblings: options.reposScan !== false,
+        updateEnv: options.env !== false,
         runUpgrade: options.upgrade !== false,
       });
       if (options.json) {

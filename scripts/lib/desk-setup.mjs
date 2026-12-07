@@ -300,6 +300,47 @@ export function inspectSetupStatus(repoRoot, options = {}) {
     tools: probeRuntimeTools(root),
     capabilities,
     sibling_git_repos: options.scanParent === false ? [] : scanSiblingGitRepos(root),
+    bridge_prompt: buildCrossRepoBridgePrompts(root),
+  };
+}
+
+function normalizeRemoteBrowseBase(remote) {
+  const trimmed = String(remote ?? '').trim();
+  if (!trimmed) return null;
+  const scp = trimmed.match(/^[^@]+@([^:]+):(.+?)(?:\.git)?$/);
+  if (scp) {
+    const host = scp[1].replace(/^github\.com-.+$/, 'github.com');
+    return `https://${host}/${scp[2]}`;
+  }
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol === 'http:' || url.protocol === 'https:') {
+      const cleanPath = url.pathname.replace(/\.git$/, '').replace(/\/+$/, '');
+      return `${url.origin}${cleanPath}`;
+    }
+  } catch { /* ignore local/bare paths */ }
+  return null;
+}
+
+export function buildCrossRepoBridgePrompts(repoRoot, options = {}) {
+  const root = resolve(repoRoot);
+  const explicitBase = options.repoUrl ? normalizeRemoteBrowseBase(options.repoUrl) : null;
+  const remoteProbe = !explicitBase && existsSync(resolve(root, '.git'))
+    ? runProbe('git', ['-C', root, 'config', '--get', 'remote.origin.url'], root)
+    : { ok: false, output: '' };
+  const browseBase = explicitBase ?? (remoteProbe.ok ? normalizeRemoteBrowseBase(remoteProbe.output) : null);
+  const branchProbe = existsSync(resolve(root, '.git'))
+    ? runProbe('git', ['-C', root, 'symbolic-ref', '--short', 'HEAD'], root)
+    : { ok: false, output: '' };
+  const branch = branchProbe.ok && branchProbe.output ? branchProbe.output : 'main';
+  const docRef = browseBase
+    ? `${browseBase}/blob/${branch}/docs/CROSS_REPO_BRIDGE.md`
+    : resolve(root, 'docs', 'CROSS_REPO_BRIDGE.md');
+
+  return {
+    doc_ref: docRef,
+    ko: `${docRef} 를 참고해서 (로컬에 mgmt repo가 없으면 먼저 클론하고) 지금 이 repo에 mgmt 브릿지를 셋업해줘.`,
+    en: `Set up the mgmt cross-repo bridge in this repo following ${docRef} (find local mgmt repo or clone it first).`,
   };
 }
 
@@ -732,7 +773,15 @@ function syncReposVocab(repoRoot, { scanSiblings = true } = {}) {
     }
   }
 
-  const PLACEHOLDER_REPOS = new Set(['core-service', 'app-frontend']);
+  const PLACEHOLDER_REPOS = new Set([
+    'core-service',
+    'app-frontend',
+    'data-auditor',
+    'domain-research',
+    'partner-sdk',
+    'shared-libs',
+  ]);
+  const PLACEHOLDER_ORGS = new Set(['your-org', 'partner-org']);
   const prunedNames = new Set();
   repos = repos.filter((r) => {
     if (PLACEHOLDER_REPOS.has(r?.name) && !siblingNames.has(r.name) && r.name !== selfName) {
@@ -741,6 +790,9 @@ function syncReposVocab(repoRoot, { scanSiblings = true } = {}) {
     }
     return true;
   });
+
+  const usedOrgs = new Set(repos.map((r) => r?.org).filter(Boolean));
+  const nextOrgs = orgs.filter((o) => !PLACEHOLDER_ORGS.has(o?.id) || usedOrgs.has(o.id));
 
   const nextSituations = [];
   for (const sit of situations) {
@@ -751,7 +803,7 @@ function syncReposVocab(repoRoot, { scanSiblings = true } = {}) {
     nextSituations.push({ ...sit, targets });
   }
 
-  data.orgs = orgs;
+  data.orgs = nextOrgs;
   data.repos = repos;
   data.situations = nextSituations;
 
@@ -868,12 +920,14 @@ export function applySetup(repoRoot, options = {}) {
     scanSiblings: options.scanSiblings !== false,
   });
 
-  const envUpdate = upsertEnvVariables(resolve(root, '.env'), {
-    MEMBER: member,
-    LANGUAGE: lang,
-    HEY_TONE: tone,
-    TZ: timezone,
-  });
+  const envUpdate = options.updateEnv === false
+    ? { updated_keys: [] }
+    : upsertEnvVariables(resolve(root, '.env'), {
+        MEMBER: member,
+        LANGUAGE: lang,
+        HEY_TONE: tone,
+        TZ: timezone,
+      });
 
   const markerPath = resolve(root, '.hey', 'setup-initialized.json');
   mkdirSync(dirname(markerPath), { recursive: true });
@@ -927,6 +981,7 @@ export function applySetup(repoRoot, options = {}) {
     env_updated_keys: envUpdate.updated_keys,
     applied_capabilities: appliedCapabilities,
     ...scaffold,
+    bridge_prompt: buildCrossRepoBridgePrompts(root),
     validation: {
       errors,
       warnings,

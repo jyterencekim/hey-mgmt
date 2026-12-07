@@ -378,6 +378,10 @@ export function promoteInboxItem({
   extraFields = {},
   targetWorkspace = null,
 }) {
+  const cleanType = String(type ?? '').trim().toLowerCase();
+  if (cleanType === 'goal') {
+    throw new Error('Cannot promote an inbox item to goal (goals are human-set only).');
+  }
   const { path: itemPath, item } = getInboxItemRecord({ repoRoot, workspace, itemId });
   assertInboxActionable(item, 'promote');
 

@@ -316,10 +316,12 @@ export function guidance(db, rawId, { at = null, hops = 2 } = {}) {
 /**
  * Retrieve active rule:* propositions governing or encoded by rawTarget (or all if omitted).
  */
-export function rulesFor(db, rawTarget = null, { kind = null } = {}) {
+export function rulesFor(db, rawTarget = null, { kind = null, includeInactive = false } = {}) {
+  const statusClause = includeInactive ? '' : ` AND status = 'active'`;
+  const edgeStatusClause = includeInactive ? '' : ` AND n.status = 'active'`;
   let rows;
   if (!rawTarget) {
-    rows = db.prepare(`SELECT * FROM nodes WHERE ns = 'rule' ORDER BY id`).all().map(rowNode);
+    rows = db.prepare(`SELECT * FROM nodes WHERE ns = 'rule'${statusClause} ORDER BY id`).all().map(rowNode);
   } else {
     const id = resolveNodeId(db, rawTarget) ?? rawTarget;
     const matched = db.prepare(`
@@ -329,7 +331,7 @@ export function rulesFor(db, rawTarget = null, { kind = null } = {}) {
         (e.src = n.id AND e.rel = 'governs' AND e.dst = ?)
         OR (e.dst = n.id AND e.rel = 'encodes' AND e.src = ?)
       )
-      WHERE n.ns = 'rule' AND e.derived = 0
+      WHERE n.ns = 'rule' AND e.derived = 0${edgeStatusClause}
       ORDER BY n.id
     `).all(id, id).map(rowNode);
     rows = matched;

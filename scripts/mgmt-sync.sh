@@ -55,11 +55,32 @@ git_mgmt() {
   git -C "$MGMT_DIR" "$@"
 }
 
+has_origin() {
+  git_mgmt remote get-url origin >/dev/null 2>&1
+}
+
+resolve_default_branch() {
+  local ref
+  ref="$(git_mgmt symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || true)"
+  if [ -n "$ref" ]; then
+    echo "${ref#origin/}"
+    return 0
+  fi
+  echo "main"
+}
+
 require_main_branch() {
-  local branch
+  local branch expected
   branch="$(git_mgmt symbolic-ref --short HEAD 2>/dev/null || true)"
-  if [ "$branch" != "main" ]; then
-    die "mgmt repo ($MGMT_DIR) is on branch '${branch:-detached HEAD}', expected 'main'. Run: git -C \"$MGMT_DIR\" checkout main"
+  if [ -z "$branch" ]; then
+    die "mgmt repo ($MGMT_DIR) is in detached HEAD state. Run: git -C \"$MGMT_DIR\" checkout main"
+  fi
+  if ! has_origin; then
+    return 0
+  fi
+  expected="$(resolve_default_branch)"
+  if [ "$branch" != "$expected" ]; then
+    die "mgmt repo ($MGMT_DIR) is on branch '$branch', expected '$expected'. Run: git -C \"$MGMT_DIR\" checkout $expected"
   fi
 }
 
@@ -104,6 +125,8 @@ Subcommands:
       Auto-pull (best-effort) and run ./hey with HEY_REPO_ROOT=$MGMT_DIR from any CWD.
   skills [--json]
       List available skills in the mgmt repository.
+  prompt [--lang ko|en|both] [--repo-url <url>] [--json]
+      Print a copy-paste one-liner prompt to wire another repo to this mgmt desk.
 EOF
 }
 
@@ -120,8 +143,13 @@ cmd_status() {
     shift
   done
 
-  if [ "$do_fetch" -eq 1 ]; then
-    git_mgmt fetch origin main --quiet || true
+  local origin_present=0
+  if has_origin; then
+    origin_present=1
+  fi
+
+  if [ "$do_fetch" -eq 1 ] && [ "$origin_present" -eq 1 ]; then
+    git_mgmt fetch origin "$(resolve_default_branch)" --quiet || true
   fi
 
   local branch member language dirty_tracked untracked ahead behind fetch_head mtime now age skills_count
@@ -136,9 +164,11 @@ cmd_status() {
 
   ahead=0
   behind=0
-  if git_mgmt rev-parse --verify origin/main >/dev/null 2>&1; then
+  local default_branch
+  default_branch="$(resolve_default_branch)"
+  if [ "$origin_present" -eq 1 ] && git_mgmt rev-parse --verify "origin/$default_branch" >/dev/null 2>&1; then
     local counts
-    counts="$(git_mgmt rev-list --left-right --count HEAD...origin/main 2>/dev/null || echo '0	0')"
+    counts="$(git_mgmt rev-list --left-right --count "HEAD...origin/$default_branch" 2>/dev/null || echo '0	0')"
     ahead="$(echo "$counts" | awk '{print $1}')"
     behind="$(echo "$counts" | awk '{print $2}')"
   fi
@@ -182,11 +212,12 @@ cmd_status() {
         behind: Number(process.argv[8]),
         last_fetch_age_sec: Number(process.argv[9]),
         skills_count: Number(process.argv[10]),
+        has_origin: process.argv[11] === "1",
       }, null, 2));
-    ' "$MGMT_DIR" "$branch" "$member" "$language" "$dirty_tracked" "$untracked" "$ahead" "$behind" "$age" "$skills_count"
+    ' "$MGMT_DIR" "$branch" "$member" "$language" "$dirty_tracked" "$untracked" "$ahead" "$behind" "$age" "$skills_count" "$origin_present"
   else
     echo "hey-mgmt: $MGMT_DIR"
-    echo "  branch: $branch | member: ${member:-<unset>} | language: ${language:-<unset>}"
+    echo "  branch: $branch | member: ${member:-<unset>} | language: ${language:-<unset>} | origin: $([ "$origin_present" -eq 1 ] && echo 'configured' || echo 'local-only')"
     echo "  git: ahead=$ahead behind=$behind dirty_tracked=$dirty_tracked untracked=$untracked last_fetch_age=${age}s"
     echo "  skills: $skills_count"
   fi
@@ -216,6 +247,16 @@ cmd_pull() {
 
   require_main_branch
 
+  if ! has_origin; then
+    if [ "$quiet" -eq 0 ]; then
+      echo "mgmt-sync: local-only (no origin remote); skipping pull"
+    fi
+    return 0
+  fi
+
+  local target_branch
+  target_branch="$(resolve_default_branch)"
+
   local git_dir fetch_head mtime now age
   git_dir="$(git_mgmt rev-parse --git-dir)"
   case "$git_dir" in
@@ -242,10 +283,10 @@ cmd_pull() {
   if [ "$quiet" -eq 1 ]; then
     pull_flags+=(--quiet)
   fi
-  if ! git_mgmt pull --rebase origin main ${pull_flags[@]+"${pull_flags[@]}"}; then
+  if ! git_mgmt pull --rebase origin "$target_branch" ${pull_flags[@]+"${pull_flags[@]}"}; then
     git_mgmt rebase --abort 2>/dev/null || true
     guarded_stash_pop || true
-    die "git pull --rebase origin main failed in $MGMT_DIR (conflict aborted). Resolve manually in $MGMT_DIR."
+    die "git pull --rebase origin $target_branch failed in $MGMT_DIR (conflict aborted). Resolve manually in $MGMT_DIR."
   fi
   guarded_stash_pop
 
@@ -323,6 +364,7 @@ cmd_push() {
   done
 
   require_main_branch
+
   [ -n "$msg" ] || die "--message is required"
   [ "${#paths[@]}" -gt 0 ] || die "--paths requires at least one path"
 
@@ -365,36 +407,44 @@ cmd_push() {
   local committed_sha
   committed_sha="$(git_mgmt rev-parse --short HEAD)"
 
+  if ! has_origin; then
+    echo "mgmt-sync: committed $committed_sha locally (no origin remote configured; ${rel_paths[*]})"
+    return 0
+  fi
+
+  local target_branch
+  target_branch="$(resolve_default_branch)"
+
   guarded_stash_push
   if [ "$no_pull" -eq 0 ]; then
-    if ! git_mgmt pull --rebase origin main --quiet; then
+    if ! git_mgmt pull --rebase origin "$target_branch" --quiet; then
       git_mgmt rebase --abort 2>/dev/null || true
       guarded_stash_pop || true
-      die "git pull --rebase origin main failed (conflict aborted). Your commit ($committed_sha) remains on local main; resolve manually in $MGMT_DIR."
+      die "git pull --rebase origin $target_branch failed (conflict aborted). Your commit ($committed_sha) remains on local $target_branch; resolve manually in $MGMT_DIR."
     fi
   fi
 
-  if ! git_mgmt push origin main --quiet; then
+  if ! git_mgmt push origin "$target_branch" --quiet; then
     if [ "$no_pull" -eq 0 ]; then
-      if ! git_mgmt pull --rebase origin main --quiet; then
+      if ! git_mgmt pull --rebase origin "$target_branch" --quiet; then
         git_mgmt rebase --abort 2>/dev/null || true
         guarded_stash_pop || true
-        die "retry pull --rebase failed after push rejection. Commit ($committed_sha) remains on local main."
+        die "retry pull --rebase failed after push rejection. Commit ($committed_sha) remains on local $target_branch."
       fi
-      if ! git_mgmt push origin main --quiet; then
+      if ! git_mgmt push origin "$target_branch" --quiet; then
         guarded_stash_pop || true
-        die "git push origin main failed on retry. Commit ($committed_sha) remains on local main."
+        die "git push origin $target_branch failed on retry. Commit ($committed_sha) remains on local $target_branch."
       fi
     else
       guarded_stash_pop || true
-      die "git push origin main failed (--no-pull set). Commit ($committed_sha) remains on local main."
+      die "git push origin $target_branch failed (--no-pull set). Commit ($committed_sha) remains on local $target_branch."
     fi
   fi
 
   guarded_stash_pop
   local pushed_sha
   pushed_sha="$(git_mgmt rev-parse --short HEAD)"
-  echo "mgmt-sync: pushed $pushed_sha to origin/main (${rel_paths[*]})"
+  echo "mgmt-sync: pushed $pushed_sha to origin/$target_branch (${rel_paths[*]})"
 }
 
 cmd_run() {
@@ -493,6 +543,82 @@ cmd_skills() {
   ' "$MGMT_DIR" "$json"
 }
 
+cmd_prompt() {
+  local lang="both"
+  local repo_url=""
+  local json=0
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --lang)
+        shift
+        [ $# -gt 0 ] || die "--lang requires ko|en|both"
+        lang="$1"
+        ;;
+      --repo-url)
+        shift
+        [ $# -gt 0 ] || die "--repo-url requires a URL"
+        repo_url="$1"
+        ;;
+      --json) json=1 ;;
+      -h|--help) usage; exit 0 ;;
+      *) die "unknown prompt option: $1" ;;
+    esac
+    shift
+  done
+
+  local remote="" branch="main"
+  remote="$(git_mgmt config --get remote.origin.url 2>/dev/null || true)"
+  branch="$(git_mgmt symbolic-ref --short HEAD 2>/dev/null || echo 'main')"
+
+  node -e '
+    import("node:path").then(({ resolve }) => {
+      const mgmtDir = process.argv[1];
+      const lang = process.argv[2];
+      const explicit = process.argv[3];
+      const remote = process.argv[4];
+      const branch = process.argv[5] || "main";
+      const jsonMode = process.argv[6] === "1";
+
+      const normalize = (raw) => {
+        const s = String(raw || "").trim();
+        if (!s) return null;
+        const scp = s.match(/^[^@]+@([^:]+):(.+?)(?:\.git)?$/);
+        if (scp) {
+          const host = scp[1].replace(/^github\.com-.+$/, "github.com");
+          return `https://${host}/${scp[2]}`;
+        }
+        try {
+          const u = new URL(s);
+          if (u.protocol === "http:" || u.protocol === "https:") {
+            return `${u.origin}${u.pathname.replace(/\.git$/, "").replace(/\/+$/, "")}`;
+          }
+        } catch {}
+        return null;
+      };
+
+      const base = normalize(explicit) || normalize(remote);
+      const docRef = base
+        ? `${base}/blob/${branch}/docs/CROSS_REPO_BRIDGE.md`
+        : resolve(mgmtDir, "docs", "CROSS_REPO_BRIDGE.md");
+      const ko = `${docRef} 를 참고해서 (로컬에 mgmt repo가 없으면 먼저 클론하고) 지금 이 repo에 mgmt 브릿지를 셋업해줘.`;
+      const en = `Set up the mgmt cross-repo bridge in this repo following ${docRef} (find local mgmt repo or clone it first).`;
+
+      if (jsonMode) {
+        console.log(JSON.stringify({ doc_ref: docRef, ko, en }, null, 2));
+        return;
+      }
+      if (lang === "ko") {
+        console.log(ko);
+      } else if (lang === "en") {
+        console.log(en);
+      } else {
+        console.log(`Korean:\n${ko}\n\nEnglish:\n${en}`);
+      }
+    });
+  ' "$MGMT_DIR" "$lang" "$repo_url" "$remote" "$branch" "$json"
+}
+
 main() {
   if [ $# -eq 0 ]; then
     usage
@@ -506,6 +632,7 @@ main() {
     push) cmd_push "$@" ;;
     run) cmd_run "$@" ;;
     skills) cmd_skills "$@" ;;
+    prompt) cmd_prompt "$@" ;;
     -h|--help|help) usage ;;
     *) die "unknown subcommand: $sub" ;;
   esac

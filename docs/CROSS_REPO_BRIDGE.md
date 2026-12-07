@@ -8,15 +8,15 @@ Instead of a rigid cross-repo installer script, `hey-mgmt` provides **two intern
 
 ## One-Liner Prompt (Copy-Paste Into Your Working Repo's AI Agent)
 
-Replace `<your-mgmt-repo-url>` with your team's `hey-mgmt` repository URL (upstream template: `https://github.com/jyterencekim/hey-mgmt/blob/main/docs/CROSS_REPO_BRIDGE.md`), then paste one of these lines into **any AI coding agent** (Claude Code, Codex, Antigravity, Cursor, Gemini CLI, OpenCode) opened inside **your working repository**:
+If your team already has a `hey-mgmt` checkout, run `./scripts/mgmt-sync.sh prompt` (or check `bridge_prompt` in `./hey setup status --json`) to print your team's pre-filled URL prompt. Otherwise, paste one of these zero-placeholder lines (or replace the URL with `<your-mgmt-repo-url>`) into **any AI coding agent** (Claude Code, Codex, Antigravity, Cursor, Gemini CLI, OpenCode) opened inside **your working repository**:
 
 - **Korean:**
   ```text
-  <your-mgmt-repo-url>/blob/main/docs/CROSS_REPO_BRIDGE.md 를 참고해서 (로컬에 mgmt repo가 없으면 먼저 클론하고) 지금 이 repo에 mgmt 브릿지를 셋업해줘.
+  https://github.com/jyterencekim/hey-mgmt/blob/main/docs/CROSS_REPO_BRIDGE.md 를 참고해서 (로컬에 mgmt repo가 없으면 먼저 클론하고) 지금 이 repo에 mgmt 브릿지를 셋업해줘.
   ```
 - **English:**
   ```text
-  Set up the mgmt cross-repo bridge in this repo following <your-mgmt-repo-url>/blob/main/docs/CROSS_REPO_BRIDGE.md (find local mgmt repo or clone <your-mgmt-repo-url> first).
+  Set up the mgmt cross-repo bridge in this repo following https://github.com/jyterencekim/hey-mgmt/blob/main/docs/CROSS_REPO_BRIDGE.md (find local mgmt repo or clone it first).
   ```
 
 ---
@@ -26,13 +26,16 @@ Replace `<your-mgmt-repo-url>` with your team's `hey-mgmt` repository URL (upstr
 When a user asks you to set up the `hey-mgmt` bridge in their working repository, follow these 4 steps while strictly obeying **Hard Rules (R1–R5)** below:
 
 1. **Locate or clone the mgmt repository:**
-   - Check sibling directories beside the current working repository (e.g., `../hey-mgmt` or `../<mgmt-repo-name>`, or ask the user where their local checkout lives if elsewhere) for `scripts/hey.mjs`.
-   - If not found locally, ask briefly where to clone it (default recommendation: `../<mgmt-repo-name>`) and clone `<your-mgmt-repo-url>` using whichever GitHub/Git authentication the user already has configured (`gh repo clone`, SSH, or HTTPS).
+   - Scan sibling directories beside the current working repository (`../*`) for any directory containing `scripts/hey.mjs` and `content/vocab/members.yml` (e.g., `../hey-mgmt`, `../team-mgmt`), or ask the user where their local checkout lives if elsewhere.
+   - If not found locally, ask briefly where to clone it (default recommendation: `../hey-mgmt` or `../<team>-mgmt`) and clone the team's mgmt URL (or `https://github.com/jyterencekim/hey-mgmt.git` when starting fresh) using whichever GitHub/Git authentication the user already has configured (`gh repo clone`, SSH, or HTTPS).
 
-2. **Update mgmt repo & verify desk bootstrap:**
-   - Run `"$MGMT_DIR/scripts/mgmt-sync.sh" pull --force` (or `git -C "$MGMT_DIR" pull --rebase origin main`). If `node_modules` is missing, run `pnpm --dir "$MGMT_DIR" install --frozen-lockfile` (or `npm --prefix "$MGMT_DIR" install`).
+2. **Update mgmt repo & verify desk bootstrap (`init` vs `join`):**
+   - Run `"$MGMT_DIR/scripts/mgmt-sync.sh" pull --force` (automatically skips cleanly when local-only without an `origin` remote). If `node_modules` is missing, run `pnpm --dir "$MGMT_DIR" install --frozen-lockfile` (or `npm --prefix "$MGMT_DIR" install`).
    - Run `"$MGMT_DIR/hey" setup status --json` (never print or overwrite existing `.env` secrets).
-   - If `needs_bootstrap` is `true`, ask for `MEMBER` ID (from `members.human` or new slug), `LANGUAGE` (`en`/`ko`/etc.), and tone (`concise`/`balanced`/`coaching`), then run `"$MGMT_DIR/hey" setup apply --mode join --member <id> --lang <lang> --tone <tone> --json`.
+   - If `needs_bootstrap` is `true`:
+     - When `is_starter_state` is `true` (brand-new desk), ask for `MEMBER` ID, `LANGUAGE`, `tone`, IANA timezone (`--tz`), primary `areas` (`--areas`), and whether to prune starter `alice`/`bob` fixtures (`--prune-starters`), then run `"$MGMT_DIR/hey" setup apply --mode init --member <id> --lang <lang> --tone <tone> --tz "<iana>" --areas "<csv>" --prune-starters --sync-repos-vocab --json`.
+     - When `is_starter_state` is `false` (existing team desk), ask for `MEMBER` ID (from `members.human` or new slug), `LANGUAGE`, and `tone`, then run `"$MGMT_DIR/hey" setup apply --mode join --member <id> --lang <lang> --tone <tone> --json`.
+   - Confirm the current working repository appears in `"$MGMT_DIR/workspace/$MEMBER/repos.yml"` (or `"$MGMT_DIR/content/vocab/repos.yml"`).
 
 3. **Inspect working repo & ask one short round of preferences:**
    - Run `"$MGMT_DIR/scripts/mgmt-sync.sh" skills` and inspect the working repo's existing instruction files (`AGENTS.md`, `CLAUDE.md`, `.cursor/`, `.agents/`).
@@ -128,5 +131,5 @@ Use the active harness's additive local entrypoint and skill path (all excluded 
 
 ### Suggested Skill Groups (Propose Based on Repo)
 
-- **`core` (default for any repo):** `desk-daily`, `update-task-tree`, `explanatory-integrity`, `shared-libs`, `long-run-discipline`, `mgmt-principles`
-- **`ops-weekly` (ceremonies & connectors):** `desk-weekly`, `desk-connectors`
+- **`core` (default for any repo):** `desk-daily`, `update-task-tree`, `where-am-i`, `explanatory-integrity`, `shared-libs`, `upstream-questions`, `tacit-distill`, `long-run-discipline`, `mgmt-principles`
+- **`ops-weekly` (ceremonies, setup & connectors):** `desk-bootstrap`, `desk-weekly`, `desk-connectors`

@@ -452,7 +452,7 @@ function findMatchingEncodedRules(kgDb, hints, limit = 12) {
     const ruleRows = kgDb.prepare(`
       SELECT id, kind, title, source, meta_json
       FROM nodes
-      WHERE ns = 'rule'
+      WHERE ns = 'rule' AND status = 'active'
     `).all();
     if (!ruleRows.length) return [];
 

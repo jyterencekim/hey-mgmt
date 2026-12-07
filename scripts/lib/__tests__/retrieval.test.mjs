@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { searchRepository, searchRepositoryAdaptive } from '../retrieval.mjs';
+import { buildIndexes } from '../indexer.mjs';
 
 function makeManifestLine(overrides) {
   const base = {
@@ -135,5 +136,78 @@ describe('searchRepository()', () => {
     });
     assert.equal(results.length, 1);
     assert.equal(results[0].id, 'task_integrate-bridge-aggregator');
+  });
+
+  it('indexes string-format entities with deduplication and ranks active ADRs above superseded ADRs', () => {
+    mkdirSync(resolve(tmpRoot, 'content', 'vocab'), { recursive: true });
+    mkdirSync(resolve(tmpRoot, 'content', 'decisions'), { recursive: true });
+    writeFileSync(
+      resolve(tmpRoot, 'content', 'vocab', 'entities.yml'),
+      [
+        'entities:',
+        '  - canonical: VaultJPY',
+        '    aliases: ["vault-jpy"]',
+        '    type: product',
+      ].join('\n'),
+      'utf8'
+    );
+    writeFileSync(
+      resolve(tmpRoot, 'content', 'decisions', 'decision_old-hedge.md'),
+      `---
+id: decision_old-hedge
+type: decision
+title: "VaultJPY Single Hedge Architecture"
+created_at: 2026-06-20
+updated_at: 2026-09-01
+status: active
+decision_status: superseded
+owners: [alice]
+area: Core
+entities:
+  - VaultJPY
+  - vault-jpy
+relations:
+  - type: superseded_by
+    target: decision_new-hedge
+sources:
+  - type: doc
+    ref: docs/old.md
+---
+Single-venue VaultJPY hedge architecture.
+`,
+      'utf8'
+    );
+    writeFileSync(
+      resolve(tmpRoot, 'content', 'decisions', 'decision_new-hedge.md'),
+      `---
+id: decision_new-hedge
+type: decision
+title: "VaultJPY Dual Hedge Architecture"
+created_at: 2026-09-18
+updated_at: 2026-09-18
+status: active
+decision_status: accepted
+owners: [alice]
+area: Core
+entities:
+  - VaultJPY
+relations:
+  - type: supersedes
+    target: decision_old-hedge
+sources:
+  - type: doc
+    ref: docs/new.md
+---
+Dual-sleeve VaultJPY hedge architecture with circuit breaker.
+`,
+      'utf8'
+    );
+
+    buildIndexes(tmpRoot);
+
+    const entityHits = searchRepository('hedge', { entity: 'VaultJPY' }, { repoRoot: tmpRoot });
+    assert.equal(entityHits.length, 2);
+    assert.equal(entityHits[0].id, 'decision_new-hedge');
+    assert.equal(entityHits[1].id, 'decision_old-hedge');
   });
 });

@@ -37,7 +37,7 @@ Run `./hey connector status --json` and inspect what MCP/plugins are already act
    - **Google Drive:** create GCP service account JSON, share target Drive folders with `client_email` as Viewer (no Workspace Admin DWD required), paste folder URL(s) + JSON path → `./hey connector configure drive ...` → `discover drive` → `test drive`.
    - **Confluence:** create Atlassian API token → `./hey connector configure confluence --mode api-token --spaces "<KEY1,KEY2>" --set-env ATLASSIAN_EMAIL=... --set-env ATLASSIAN_API_TOKEN=... --set-env ATLASSIAN_BASE_URL=https://<domain>.atlassian.net` → `./hey connector test confluence --json` (never hand-write bare string arrays into `confluence.spaces`; add display names to `members.<id>.confluence_names` in `workspace/fisher/config/external-activity.yml` if needed).
    - **Notion:** configure `NOTION_TOKEN` via `--set-env`, run `./hey connector discover notion --json`, select `--databases`, and run `./hey connector test notion --json`.
-   - **Gmail:** set `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET` via `--set-env`, generate a consent link via `./hey connector gmail oauth-url --json`, exchange the auth code via `./hey connector gmail oauth-exchange --code "<code>" --json`, and run `./hey connector test gmail --json`.
+   - **Gmail:** set `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET` via `--set-env`, generate a consent link via `./hey connector oauth-url gmail --json`, exchange the auth code via `./hey connector oauth-exchange gmail --code "<code>" --json`, and run `./hey connector test gmail --json`.
 
 ### Step 4 — Register Agent-Managed Cron (No OS `launchd` / `crontab`)
 Run `./hey cron render --job all --member $MEMBER --json`.
@@ -51,4 +51,4 @@ Follow `.agents/skills/desk-daily/SKILL.md` (`open` mode): run `./hey loop diges
 
 ## Working Primarily in Another Repo?
 
-If you spend most of your time in another repository and want your AI agent there to reference `hey-mgmt`, report work back, activate skills, and sync git via `scripts/mgmt-sync.sh`, use the one-liner and rules in [`docs/CROSS_REPO_BRIDGE.md`](docs/CROSS_REPO_BRIDGE.md).
+If you spend most of your time in another repository and want your AI agent there to reference `hey-mgmt`, report work back, activate skills, and sync git via `scripts/mgmt-sync.sh`, run `./scripts/mgmt-sync.sh prompt` or use the one-liner and rules in [`docs/CROSS_REPO_BRIDGE.md`](docs/CROSS_REPO_BRIDGE.md).

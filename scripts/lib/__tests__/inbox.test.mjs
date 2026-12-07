@@ -360,4 +360,23 @@ describe('flagKnowledgeGap', () => {
       /Invalid gap kind/
     );
   });
+
+  it('blocks promoting inbox items to goal (human-set only)', () => {
+    const { item } = captureInboxItem({
+      repoRoot: root,
+      workspace: 'alice',
+      title: 'Do not promote to goal',
+      body: 'Goals must remain human-set.',
+    });
+    assert.throws(
+      () =>
+        promoteInboxItem({
+          repoRoot: root,
+          workspace: 'alice',
+          itemId: item.id,
+          type: 'goal',
+        }),
+      /Cannot promote an inbox item to goal/
+    );
+  });
 });

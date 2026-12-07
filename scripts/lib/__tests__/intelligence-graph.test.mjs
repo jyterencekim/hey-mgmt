@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { assemble, build } from '../intelligence/lib/build.mjs';
 import { openDb, getNode, resolveNodeId, neighborhood, path as findPath, children, search, guidance, rulesFor, queryFrames, findAnalogues, solveAnalogy } from '../intelligence/lib/query.mjs';
 import { exportFromDb } from '../intelligence/lib/sanitize.mjs';
-import { computeSourceSha256, validateEncodedDoc, validatePredicateAtomicity, validateConceptSlug } from '../intelligence/lib/encoded-schema.mjs';
+import { computeSourceSha256, discoverEncodingTargets, scanEncodedStatus, validateEncodedDoc, validatePredicateAtomicity, validateConceptSlug } from '../intelligence/lib/encoded-schema.mjs';
 import { freshnessOf } from '../intelligence/lib/freshness.mjs';
 import { buildIndexes } from '../indexer.mjs';
 import { compileContextPack } from '../retrieval.mjs';
@@ -913,6 +913,70 @@ frames:
     assert.equal(ans.answers[0].answer_id, 'concept:swap_sheet');
     assert.equal(ans.answers[0].confidence, 1);
 
+    db.close();
+  } finally {
+    cleanup();
+  }
+});
+
+test('kg-encoded/v1: superseded ADRs are optional, never trigger missing pending, and keep rules inactive', () => {
+  const { mgmt, rebuild, cleanup } = scratch();
+  try {
+    mkdirSync(join(mgmt, 'content/decisions'), { recursive: true });
+    writeFileSync(
+      join(mgmt, 'content/decisions/decision_old-policy.md'),
+      `---
+id: decision_old-policy
+type: decision
+title: "Old Policy"
+created_at: 2026-06-01
+updated_at: 2026-09-01
+status: active
+decision_status: superseded
+owners: [alice]
+sources:
+  - type: doc
+    ref: docs/old.md
+---
+Old policy.
+`,
+    );
+
+    const statusBefore = scanEncodedStatus(mgmt);
+    assert.equal(statusBefore.missing.length, 0);
+    assert.equal(statusBefore.orphans.length, 0);
+
+    const targets = discoverEncodingTargets(mgmt);
+    const oldTarget = targets.find((t) => t.source_id === 'mgmt:decision_old-policy');
+    assert.ok(oldTarget);
+    assert.equal(oldTarget.optional, true);
+    assert.equal(oldTarget.decision_status, 'superseded');
+
+    mkdirSync(join(mgmt, 'index/kg-encoded'), { recursive: true });
+    writeFileSync(
+      join(mgmt, 'index/kg-encoded/decision_old-policy.yml'),
+      `schema: kg-encoded/v1
+source_id: mgmt:decision_old-policy
+source_path: content/decisions/decision_old-policy.md
+source_sha256: ${oldTarget.expected_sha256}
+encoded_by: member:alice
+encoded_at: 2026-09-01
+summary: Historical superseded rule.
+propositions:
+  - id: old_rule
+    kind: rule
+    statement: Old single-venue rule no longer active.
+    severity: required
+`,
+    );
+
+    const statusAfter = scanEncodedStatus(mgmt);
+    assert.equal(statusAfter.orphans.length, 0);
+    assert.equal(statusAfter.fresh.length, 1);
+
+    const db = rebuild();
+    assert.equal(rulesFor(db, 'mgmt:decision_old-policy').length, 0);
+    assert.equal(rulesFor(db, 'mgmt:decision_old-policy', { includeInactive: true }).length, 1);
     db.close();
   } finally {
     cleanup();

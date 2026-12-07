@@ -74,8 +74,8 @@ Link **GitHub**, **Slack**, **Google Drive**, **Notion**, **Gmail**, or **Conflu
   --set-env ATLASSIAN_BASE_URL=https://your-domain.atlassian.net
 # Example B3: Gmail via OAuth
 ./hey connector configure gmail --mode api-token --set-env GMAIL_CLIENT_ID=... --set-env GMAIL_CLIENT_SECRET=...
-./hey connector gmail oauth-url --json
-./hey connector gmail oauth-exchange --code "<auth-code>" --json
+./hey connector oauth-url gmail --json
+./hey connector oauth-exchange gmail --code "<auth-code>" --json
 ./hey connector test gmail --json
 ```
 
@@ -130,4 +130,4 @@ Talk naturally to your agent — `.agents/skills/desk-daily/SKILL.md` handles th
 - [`docs/WORKFLOW_GUIDE.md`](WORKFLOW_GUIDE.md) — ceremonies (weekly sync, standups, retros)
 - [`docs/EXTERNAL_ACTIVITY_RUNTIME.md`](EXTERNAL_ACTIVITY_RUNTIME.md) — Slack/Confluence setup, laptop-only topologies, and optional shared Hermes host
 - [`docs/REMOTE_ACCESS.md`](REMOTE_ACCESS.md) — optional shared Mac Mini SSH / Hermes remote access (`bash scripts/remote-access-setup.sh`)
-- [`docs/CROSS_REPO_BRIDGE.md`](CROSS_REPO_BRIDGE.md) — connect another working repo to `hey-mgmt` (one-liner prompt, Hard Rules R1–R5, and `scripts/mgmt-sync.sh`)
+- [`docs/CROSS_REPO_BRIDGE.md`](CROSS_REPO_BRIDGE.md) — connect another working repo to `hey-mgmt` (`./scripts/mgmt-sync.sh prompt`, Hard Rules R1–R5, and `scripts/mgmt-sync.sh`)

@@ -174,7 +174,49 @@ function textQueryProvided(query) {
   return String(query ?? '').trim() !== '';
 }
 
-function textMatchScore(item, query, searchDocs, mode) {
+function buildSupersededMap(manifest) {
+  const superseded = new Map();
+  const addTarget = (oldId, newId) => {
+    if (!oldId || !newId) return;
+    const list = superseded.get(oldId) ?? [];
+    if (!list.includes(newId)) list.push(newId);
+    superseded.set(oldId, list);
+  };
+
+  for (const item of manifest) {
+    const relations = Array.isArray(item.relations_out) ? item.relations_out : [];
+    const itemInactive =
+      item.status === 'archived' ||
+      item.status === 'cancelled' ||
+      item.decision_status === 'superseded' ||
+      item.decision_status === 'deprecated';
+
+    for (const rel of relations) {
+      if (rel?.type === 'superseded_by' && rel.target) {
+        addTarget(item.id, rel.target);
+      } else if (rel?.type === 'supersedes' && rel.target && !itemInactive) {
+        addTarget(rel.target, item.id);
+      }
+    }
+  }
+  return superseded;
+}
+
+function lifecycleMultiplier(item, supersededMap) {
+  if (
+    item.decision_status === 'superseded' ||
+    item.decision_status === 'deprecated' ||
+    supersededMap?.has(item.id)
+  ) {
+    return 0.35;
+  }
+  if (item.status === 'archived' || item.status === 'cancelled') {
+    return 0.5;
+  }
+  return 1;
+}
+
+function textMatchScore(item, query, searchDocs, mode, supersededMap) {
   const queryScore = textScore(item, query, searchDocs.get(item.id));
   const score =
     queryScore * 0.7 +
@@ -183,7 +225,7 @@ function textMatchScore(item, query, searchDocs, mode) {
 
   return {
     queryScore,
-    score: score * modeMultiplier(item, mode)
+    score: score * modeMultiplier(item, mode) * lifecycleMultiplier(item, supersededMap)
   };
 }
 
@@ -235,13 +277,14 @@ export function searchRepository(query, filters = {}, options = {}) {
   const limit = options.limit ?? 20;
 
   const manifest = loadManifest(repoRoot);
+  const supersededMap = buildSupersededMap(manifest);
   const searchDocs = buildSearchDocumentMap(repoRoot);
   const filtered = applyFilters(manifest, filters);
   const hasQuery = textQueryProvided(query);
 
   return filtered
     .map((item) => {
-      const { queryScore, score } = textMatchScore(item, query, searchDocs, mode);
+      const { queryScore, score } = textMatchScore(item, query, searchDocs, mode, supersededMap);
       return { item, queryScore, score };
     })
     .filter(({ queryScore }) => !hasQuery || queryScore > 0)
@@ -285,18 +328,27 @@ async function tryQmdSearch(repoRoot, query, filters, limit) {
     if (!(await ensureFreshIndex(repoRoot))) return null;
     const hits = await searchQmdHybrid(repoRoot, query, { limit: Math.max(limit, 50) });
     if (!hits.length) return null;
-    const byId = new Map(loadManifest(repoRoot).map((m) => [m.id, m]));
+    const manifest = loadManifest(repoRoot);
+    const supersededMap = buildSupersededMap(manifest);
+    const byId = new Map(manifest.map((m) => [m.id, m]));
     const scoreById = new Map(hits.map((h) => [h.id, h.score]));
     const items = hits.map((h) => byId.get(h.id)).filter(Boolean); // drop non-artifacts
-    return applyFilters(items, filters).slice(0, limit).map((item) => ({
-      id: item.id,
-      title: item.title,
-      type: item.type,
-      area: item.area,
-      status: item.status,
-      owner: item.owner,
-      score: scoreById.get(item.id) ?? 0,
-    }));
+    return applyFilters(items, filters)
+      .map((item) => ({
+        item,
+        score: (scoreById.get(item.id) ?? 0) * lifecycleMultiplier(item, supersededMap),
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit)
+      .map(({ item, score }) => ({
+        id: item.id,
+        title: item.title,
+        type: item.type,
+        area: item.area,
+        status: item.status,
+        owner: item.owner,
+        score,
+      }));
   } catch (error) {
     if (process.env.HEY_DEBUG) console.error(`[qmd] search failed, using lexical: ${error.message}`);
     return null;
@@ -306,6 +358,7 @@ async function tryQmdSearch(repoRoot, query, filters, limit) {
 export function compileContextPack(input) {
   const repoRoot = resolve(input.repoRoot ?? process.cwd());
   const manifest = loadManifest(repoRoot);
+  const supersededMap = buildSupersededMap(manifest);
   const backlinks = loadIndexJson(repoRoot, 'backlinks.json', {});
   const searchDocs = buildSearchDocumentMap(repoRoot);
 
@@ -337,7 +390,7 @@ export function compileContextPack(input) {
         recencyScore(item.updated_at) * 0.4 +
         queryBonus * 0.2;
 
-      return { item, score: score * modeMultiplier(item, input.mode) };
+      return { item, score: score * modeMultiplier(item, input.mode) * lifecycleMultiplier(item, supersededMap) };
     })
     .sort((a, b) => b.score - a.score);
 
@@ -376,7 +429,7 @@ export function compileContextPack(input) {
             const linkedItem = manifestById.get(bareId);
             if (!linkedItem) continue;
             const decay = KG_HIGH_SIGNAL_RELS.has(e.rel) ? 0.85 : 0.65;
-            const score = seed.score * decay;
+            const score = seed.score * decay * lifecycleMultiplier(linkedItem, supersededMap);
             const existing = expanded.get(bareId);
             if (!existing || existing.score < score) {
               expanded.set(bareId, {
@@ -390,7 +443,7 @@ export function compileContextPack(input) {
 
           if (
             otherNode.ns === 'skill' ||
-            otherNode.ns === 'rule' ||
+            (otherNode.ns === 'rule' && otherNode.status === 'active') ||
             otherNode.ns === 'proc' ||
             (otherNode.ns === 'tacit' && ['promoted', 'adopted', 'candidate'].includes(otherNode.status))
           ) {
@@ -423,7 +476,7 @@ export function compileContextPack(input) {
       for (const linkedId of linked) {
         const linkedItem = manifestById.get(linkedId);
         if (!linkedItem) continue;
-        const score = seed.score * 0.75;
+        const score = seed.score * 0.75 * lifecycleMultiplier(linkedItem, supersededMap);
         const existing = expanded.get(linkedId);
         if (!existing || existing.score < score) {
           expanded.set(linkedId, {

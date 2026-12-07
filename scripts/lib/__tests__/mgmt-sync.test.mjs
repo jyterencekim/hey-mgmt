@@ -248,4 +248,40 @@ describe('scripts/mgmt-sync.sh', () => {
     assert.deepEqual(parsed[0].applies_to, ['hey-mgmt', 'testing']);
     assert.match(parsed[0].path, /\.agents\/skills\/demo-skill\/SKILL\.md$/);
   });
+
+  it('supports local-only pull/push without origin and renders cross-repo prompt JSON', () => {
+    const root = makeTempDir('mgmt-sync-local');
+    const mgmt = resolve(root, 'local-mgmt');
+    run('git', ['init', '-b', 'main', mgmt], { cwd: root });
+    run('git', ['config', 'user.name', 'Alice'], { cwd: mgmt });
+    run('git', ['config', 'user.email', 'alice@example.com'], { cwd: mgmt });
+    writeFile(resolve(mgmt, 'content', 'notes', 'base.md'), '# Base\n');
+    writeFile(resolve(mgmt, 'hey'), `#!/usr/bin/env bash\nexit 0\n`, 0o755);
+    run('git', ['add', '.'], { cwd: mgmt });
+    run('git', ['commit', '-m', 'init'], { cwd: mgmt });
+
+    const statusOut = JSON.parse(run(REAL_SYNC, ['status', '--json'], { cwd: root, env: { MGMT_DIR: mgmt } }));
+    assert.equal(statusOut.has_origin, false);
+
+    const pullOut = run(REAL_SYNC, ['pull'], { cwd: root, env: { MGMT_DIR: mgmt } });
+    assert.match(pullOut, /local-only/i);
+
+    writeFile(resolve(mgmt, 'content', 'notes', 'local-note.md'), '# Local\n');
+    const pushOut = run(
+      REAL_SYNC,
+      ['push', '--message', 'local note', '--paths', 'content/notes/local-note.md'],
+      { cwd: root, env: { MGMT_DIR: mgmt } },
+    );
+    assert.match(pushOut, /committed .* locally/i);
+
+    const promptJson = JSON.parse(
+      run(REAL_SYNC, ['prompt', '--repo-url', 'git@github.com:acme/team-mgmt.git', '--json'], {
+        cwd: root,
+        env: { MGMT_DIR: mgmt },
+      }),
+    );
+    assert.equal(promptJson.doc_ref, 'https://github.com/acme/team-mgmt/blob/main/docs/CROSS_REPO_BRIDGE.md');
+    assert.match(promptJson.ko, /https:\/\/github\.com\/acme\/team-mgmt\/blob\/main\/docs\/CROSS_REPO_BRIDGE\.md/);
+    assert.match(promptJson.en, /https:\/\/github\.com\/acme\/team-mgmt\/blob\/main\/docs\/CROSS_REPO_BRIDGE\.md/);
+  });
 });

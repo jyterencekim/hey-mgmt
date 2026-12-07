@@ -393,6 +393,21 @@ export async function runKg(argv) {
           ],
         };
       }
+      if (!target.expects_propositions && !target.expects_procedure && target.kind === 'decision') {
+        const frameStance = target.decision_status === 'superseded' ? 'superseded' : 'rejected';
+        skeleton.frames = [
+          {
+            id: 'historical_frame',
+            predicate: 'decide',
+            stance: frameStance,
+            statement: 'TODO: summarize historical decision frame',
+            args: {
+              subject: `@${target.source_id}`,
+              object: '@concept:historical_policy',
+            },
+          },
+        ];
+      }
       mkdirSync(dirname(absOut), { recursive: true });
       writeFileSync(absOut, YAML.stringify(skeleton, { lineWidth: 0 }), 'utf8');
       out({

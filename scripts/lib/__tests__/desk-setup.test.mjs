@@ -239,5 +239,20 @@ describe('desk-setup', () => {
     const envAfterJoin = parseEnvFile(resolve(repo, '.env'));
     assert.equal(envAfterJoin.MEMBER, 'liam');
     assert.equal(envAfterJoin.NOTION_TOKEN, 'ntn-keep-me');
+
+    // --no-env (updateEnv: false) preserves existing .env member and bridge_prompt is populated
+    const noEnvJoin = applySetup(repo, {
+      mode: 'join',
+      member: 'noah',
+      lang: 'en',
+      tone: 'balanced',
+      updateEnv: false,
+      scanSiblings: false,
+      runUpgrade: false,
+    });
+    assert.equal(noEnvJoin.ok, true);
+    assert.deepEqual(noEnvJoin.env_updated_keys, []);
+    assert.equal(parseEnvFile(resolve(repo, '.env')).MEMBER, 'liam');
+    assert.match(noEnvJoin.bridge_prompt.doc_ref, /CROSS_REPO_BRIDGE\.md$/);
   });
 });

@@ -400,13 +400,17 @@ export function discoverEncodingTargets(mgmtRoot) {
     }
   }
 
-  // 3. Accepted active ADRs
+  // 3. Accepted active ADRs (required) + superseded/deprecated historical ADRs (optional)
   for (const path of walkDir(join(mgmtRoot, 'content/decisions'))) {
     const raw = readFileSync(path, 'utf8');
     let data = {};
     try { data = matter(raw).data ?? {}; } catch { continue; }
     if (data.type !== 'decision' || !data.id) continue;
-    if (data.status === 'archived' || data.decision_status !== 'accepted') continue;
+    if (data.status === 'archived') continue;
+    const decisionStatus = String(data.decision_status ?? '').trim();
+    const isAccepted = decisionStatus === 'accepted';
+    const isHistorical = decisionStatus === 'superseded' || decisionStatus === 'deprecated';
+    if (!isAccepted && !isHistorical) continue;
     const sourceId = `mgmt:${data.id}`;
     targets.push({
       source_id: sourceId,
@@ -414,10 +418,12 @@ export function discoverEncodingTargets(mgmtRoot) {
       source_path: relative(mgmtRoot, path),
       encoded_path: `index/kg-encoded/${encodedFilenameFor(sourceId)}`,
       kind: 'decision',
+      decision_status: decisionStatus,
+      optional: isHistorical,
       owner: data.owner ?? (Array.isArray(data.owners) ? data.owners[0] : null) ?? null,
       expected_sha256: computeSourceSha256(raw),
       expects_procedure: false,
-      expects_propositions: true,
+      expects_propositions: isAccepted,
     });
   }
 
@@ -942,20 +948,24 @@ export function validateEncodedDoc(doc, target, lookups = {}) {
  * Scan index/kg-encoded/*.yml against discovered targets.
  */
 export function scanEncodedStatus(mgmtRoot, lookups = {}) {
-  const targets = discoverEncodingTargets(mgmtRoot);
-  const byEncodedPath = new Map(targets.map((t) => [t.encoded_path, t]));
+  const allTargets = discoverEncodingTargets(mgmtRoot);
+  const byEncodedPath = new Map(allTargets.map((t) => [t.encoded_path, t]));
+  const targets = [];
   const fresh = [];
   const missing = [];
   const stale = [];
   const invalid = [];
   const orphans = [];
 
-  for (const target of targets) {
+  for (const target of allTargets) {
     const absPath = join(mgmtRoot, target.encoded_path);
     if (!existsSync(absPath)) {
+      if (target.optional) continue;
+      targets.push(target);
       missing.push(target);
       continue;
     }
+    targets.push(target);
     let doc = null;
     try {
       doc = YAML.parse(readFileSync(absPath, 'utf8'));

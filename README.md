@@ -2,6 +2,9 @@
 
 A **Markdown-first Team & Personal Operating System** for humans and AI agents.
 
+> **Working primarily in another repo?** Paste this one-liner into that repo's AI agent (or run `./scripts/mgmt-sync.sh prompt` inside an existing team mgmt repo):
+> `https://github.com/jyterencekim/hey-mgmt/blob/main/docs/CROSS_REPO_BRIDGE.md 를 참고해서 (로컬에 mgmt repo가 없으면 먼저 클론하고) 지금 이 repo에 mgmt 브릿지를 셋업해줘.`
+
 All tasks, initiatives, goals, decisions, meetings, playbooks, and notes live as plain `.md` files with YAML frontmatter in Git. `./hey` is the zero-server CLI that validates schema & vocabulary, builds local indexes and knowledge graphs, manages member workspaces and inboxes, and powers an optional local web board (`apps/board` + `apps/api`).
 
 ---
@@ -57,7 +60,7 @@ The agent will run `./hey setup status --json` and guide you step by step:
 
 ### 5. Working in Another Repo? (Cross-Repo Bridge)
 
-If you work mainly inside another repository (`backend`, `frontend`, `contracts`, `docs`) and want your AI agent there to reference `hey-mgmt`, report work back, activate skills, and sync git via [`scripts/mgmt-sync.sh`](scripts/mgmt-sync.sh), paste this one-liner into that repo's AI agent (replacing `<your-mgmt-repo-url>` with your team's repo URL):
+If you work mainly inside another repository (`backend`, `frontend`, `contracts`, `docs`) and want your AI agent there to reference `hey-mgmt`, report work back, activate skills, and sync git via [`scripts/mgmt-sync.sh`](scripts/mgmt-sync.sh), run `./scripts/mgmt-sync.sh prompt` in your team mgmt checkout or paste either one-liner into that repo's AI agent (replacing `<your-mgmt-repo-url>` with your team's repo URL, or using the upstream template URL directly):
 
 - **Korean:** `<your-mgmt-repo-url>/blob/main/docs/CROSS_REPO_BRIDGE.md 를 참고해서 (로컬에 mgmt repo가 없으면 먼저 클론하고) 지금 이 repo에 mgmt 브릿지를 셋업해줘.`
 - **English:** `Set up the mgmt cross-repo bridge in this repo following <your-mgmt-repo-url>/blob/main/docs/CROSS_REPO_BRIDGE.md (find local mgmt repo or clone <your-mgmt-repo-url> first).`

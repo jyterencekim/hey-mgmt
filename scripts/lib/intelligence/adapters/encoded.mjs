@@ -63,9 +63,13 @@ export function loadEncoded(root, report, lookups = {}, options = {}) {
     return id;
   };
 
+  let activeTargetsCount = 0;
+
   for (const target of targets) {
     const absPath = join(root, target.encoded_path);
     if (!existsSync(absPath)) {
+      if (target.optional) continue;
+      activeTargetsCount++;
       missingCount++;
       if (enforceCompleteness) {
         const msg = `missing kg-encoded/v1 YAML for ${target.source_path} (queued for Fisher kg-sync, or run './hey graph scaffold ${target.source_id}')`;
@@ -77,6 +81,7 @@ export function loadEncoded(root, report, lookups = {}, options = {}) {
       }
       continue;
     }
+    activeTargetsCount++;
     let doc = null;
     try {
       doc = YAML.parse(readFileSync(absPath, 'utf8'));
@@ -114,6 +119,7 @@ export function loadEncoded(root, report, lookups = {}, options = {}) {
     const asOf = statSync(absPath).mtime.toISOString();
 
     // 1. Project propositions -> rule:<local_key>/<prop.id>
+    const propStatus = target.optional && target.decision_status ? target.decision_status : 'active';
     for (const p of Array.isArray(doc.propositions) ? doc.propositions : []) {
       const ruleId = `rule:${target.local_key}/${p.id}`;
       const governsResolved = [];
@@ -126,7 +132,7 @@ export function loadEncoded(root, report, lookups = {}, options = {}) {
         kind: p.kind,
         memory: 'semantic',
         title: p.statement,
-        status: 'active',
+        status: propStatus,
         owner,
         created_at: assertedAt,
         updated_at: assertedAt,
@@ -423,7 +429,7 @@ export function loadEncoded(root, report, lookups = {}, options = {}) {
     frames: frameRows,
     frameArgs: frameArgRows,
     stats: {
-      targets: targets.length,
+      targets: activeTargetsCount,
       fresh: freshCount,
       missing: missingCount,
       stale: staleCount,
