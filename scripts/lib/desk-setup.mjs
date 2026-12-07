@@ -777,6 +777,9 @@ export function rehomeGitRemotes(repoRoot, options = {}) {
   if (createGh && !['private', 'public'].includes(visibility)) {
     throw new Error(`Invalid --visibility '${visibility}'. Valid: private, public.`);
   }
+  if (createGh && visibility === 'public' && !options.allowPublic) {
+    throw new Error('Team and personal desks must be private by default. Pass --allow-public explicitly only if public visibility is intentional.');
+  }
 
   const before = inspectGitRemotes(root);
   if (before.origin_is_upstream_template) {
@@ -2095,6 +2098,12 @@ export function inspectGithubOnboarding(repoRoot, options = {}) {
     pending_org_invites: pendingOrgInvites,
     pending_repo_invites: pendingRepoInvites,
     repo_access: repoAccess,
+    public_repo_warning: Boolean(
+      repoAccess?.accessible &&
+      repoAccess?.private === false &&
+      repoTarget &&
+      !isUpstreamTemplateRemote(repoTarget.https_url),
+    ),
   };
 }
 

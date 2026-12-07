@@ -3392,6 +3392,7 @@ setupCmd
   .option('--local-only', 'Keep local-only without an origin remote')
   .option('--create-gh <repo>', 'Create a new GitHub repo (e.g. my-org/team-mgmt) via gh CLI and bind as origin')
   .option('--visibility <vis>', 'GitHub repo visibility for --create-gh: private | public', 'private')
+  .option('--allow-public', 'Explicitly allow creating a public GitHub repository (private is enforced by default)')
   .option('--upstream-name <name>', 'Remote name for the read-only hey-mgmt template', 'upstream')
   .option('--json', 'Output JSON')
   .action(async (options) => {
@@ -3402,6 +3403,7 @@ setupCmd
         localOnly: Boolean(options.localOnly),
         createGh: options.createGh,
         visibility: options.visibility,
+        allowPublic: Boolean(options.allowPublic),
         upstreamName: options.upstreamName,
       });
       if (options.json) {
@@ -5096,6 +5098,92 @@ tacitCmd
       console.log(options.json ? JSON.stringify(report, null, 2) : formatTacitMineReport(report));
     } catch (err) {
       console.error(JSON.stringify({ error: err.message }));
+      process.exitCode = 1;
+    }
+  });
+
+const securityCmd = program.command('security').description('Secret scanning, private-repo verification, and pre-commit/pre-push guardrails');
+
+securityCmd
+  .command('check')
+  .description('Run secret & private-remote guardrails (used by .githooks/pre-commit and .githooks/pre-push)')
+  .option('--staged', 'Scan staged git diff and paths (default when --pre-push is not set)')
+  .option('--pre-push', 'Read git pre-push refs from stdin, scan unpushed commits, and verify remote repo privacy')
+  .option('--remote <name>', 'Remote name for --pre-push', 'origin')
+  .option('--url <url>', 'Remote URL for --pre-push')
+  .option('--include-tests', 'Include test/example paths during scan')
+  .option('--json', 'Output JSON')
+  .action(async (options) => {
+    try {
+      const { scanPrePushSecrets, scanStagedSecrets } = await import('./lib/secret-guard.mjs');
+      let result;
+      if (options.prePush) {
+        const stdinText = !input.isTTY ? readFileSync(0, 'utf8') : '';
+        result = await scanPrePushSecrets(repoRoot, {
+          stdinText,
+          remoteName: options.remote,
+          remoteUrl: options.url,
+          includeTests: Boolean(options.includeTests),
+        });
+      } else {
+        result = scanStagedSecrets(repoRoot, {
+          includeTests: Boolean(options.includeTests),
+        });
+      }
+
+      if (options.json) {
+        console.log(JSON.stringify(result, null, 2));
+      } else {
+        if (result.findings.length > 0) {
+          console.error(`Secret guard blocked ${result.findings.length} finding(s):`);
+          for (const f of result.findings) {
+            console.error(`  - [${f.rule_id}] ${f.path || '(diff)'}${f.line ? `:${f.line}` : ''} — ${f.message} (${f.masked_preview})`);
+          }
+          console.error('Move secrets to .env (gitignored) or redact them. Intentional audit-log exceptions can be marked with `hey-secret:allow`.');
+        }
+        if (result.privacy && !result.privacy.ok) {
+          console.error(result.privacy.message);
+        }
+        if (result.ok) {
+          console.log(options.prePush ? 'Security pre-push check passed.' : 'Security staged check passed.');
+        }
+      }
+      if (!result.ok) process.exitCode = 1;
+    } catch (error) {
+      console.error(`Security check failed: ${error.message}`);
+      process.exitCode = 1;
+    }
+  });
+
+securityCmd
+  .command('scan')
+  .description('Scan tracked files, staged changes, or a commit range for secrets or key files')
+  .option('--staged', 'Scan staged diff')
+  .option('--range <revRange>', 'Scan a git commit range (e.g. origin/main..HEAD)')
+  .option('--all', 'Scan all tracked files in the repository (default)')
+  .option('--include-tests', 'Include test/example paths during scan')
+  .option('--json', 'Output JSON')
+  .action(async (options) => {
+    try {
+      const { scanRepoSecrets } = await import('./lib/secret-guard.mjs');
+      const result = scanRepoSecrets(repoRoot, {
+        staged: Boolean(options.staged),
+        range: options.range || null,
+        includeTests: Boolean(options.includeTests),
+      });
+      if (options.json) {
+        console.log(JSON.stringify(result, null, 2));
+      } else if (result.findings.length === 0) {
+        console.log('Secret scan passed: 0 findings.');
+      } else {
+        console.error(`Secret scan found ${result.findings.length} issue(s):`);
+        for (const f of result.findings) {
+          console.error(`  - [${f.rule_id}] ${f.path || '(diff)'}${f.line ? `:${f.line}` : ''} — ${f.message} (${f.masked_preview})`);
+        }
+      }
+      if (!result.ok) process.exitCode = 1;
+    } catch (error) {
+      console.error(`Security scan failed: ${error.message}`);
       process.exitCode = 1;
     }
   });

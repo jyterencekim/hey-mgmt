@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Git pre-push hook — blocks unpushed secrets, forbidden key files, and accidental pushes to public team remotes
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-push: node is required to run ./hey security check --pre-push" >&2
+  exit 1
+fi
+
+HEY_REPO_ROOT="$REPO_ROOT" node "$REPO_ROOT/scripts/hey.mjs" security check --pre-push --remote "${1:-origin}" --url "${2:-}"

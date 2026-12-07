@@ -9,6 +9,7 @@ import {
   buildRepoRegistry,
   flattenDependencyText,
 } from './dependency-utils.mjs';
+import { scanStagedSecrets } from './secret-guard.mjs';
 
 const DEFAULT_FEEDBACK = { adopt: 0, reject: 0, warn: 0, score: 0.5 };
 
@@ -258,7 +259,7 @@ function buildManifestEntries(root, artifacts) {
   };
 }
 
-export function validateRepository(repoRoot) {
+export function validateRepository(repoRoot, options = {}) {
   const root = resolve(repoRoot ?? process.cwd());
   const { artifacts, loadIssues } = loadRepositoryArtifacts(root);
   const policy = readYamlFile(resolve(root, 'content/policies/governance.yml'), {});
@@ -281,6 +282,17 @@ export function validateRepository(repoRoot) {
       path: issue.path,
       message: issue.message
     });
+  }
+  if (options.skipStagedSecretScan !== true && existsSync(resolve(root, '.git'))) {
+    const stagedScan = scanStagedSecrets(root, { policy });
+    for (const finding of stagedScan.findings) {
+      report.issues.push({
+        level: 'error',
+        id: '(secret-guard)',
+        path: finding.path || '(staged)',
+        message: `${finding.rule_id}${finding.line ? `:${finding.line}` : ''}: ${finding.message} (${finding.masked_preview})`,
+      });
+    }
   }
   report.ok = !report.issues.some((issue) => issue.level === 'error');
 

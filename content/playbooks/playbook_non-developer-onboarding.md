@@ -47,8 +47,10 @@ During setup, the agent checks `git`, `node`, `pnpm`, and `gh`, installs missing
 ## 2.1 Team Admin 1-Time Pre-Setup (Eliminating Signup & `Grant` Friction)
 
 Before inviting non-developer teammates on GitHub:
-1. **Pre-approve `GitHub CLI` and `Git Credential Manager`:** Under `Organization Settings → Third-party Access → OAuth application policy`, mark **`GitHub CLI`** (and `Git Credential Manager` if used) as **Approved**. Without this, non-developers often miss the small `Grant` button during sign-in and hit `403/404` on private team repos.
-2. **Invite via work Google/Microsoft email:** Send GitHub Organization / Collaborator invitations to the teammate's work email first so clicking **"Continue with Google"** merges account signup, email verification, and login into one step.
+1. **Keep Team Repositories Private:** All team and personal desks created via `./hey setup rehome --create-gh` default to **`private`** (and `--visibility public` is blocked unless `--allow-public` is explicitly passed; `.githooks/pre-push` also blocks accidental pushes to public team remotes).
+2. **Pre-approve `GitHub CLI` and `Git Credential Manager`:** Under `Organization Settings → Third-party Access → OAuth application policy`, mark **`GitHub CLI`** (and `Git Credential Manager` if used) as **Approved**. Without this, non-developers often miss the small `Grant` button during sign-in and hit `403/404` on private team repos.
+3. **Invite via work Google/Microsoft email:** Send GitHub Organization / Collaborator invitations to the teammate's work email first so clicking **"Continue with Google"** merges account signup, email verification, and login into one step.
+4. **4-Layer Local Secret Protection + Free Personal Push Protection:** `.gitignore`, `.githooks/pre-commit`, `.githooks/pre-push`, and inbox/activity redaction block private keys, seed phrases, `.env` files, and API tokens before they reach GitHub. For an extra server-side safety net on free plans, each member can enable *Push protection for yourself* at `https://github.com/settings/security_analysis`.
 
 ## 3. Three Daily Operating Patterns for Non-Repo Users
 

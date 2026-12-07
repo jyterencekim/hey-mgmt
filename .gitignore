@@ -21,3 +21,22 @@ workspace/*/repos.yml
 tmp/
 .claude/worktrees/
 .claude/scheduled_tasks.lock
+
+# Secret & key material safeguards
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.kdbx
+*.seed
+*.mnemonic
+id_rsa*
+id_ed25519*
+id_ecdsa*
+!*.pub
+!*/*.pub
+*service-account*.json
+*client_secret*.json
+*google-sa*.json
+.npmrc

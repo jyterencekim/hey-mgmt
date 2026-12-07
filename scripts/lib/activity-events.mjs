@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { formatDateInTz, formatTimeInTz, resolveRepoTimezone } from './timezone.mjs';
+import { redactSecretsInText } from './secret-guard.mjs';
 
 function asString(value, field) {
   if (typeof value !== 'string' || value.trim() === '') {
@@ -24,6 +25,17 @@ function signatureFor(values) {
   return createHash('sha256').update(values.join('|')).digest('hex').slice(0, 16);
 }
 
+function redactHintObject(hint) {
+  if (!hint || typeof hint !== 'object') return null;
+  const copy = { ...hint };
+  for (const [k, v] of Object.entries(copy)) {
+    if (typeof v === 'string') {
+      copy[k] = redactSecretsInText(v).text;
+    }
+  }
+  return copy;
+}
+
 export function normalizeActivityEvent(event, options = {}) {
   const changedAt = asString(event.changed_at, 'changed_at');
   const tz = resolveRepoTimezone(options?.repoRoot, { tz: options?.tz });
@@ -31,15 +43,15 @@ export function normalizeActivityEvent(event, options = {}) {
     source: asString(event.source, 'source').toLowerCase(),
     object_type: asString(event.object_type, 'object_type'),
     object_id: asString(event.object_id, 'object_id'),
-    object_title: asString(event.object_title, 'object_title'),
+    object_title: redactSecretsInText(asString(event.object_title, 'object_title')).text,
     object_url: asString(event.object_url, 'object_url'),
     actor: asString(event.actor, 'actor'),
     workspace_owner: asString(event.workspace_owner, 'workspace_owner').toLowerCase(),
     changed_at: changedAt,
     native_change_id: asString(event.native_change_id, 'native_change_id'),
-    summary: asString(event.summary, 'summary'),
+    summary: redactSecretsInText(asString(event.summary, 'summary')).text,
     raw_ref: typeof event.raw_ref === 'string' && event.raw_ref.trim() ? event.raw_ref.trim() : null,
-    content_hint: event.content_hint && typeof event.content_hint === 'object' ? event.content_hint : null,
+    content_hint: redactHintObject(event.content_hint),
   };
 
   const localDate = toKstDate(changedAt, tz);

@@ -748,4 +748,16 @@ describe('desk-setup', () => {
     assert.equal(oauth.repo_access.reason, 'oauth-app-restricted-or-no-access');
     assert.equal(oauth.repo_access.admin_approval_url, 'https://github.com/organizations/acme-org/settings/oauth_application_policy');
   });
+
+  it('refuses --create-gh --visibility public unless allowPublic is explicitly passed', () => {
+    const repo = resolve(sandboxDir, 'rehome-private-guard');
+    buildStarterFixture(repo);
+    execFileSync('git', ['init', '-b', 'main'], { cwd: repo, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: repo, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: repo, stdio: 'ignore' });
+    assert.throws(
+      () => rehomeGitRemotes(repo, { createGh: 'acme-org/team-mgmt', visibility: 'public' }),
+      /private by default/i,
+    );
+  });
 });

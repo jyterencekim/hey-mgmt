@@ -72,7 +72,8 @@ If `git`, `node`, or `pnpm` is missing on a fresh machine:
        ```
        This automatically copies the 8-digit device code to the clipboard (`--clipboard`), wires Git HTTPS credentials (`gh auth setup-git`), fills `git config user.name/email` from the GitHub profile/noreply email, accepts pending Organization & Collaborator invitations, and surfaces exact SAML SSO or Org OAuth approval URLs if blocked.
        Tell them plainly: *"웹 브라우저가 열렸습니다. 계정이 없다면 초대받은 회사 이메일의 'Continue with Google'로 바로 가입·로그인하신 뒤, 이미 클립보드에 복사해 둔 8자리 코드를 붙여넣기(`Cmd+V` / `Ctrl+V`)하고 초록색 승인(`Authorize`) 버튼만 눌러주세요. 팀 초대 수락과 이름·이메일 등록은 제가 자동으로 마무리합니다."*
-     - Create private repo (`--create-gh <user-or-org>/<folder-name> --visibility private`) or bind an existing URL (`--origin <url>`).
+     - Create private repo (`--create-gh <user-or-org>/<folder-name> --visibility private`, enforced private by default unless `--allow-public` is passed) or bind an existing URL (`--origin <url>`).
+     - **Private & Secret Safeguards:** Team/personal repositories are always kept **Private**, `.gitignore` + `.githooks/pre-commit` + `.githooks/pre-push` (`./hey security check`) block keys/tokens/public-remote pushes locally, and members can optionally enable GitHub's free personal push protection once at `https://github.com/settings/security_analysis` (*Push protection for yourself*).
    - **Option B — Start Locally on This Computer (`--local-only`):**
      - Full Git version history works locally without a GitHub account yet. Later, whenever they want to share with teammates, they can simply say *"이제 팀원들이랑 공유하게 GitHub에 연결해줘"*.
 3. **Initial teammates (optional):** Names/roles (e.g. `지민(기획), 현우(운영)`) passed via `--teammates "jimin:pm,hyunwoo:ops"` in Stage 2 so their workspaces are ready immediately.

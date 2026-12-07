@@ -122,8 +122,10 @@ export const CAPABILITIES = [
     kind: 'core',
     check(repoRoot) {
       const path = gitConfig(repoRoot, 'core.hooksPath');
-      return path === '.githooks'
-        ? { ok: true, detail: 'core.hooksPath = .githooks' }
+      const preCommit = existsSync(resolve(repoRoot, '.githooks', 'pre-commit'));
+      const prePush = existsSync(resolve(repoRoot, '.githooks', 'pre-push'));
+      return path === '.githooks' && preCommit && prePush
+        ? { ok: true, detail: 'core.hooksPath = .githooks (pre-commit + pre-push)' }
         : { ok: false, detail: path ? `core.hooksPath = ${path}` : 'core.hooksPath unset' };
     },
     apply(repoRoot, { log }) {

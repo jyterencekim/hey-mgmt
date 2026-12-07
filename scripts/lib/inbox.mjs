@@ -3,6 +3,7 @@ import { basename, resolve, dirname } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { generateUlid, scaffoldArtifact } from './scaffold.mjs';
 import { parseArtifact, readArtifactsWithErrors, writeArtifact } from './content-io.mjs';
+import { redactSecretsInText } from './secret-guard.mjs';
 
 export const INBOX_STATUSES = ['open', 'read', 'promoted', 'discarded'];
 
@@ -158,17 +159,37 @@ function annotateLinkedTask(item, taskLookup) {
 
 export function captureInboxItem({ repoRoot, workspace, title, body, source = null, kind = 'self', metadata = {} }) {
   const id = `inbox_${generateUlid().toLowerCase()}`;
+  const redactedRules = new Set();
+  const cleanTitle = redactSecretsInText(title);
+  if (cleanTitle.redacted) cleanTitle.rules.forEach((r) => redactedRules.add(r));
+  const cleanBody = redactSecretsInText(body);
+  if (cleanBody.redacted) cleanBody.rules.forEach((r) => redactedRules.add(r));
+
+  const cleanMeta = { ...metadata };
+  for (const [k, v] of Object.entries(cleanMeta)) {
+    if (typeof v === 'string') {
+      const cleaned = redactSecretsInText(v);
+      if (cleaned.redacted) {
+        cleanMeta[k] = cleaned.text;
+        cleaned.rules.forEach((r) => redactedRules.add(r));
+      }
+    }
+  }
+  if (redactedRules.size > 0) {
+    cleanMeta.x_redacted_secrets = [...redactedRules];
+  }
+
   const item = {
     id,
     workspace,
-    title,
-    body,
+    title: cleanTitle.text,
+    body: cleanBody.text,
     source,
     kind,
     status: 'open',
     captured_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
-    metadata,
+    metadata: cleanMeta,
   };
 
   const path = inboxPath(repoRoot, workspace, id, 'open');
@@ -276,15 +297,19 @@ export function replyToInboxItem({ repoRoot, workspace, itemId, body, title = nu
 
 export function acknowledgeInboxItem({ repoRoot, workspace, itemId, context = {} }) {
   const { path, item } = getInboxItemRecord({ repoRoot, workspace, itemId });
+  const cleanContext = { ...context };
+  if (typeof cleanContext.note === 'string') {
+    cleanContext.note = redactSecretsInText(cleanContext.note).text;
+  }
   if (item.status === 'read') {
     // Idempotent: item already acknowledged (e.g. moved to read/ on board view).
     // Refresh ack metadata so a re-ack with a new note still records the note.
     item.acknowledged_at = new Date().toISOString();
     item.acknowledged_by = workspace;
     item.acknowledged_via = {
-      command: context.command ?? 'inbox ack',
-      ...(context.note ? { note: context.note } : {}),
-      ...context,
+      command: cleanContext.command ?? 'inbox ack',
+      ...(cleanContext.note ? { note: cleanContext.note } : {}),
+      ...cleanContext,
     };
     item.updated_at = new Date().toISOString();
     writeItem(path, item);
@@ -297,9 +322,9 @@ export function acknowledgeInboxItem({ repoRoot, workspace, itemId, context = {}
   item.acknowledged_at = new Date().toISOString();
   item.acknowledged_by = workspace;
   item.acknowledged_via = {
-    command: context.command ?? 'inbox ack',
-    ...(context.note ? { note: context.note } : {}),
-    ...context,
+    command: cleanContext.command ?? 'inbox ack',
+    ...(cleanContext.note ? { note: cleanContext.note } : {}),
+    ...cleanContext,
   };
   item.updated_at = new Date().toISOString();
   const targetPath = moveInboxItem({ repoRoot, workspace, item, fromPath: path, toStatus: item.status });
