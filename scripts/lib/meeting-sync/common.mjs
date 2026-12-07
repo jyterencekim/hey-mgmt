@@ -1,3 +1,5 @@
+import { formatDateInTz, formatTimeInTz, resolveRepoTimezone } from '../timezone.mjs';
+
 export function asArray(value) {
   return Array.isArray(value) ? value : [];
 }
@@ -22,26 +24,13 @@ export function shortId(value, size = 8) {
   return String(value ?? '').replace(/[^a-zA-Z0-9]/g, '').slice(0, size);
 }
 
-export function formatKstDate(value, timeZone = 'Asia/Seoul') {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
+export function formatKstDate(value, timeZone = resolveRepoTimezone(process.cwd())) {
+  return formatDateInTz(value, timeZone);
 }
 
-export function formatKstTime(value, timeZone = 'Asia/Seoul') {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date).replace(':', '');
+export function formatKstTime(value, timeZone = resolveRepoTimezone(process.cwd())) {
+  const formatted = formatTimeInTz(value, timeZone);
+  return formatted ? formatted.replace(':', '') : null;
 }
 
 export function lines(text) {
@@ -79,7 +68,7 @@ export function parseLooseDate(dateText) {
   return date.toISOString();
 }
 
-export function parseDateTimeInTimezone(dateText, timeText = null, timeZone = 'Asia/Seoul') {
+export function parseDateTimeInTimezone(dateText, timeText = null, timeZone = resolveRepoTimezone(process.cwd())) {
   if (!dateText) return null;
   const hasExplicitZone = /(?:Z|[+-]\d{2}:\d{2}|KST|UTC)$/i.test(`${dateText} ${timeText ?? ''}`.trim());
   const base = [dateText, timeText].filter(Boolean).join(' ').trim();
@@ -87,9 +76,6 @@ export function parseDateTimeInTimezone(dateText, timeText = null, timeZone = 'A
   const date = new Date(withZone);
   if (Number.isNaN(date.getTime())) {
     return parseLooseDate(base);
-  }
-  if (timeZone !== 'Asia/Seoul' || hasExplicitZone) {
-    return date.toISOString();
   }
   return date.toISOString();
 }

@@ -5,6 +5,7 @@ import { parse as parseYaml } from 'yaml';
 import { loadManifest } from './indexer.mjs';
 import { assertKnownMember } from './members.mjs';
 import { listRunAttempts } from './work-runs.mjs';
+import { formatDateInTz, resolveRepoTimezone, todayInTz } from './timezone.mjs';
 
 export const SCAFFOLD_START = '<!-- fisher:scaffold:start -->';
 export const SCAFFOLD_END = '<!-- fisher:scaffold:end -->';
@@ -16,15 +17,13 @@ function dateOnly(value) {
   return match ? match[1] : null;
 }
 
-function kstToday() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+function kstToday(tz) {
+  return todayInTz(tz);
 }
 
-function kstDate(iso) {
+function kstDate(iso, tz) {
   if (!iso) return null;
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(parsed);
+  return formatDateInTz(iso, tz);
 }
 
 function memberAuthors(root, member) {
@@ -40,11 +39,11 @@ function memberAuthors(root, member) {
   return [...authors];
 }
 
-function collectCommits(root, member, date) {
+function collectCommits(root, member, date, tz) {
   const args = [
     'log',
-    `--since=${date}T00:00:00+09:00`,
-    `--until=${date}T23:59:59+09:00`,
+    `--since=${date}T00:00:00`,
+    `--until=${date}T23:59:59`,
     '--date=format:%H:%M',
     '--format=%h|%ad|%an|%s',
   ];
@@ -53,7 +52,7 @@ function collectCommits(root, member, date) {
     raw = execFileSync('git', args, {
       cwd: root,
       encoding: 'utf8',
-      env: { ...process.env, TZ: 'Asia/Seoul' },
+      env: { ...process.env, TZ: tz },
     });
   } catch {
     return [];
@@ -78,16 +77,17 @@ export function buildLogScaffold(repoRoot, options = {}) {
   const member = options.member;
   if (!member) throw new Error('log scaffold requires --member');
   assertKnownMember(root, member);
-  const date = dateOnly(options.date) ?? kstToday();
+  const tz = resolveRepoTimezone(root, { tz: options.tz });
+  const date = dateOnly(options.date) ?? kstToday(tz);
 
-  const commits = options.commits ?? collectCommits(root, member, date);
+  const commits = options.commits ?? collectCommits(root, member, date, tz);
 
   const runs = (options.runs ?? listRunAttempts(root, { limit: 200 }))
     .map((run) => {
       const events = [];
-      if (kstDate(run.claimed_at) === date) events.push('claimed');
-      if (kstDate(run.completed_at) === date) events.push('completed');
-      if (kstDate(run.failed_at) === date) events.push('failed');
+      if (kstDate(run.claimed_at, tz) === date) events.push('claimed');
+      if (kstDate(run.completed_at, tz) === date) events.push('completed');
+      if (kstDate(run.failed_at, tz) === date) events.push('failed');
       return { run_id: run.run_id, task_id: run.task_id ?? null, status: run.status ?? null, events };
     })
     .filter((run) => run.events.length > 0);

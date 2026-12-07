@@ -3,6 +3,7 @@ import { resolve, dirname } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { loadRepositoryArtifacts } from './lib/repository-artifacts.mjs';
 import { pickDailySyncTaskTitles } from './lib/daily-sync-thread-picker.mjs';
+import { resolveRepoTimezone, todayInTz } from './lib/timezone.mjs';
 
 const repoRoot = process.cwd();
 const configPath = resolve(repoRoot, 'workspace', 'fisher', 'config', 'external-activity.yml');
@@ -24,7 +25,7 @@ const config = parseYaml(readFileSync(configPath, 'utf8')) || {};
 const members = Object.entries(config.members || {});
 const statePath = resolve(repoRoot, '.runtime', 'daily-sync-thread-replies.json');
 const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
-const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+const date = todayInTz(resolveRepoTimezone(repoRoot, { tz: config.digest?.timezone }));
 const channel = 'C0AC9CBPPJS';
 const headers = { Authorization: `Bearer ${process.env.SLACK_BOT_TOKEN}`, 'Content-Type': 'application/json' };
 async function slack(method, payload) {

@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
+import { resolveRepoTimezone } from '../timezone.mjs';
 
 const DEFAULT_CONFIG = {
   defaults: {
-    timezone: 'Asia/Seoul',
+    timezone: 'UTC',
     default_owner: 'alice',
     default_project: 'Team',
     meeting_status: 'active',
@@ -60,7 +61,19 @@ export function meetingIngestionConfigPath(repoRoot) {
 
 export function loadMeetingIngestionConfig(repoRoot) {
   const path = meetingIngestionConfigPath(repoRoot);
-  if (!existsSync(path)) return DEFAULT_CONFIG;
+  if (!existsSync(path)) {
+    return {
+      ...DEFAULT_CONFIG,
+      defaults: {
+        ...DEFAULT_CONFIG.defaults,
+        timezone: resolveRepoTimezone(repoRoot),
+      },
+    };
+  }
   const parsed = parseYaml(readFileSync(path, 'utf8')) ?? {};
-  return mergeDeep(DEFAULT_CONFIG, parsed);
+  const merged = mergeDeep(DEFAULT_CONFIG, parsed);
+  if (!parsed?.defaults?.timezone) {
+    merged.defaults.timezone = resolveRepoTimezone(repoRoot);
+  }
+  return merged;
 }

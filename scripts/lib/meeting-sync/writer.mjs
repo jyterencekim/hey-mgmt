@@ -3,6 +3,7 @@ import { parseArtifact, readArtifacts, writeArtifact } from '../content-io.mjs';
 import { scaffoldArtifact } from '../scaffold.mjs';
 import { matchMeetingSnapshot } from './matcher.mjs';
 import { extractTaskLines, parseH2Sections, serializeMeetingBody } from './markdown.mjs';
+import { resolveRepoTimezone } from '../timezone.mjs';
 import {
   formatKstDate,
   formatKstTime,
@@ -12,7 +13,7 @@ import {
   uniqueStrings,
 } from './common.mjs';
 
-function todayKst(timeZone = 'Asia/Seoul') {
+function todayKst(timeZone = resolveRepoTimezone(process.cwd())) {
   return formatKstDate(new Date().toISOString(), timeZone);
 }
 

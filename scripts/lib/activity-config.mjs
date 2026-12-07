@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
+import { resolveRepoTimezone } from './timezone.mjs';
 
 const DEFAULT_CONFIG = {
   sources: {
@@ -47,7 +48,7 @@ const DEFAULT_CONFIG = {
   digest: {
     enabled: true,
     schedule: ['12:00', '18:00'],
-    timezone: 'Asia/Seoul',
+    timezone: 'UTC',
     channel: null,
     include_observations: true,
     max_items_per_section: 10,
@@ -87,9 +88,19 @@ export function externalActivityConfigPath(repoRoot) {
 export function loadExternalActivityConfig(repoRoot) {
   const path = externalActivityConfigPath(repoRoot);
   if (!existsSync(path)) {
-    return DEFAULT_CONFIG;
+    return {
+      ...DEFAULT_CONFIG,
+      digest: {
+        ...DEFAULT_CONFIG.digest,
+        timezone: resolveRepoTimezone(repoRoot),
+      },
+    };
   }
 
   const parsed = parseYaml(readFileSync(path, 'utf8')) ?? {};
-  return mergeDeep(DEFAULT_CONFIG, parsed);
+  const merged = mergeDeep(DEFAULT_CONFIG, parsed);
+  if (!parsed?.digest?.timezone) {
+    merged.digest.timezone = resolveRepoTimezone(repoRoot);
+  }
+  return merged;
 }

@@ -1,3 +1,5 @@
+import { formatDateInTz, resolveRepoTimezone } from './timezone.mjs';
+
 function normalizeTitle(value) {
   return String(value ?? '')
     .trim()
@@ -5,15 +7,8 @@ function normalizeTitle(value) {
     .replace(/\s+/g, ' ');
 }
 
-function kstDate(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
+function kstDate(value, tz) {
+  return formatDateInTz(value, tz);
 }
 
 function timeDistanceMs(left, right) {
@@ -27,7 +22,7 @@ function isCancelledCandidate(candidate) {
   return candidate?.cancelled === true || candidate?.status === 'cancelled';
 }
 
-export function matchMeetingCandidate({ candidate, artifacts, startToleranceMinutes = 180 }) {
+export function matchMeetingCandidate({ candidate, artifacts, startToleranceMinutes = 180, repoRoot, timeZone }) {
   if (isCancelledCandidate(candidate)) {
     return {
       match: null,
@@ -47,8 +42,9 @@ export function matchMeetingCandidate({ candidate, artifacts, startToleranceMinu
     }
   }
 
+  const tz = resolveRepoTimezone(repoRoot, { tz: timeZone });
   const title = normalizeTitle(candidate?.title);
-  const candidateDate = kstDate(candidate?.start_at);
+  const candidateDate = kstDate(candidate?.start_at, tz);
   const titled = artifacts.filter((artifact) => normalizeTitle(artifact.title) === title);
   if (titled.length === 0) {
     return {
@@ -58,7 +54,7 @@ export function matchMeetingCandidate({ candidate, artifacts, startToleranceMinu
     };
   }
 
-  const sameDay = titled.filter((artifact) => kstDate(artifact.frontmatter?.start_at) === candidateDate);
+  const sameDay = titled.filter((artifact) => kstDate(artifact.frontmatter?.start_at, tz) === candidateDate);
   const pool = sameDay.length > 0 ? sameDay : titled;
   const toleranceMs = startToleranceMinutes * 60 * 1000;
 

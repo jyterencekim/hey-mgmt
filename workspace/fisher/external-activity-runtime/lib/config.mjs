@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { parse as parseYaml } from 'yaml';
+import { resolveRepoTimezone } from '../../../../scripts/lib/timezone.mjs';
 
 export function repoRootFrom(importMetaDirname) {
   return resolve(importMetaDirname, '..', '..', '..');
@@ -143,7 +144,7 @@ const DEFAULT_CONFIG = {
   digest: {
     enabled: true,
     schedule: ['12:00', '18:00'],
-    timezone: 'Asia/Seoul',
+    timezone: 'UTC',
     channel: null,
     include_observations: true,
     max_items_per_section: 10,
@@ -160,9 +161,21 @@ export function externalActivityRuntimeConfigPath(repoRoot) {
 
 export function loadExternalActivityRuntimeConfig(repoRoot) {
   const path = externalActivityRuntimeConfigPath(repoRoot);
-  if (!existsSync(path)) return DEFAULT_CONFIG;
+  if (!existsSync(path)) {
+    return {
+      ...DEFAULT_CONFIG,
+      digest: {
+        ...DEFAULT_CONFIG.digest,
+        timezone: resolveRepoTimezone(repoRoot),
+      },
+    };
+  }
   const parsed = parseYaml(readFileSync(path, 'utf8')) ?? {};
-  return mergeDeep(DEFAULT_CONFIG, parsed);
+  const merged = mergeDeep(DEFAULT_CONFIG, parsed);
+  if (!parsed?.digest?.timezone) {
+    merged.digest.timezone = resolveRepoTimezone(repoRoot);
+  }
+  return merged;
 }
 
 export const slackActivityConfigPath = externalActivityRuntimeConfigPath;

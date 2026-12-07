@@ -9,18 +9,14 @@ import { writeCandidate, listCandidates, appendKnowledgeEntry, buildKnowledgeEnt
 import { materializeDistillCandidate, readRawSourceText } from './activity-distill.mjs';
 import { processReflectionDecisions, classifyReflection } from './activity-reflection.mjs';
 import { writeObservation } from './activity-observations.mjs';
+import { resolveRepoTimezone, todayInTz } from './timezone.mjs';
 
 function stableHash(value) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
 }
 
-function todayKst() {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
+function todayKst(repoRoot) {
+  return todayInTz(resolveRepoTimezone(repoRoot));
 }
 
 function normalizeExternalRefEntries(value) {
@@ -334,7 +330,7 @@ export function applyContentUpdateCandidate({ repoRoot, config, candidateId }) {
   if (!artifact) throw new Error(`artifact not found: ${candidate.artifact_id}`);
 
   const originalRaw = readFileSync(artifact.filePath, 'utf8');
-  const nextFrontmatter = { ...artifact.frontmatter, updated_at: todayKst() };
+  const nextFrontmatter = { ...artifact.frontmatter, updated_at: todayKst(repoRoot) };
   if (candidate.patch?.status && artifact.type === 'task') {
     nextFrontmatter.status = candidate.patch.status;
   }
@@ -545,7 +541,7 @@ export function finalizeAgentDecisions({ repoRoot, config, decisions }) {
       const artifact = artifacts.find((a) => a.id === decision.artifact_id);
       if (!artifact) throw new Error(`Artifact not found: ${decision.artifact_id}`);
 
-      const matchKey = contentCandidateKey(artifact.id, decision._event_data?.kst_date ?? todayKst());
+      const matchKey = contentCandidateKey(artifact.id, decision._event_data?.kst_date ?? todayKst(repoRoot));
       const matchExisting = existingByKey.get(matchKey);
       const mergedEvents = mergeEvents(matchExisting?.events, events);
       const signature = buildCandidateSignature(artifact.id, mergedEvents);
@@ -563,7 +559,7 @@ export function finalizeAgentDecisions({ repoRoot, config, decisions }) {
         owner: candidateOwner(approvers, config.approval?.artifact_owner_fallback ?? 'alice'),
         approvers,
         approval_policy: 'any_approver',
-        reference_day: decision._event_data?.kst_date ?? todayKst(),
+        reference_day: decision._event_data?.kst_date ?? todayKst(repoRoot),
         matching_policy: 'llm_semantic_match',
         llm_match: {
           confidence: decision.confidence ?? 0,
@@ -579,7 +575,7 @@ export function finalizeAgentDecisions({ repoRoot, config, decisions }) {
 
     } else if (decision.decision === 'distill') {
       const event = decision._event_data ?? {};
-      const distillKey = `distill_review:${event.source ?? 'agent'}:${event.object_id ?? stableHash(eventSignatures)}:${event.kst_date ?? todayKst()}`;
+      const distillKey = `distill_review:${event.source ?? 'agent'}:${event.object_id ?? stableHash(eventSignatures)}:${event.kst_date ?? todayKst(repoRoot)}`;
       const distillExisting = existingByKey.get(distillKey);
       const approvers = uniqueOrdered([event.workspace_owner, config.approval?.artifact_owner_fallback ?? 'alice'].filter(Boolean));
 
@@ -599,7 +595,7 @@ export function finalizeAgentDecisions({ repoRoot, config, decisions }) {
         owner: candidateOwner(approvers, config.approval?.artifact_owner_fallback ?? 'alice'),
         approvers,
         approval_policy: 'any_approver',
-        reference_day: event.kst_date ?? todayKst(),
+        reference_day: event.kst_date ?? todayKst(repoRoot),
         matching_policy: 'agent_classification',
         domain_tag: decision.domain_tag ?? null,
         signal_score: Math.round((decision.confidence ?? 0) * 10),
@@ -775,7 +771,7 @@ export function finalizeReflectionDecisions({ repoRoot, config, decisions }) {
         if (!artifact) throw new Error(`Artifact not found: ${promo.artifact_id}`);
         if (artifact && promo.update_draft?.has_new_info) {
           const originalRaw = readFileSync(artifact.filePath, 'utf8');
-          const nextFrontmatter = { ...artifact.frontmatter, updated_at: todayKst() };
+          const nextFrontmatter = { ...artifact.frontmatter, updated_at: todayKst(repoRoot) };
           const fakeCandidate = {
             id: `reflection_${signatures[0] ?? Date.now()}`,
             update_draft: promo.update_draft,

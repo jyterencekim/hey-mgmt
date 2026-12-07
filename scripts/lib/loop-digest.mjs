@@ -7,6 +7,7 @@ import { parseArtifact, writeArtifact } from './content-io.mjs';
 import { assertKnownMember } from './members.mjs';
 import { applyMarkedSection } from './log-scaffold.mjs';
 import { checkStaleConnectors } from './desk-connectors.mjs';
+import { formatDateInTz, formatTimeInTz, formatTimeZoneLabel, resolveRepoTimezone, todayInTz } from './timezone.mjs';
 
 const OPEN_STATUSES = new Set(['plan', 'ready', 'doing', 'blocked']);
 const ALARM_STATUSES = new Set(['ready', 'doing', 'blocked']);
@@ -18,17 +19,17 @@ function dateOnly(value) {
   return match ? match[1] : null;
 }
 
-function kstToday() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+function kstToday(tz) {
+  return todayInTz(tz);
 }
 
-function kstStamp(iso) {
+function kstStamp(iso, tz) {
   const date = iso ? new Date(iso) : new Date();
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(date);
-  const time = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false,
-  }).format(date);
-  return `${day} ${time} KST`;
+  const timeZone = tz || resolveRepoTimezone(process.cwd());
+  const day = formatDateInTz(date, timeZone);
+  const time = formatTimeInTz(date, timeZone);
+  const label = formatTimeZoneLabel(date, timeZone);
+  return `${day} ${time} ${label}`;
 }
 
 function readInputsAsOf(root) {
@@ -69,7 +70,8 @@ export function buildLoopDigest(repoRoot, options = {}) {
   const member = options.member;
   if (!member) throw new Error('loop digest requires --member');
   assertKnownMember(root, member);
-  const today = dateOnly(options.today) ?? kstToday();
+  const tz = resolveRepoTimezone(root, { tz: options.tz });
+  const today = dateOnly(options.today) ?? kstToday(tz);
 
   const brief = buildLoopBrief(root, { member, today });
   const horizon = buildLoopHorizon(root, { member, today });
@@ -121,6 +123,7 @@ export function buildLoopDigest(repoRoot, options = {}) {
 
   return {
     generated_at: new Date().toISOString(),
+    timezone: tz,
     today,
     member,
     inputs: readInputsAsOf(root),
@@ -153,16 +156,17 @@ function renderTaskRow(row, { due = false } = {}) {
 }
 
 export function formatLoopDigest(digest) {
+  const tz = digest.timezone || resolveRepoTimezone(process.cwd());
   const inputs = digest.inputs ?? {};
   const asOf = [
     inputs.git_head ? `git ${inputs.git_head}` : 'git unknown',
-    inputs.manifest_built_at ? `index built ${kstStamp(inputs.manifest_built_at)}` : 'index build time unknown',
+    inputs.manifest_built_at ? `index built ${kstStamp(inputs.manifest_built_at, tz)}` : 'index build time unknown',
   ].join(' · ');
 
   const lines = [
     `# Digest — ${digest.member} — ${digest.today}`,
     '',
-    `Generated at ${kstStamp(digest.generated_at)} — inputs as of ${asOf}.`,
+    `Generated at ${kstStamp(digest.generated_at, tz)} — inputs as of ${asOf}.`,
     '',
     `## Planned today (${digest.planned_today.length})`,
     '',
@@ -221,7 +225,7 @@ export function formatLoopDigest(digest) {
 
   lines.push(`## Inbox (${digest.inbox.open.length} open, ${digest.inbox.new_count} new)`, '');
   if (digest.inbox.last_digest_at) {
-    lines.push(`New means: not seen by the last digest (${kstStamp(digest.inbox.last_digest_at)}).`);
+    lines.push(`New means: not seen by the last digest (${kstStamp(digest.inbox.last_digest_at, tz)}).`);
   }
   for (const item of digest.inbox.open.slice(0, 15)) {
     lines.push(`- ${item.title} (\`${item.id}\`)${item.is_new ? ' — new' : ''}`);
@@ -270,6 +274,7 @@ export const DIGEST_END = '<!-- fisher:digest:end -->';
  * a day. The 21:30 double-check reads exactly that distinction.
  */
 export function buildDigestLogSection(digest) {
+  const tz = digest.timezone || resolveRepoTimezone(process.cwd());
   const body = formatLoopDigest(digest)
     .split('\n')
     .filter((line) => !line.startsWith('# Digest — '))
@@ -279,7 +284,7 @@ export function buildDigestLogSection(digest) {
 
   return [
     DIGEST_START,
-    `## Loop Control — auto (${kstStamp(digest.generated_at)})`,
+    `## Loop Control — auto (${kstStamp(digest.generated_at, tz)})`,
     '<!-- Written by the scheduled loop-digest pass. Forward-looking projection, not a commitment. -->',
     '<!-- Machine-owned: edits inside these markers are overwritten on the next run. -->',
     '',

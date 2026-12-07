@@ -4,6 +4,7 @@ import { loadManifest } from './indexer.mjs';
 import { listMemberEntries } from './members.mjs';
 import { currentIteration } from './iteration.mjs';
 import { DIGEST_START } from './loop-digest.mjs';
+import { resolveRepoTimezone, todayInTz } from './timezone.mjs';
 
 /** Weekly commitment cap, per decision_adr-three-layer-task-timeline. */
 export const ITERATION_CAP = 10;
@@ -12,8 +13,8 @@ export const SLIP_THRESHOLD = 3;
 
 const OPEN_STATUSES = new Set(['plan', 'ready', 'doing', 'blocked']);
 
-function kstToday() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+function kstToday(repoRoot) {
+  return todayInTz(resolveRepoTimezone(repoRoot));
 }
 
 function shiftDays(isoDate, days) {
@@ -69,7 +70,7 @@ export function lastDigestDate(repoRoot, member) {
  */
 export function checkDigestHeartbeat(repoRoot, options = {}) {
   const root = resolve(repoRoot ?? process.cwd());
-  const today = options.today ?? kstToday();
+  const today = options.today ?? kstToday(root);
   const oldestAcceptable = shiftDays(today, -1);
 
   const stale = [];

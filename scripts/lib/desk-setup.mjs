@@ -14,9 +14,16 @@ import { buildCatalogDatabase } from './catalog-db.mjs';
 import { parseArtifact, writeArtifact } from './content-io.mjs';
 import { buildIndexes, validateRepository } from './indexer.mjs';
 import { listMemberEntries } from './members.mjs';
+import { isValidTimeZone, resolveRepoTimezone } from './timezone.mjs';
 
 const SYSTEM_MEMBERS = new Set(['team', 'fisher', 'agent']);
 const STARTER_MEMBERS = new Set(['alice', 'bob']);
+
+export function isSystemOrExternalMember(memberEntry) {
+  const name = typeof memberEntry === 'string' ? memberEntry : memberEntry?.name;
+  const role = typeof memberEntry === 'object' ? String(memberEntry?.role ?? '').trim().toLowerCase() : '';
+  return SYSTEM_MEMBERS.has(name) || role.startsWith('external');
+}
 const TONE_MAP = {
   terse: 'concise',
   concise: 'concise',
@@ -216,7 +223,10 @@ function probeRuntimeTools(repoRoot) {
 export function inspectSetupStatus(repoRoot, options = {}) {
   const root = resolve(repoRoot ?? process.cwd());
   const allMembers = listMemberEntries(root);
-  const humanMembers = allMembers.filter((m) => !SYSTEM_MEMBERS.has(m.name));
+  const humanMembers = allMembers.filter((m) => !isSystemOrExternalMember(m));
+  const externalMembers = allMembers.filter(
+    (m) => !SYSTEM_MEMBERS.has(m.name) && String(m.role ?? '').trim().toLowerCase().startsWith('external'),
+  );
   const areas = readAreasVocab(root);
 
   const initMarkerPath = resolve(root, '.hey', 'setup-initialized.json');
@@ -236,6 +246,8 @@ export function inspectSetupStatus(repoRoot, options = {}) {
   const member = env.MEMBER ?? '';
   const language = env.LANGUAGE ?? '';
   const tone = env.HEY_TONE ?? '';
+  const timezone = env.TZ ?? '';
+  const detectedTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const memberInRoster = Boolean(member && humanMembers.some((m) => m.name === member));
 
   const needsBootstrap =
@@ -263,18 +275,24 @@ export function inspectSetupStatus(repoRoot, options = {}) {
     is_starter_state: isStarterState,
     mode_recommendation: isStarterState ? 'init' : 'join',
     initialized_marker: initializedMarker,
+    detected_timezone: detectedTimezone,
     env: {
       exists: envExists,
       member: member || null,
       member_in_roster: memberInRoster,
       language: language || null,
       tone: tone || null,
+      timezone: timezone || null,
     },
     members: {
       human: humanMembers.map((m) => ({
         name: m.name,
         role: m.role ?? null,
         interaction_preference: m.interaction_preference ?? null,
+      })),
+      external: externalMembers.map((m) => ({
+        name: m.name,
+        role: m.role ?? null,
       })),
       system: allMembers.filter((m) => SYSTEM_MEMBERS.has(m.name)).map((m) => m.name),
     },
@@ -320,7 +338,7 @@ function updateMembersVocab(repoRoot, { member, role, tone, pruneStarters }) {
   if (existingIdx >= 0) {
     filtered[existingIdx] = nextEntry;
   } else {
-    const systemIdx = filtered.findIndex((entry) => SYSTEM_MEMBERS.has(entry?.name));
+    const systemIdx = filtered.findIndex((entry) => isSystemOrExternalMember(entry));
     if (systemIdx >= 0) {
       filtered.splice(systemIdx, 0, nextEntry);
     } else {
@@ -345,15 +363,24 @@ function updateAreasVocab(repoRoot, areasInput) {
         .filter(Boolean);
   if (list.length === 0) return null;
 
-  if (!list.some((name) => name === 'Team')) {
-    list.push('Team');
+  const contentRoot = resolve(repoRoot, 'content');
+  const inUseAreas = new Set();
+  for (const filePath of walkMarkdownUnder(contentRoot)) {
+    try {
+      const artifact = parseArtifact(filePath, contentRoot);
+      const area = artifact?.frontmatter?.area;
+      if (typeof area === 'string' && area.trim()) {
+        inUseAreas.add(area.trim());
+      }
+    } catch { /* ignore unreadable/non-artifact markdown */ }
   }
 
+  const combined = [...list, ...inUseAreas, 'Team'];
   const path = resolve(repoRoot, 'content', 'vocab', 'areas.yml');
   const existing = readAreasVocab(repoRoot);
   const existingByName = new Map(existing.map((area) => [area.name, area]));
 
-  const nextAreas = [...new Set(list)].map((name) => {
+  const nextAreas = [...new Set(combined)].map((name) => {
     const prev = existingByName.get(name);
     if (prev) return prev;
     return {
@@ -389,8 +416,12 @@ function capitalize(name) {
 function reassignStarterReferences(repoRoot, member) {
   const contentRoot = resolve(repoRoot, 'content');
   const updatedArtifacts = [];
+  const rewriteList = (list) => {
+    const next = list.map((entry) => (STARTER_MEMBERS.has(entry) && entry !== member ? member : entry));
+    return [...new Set(next)];
+  };
 
-  for (const folder of ['goals', 'initiatives', 'tasks']) {
+  for (const folder of ['goals', 'initiatives', 'tasks', 'decisions', 'playbooks', 'notes', 'meetings']) {
     for (const filePath of walkMarkdownUnder(resolve(contentRoot, folder))) {
       const artifact = parseArtifact(filePath, contentRoot);
       const fm = { ...artifact.frontmatter };
@@ -400,11 +431,17 @@ function reassignStarterReferences(repoRoot, member) {
         fm.owner = member;
         changed = true;
       }
-      if (Array.isArray(fm.owners)) {
-        const nextOwners = fm.owners.map((o) => (STARTER_MEMBERS.has(o) && o !== member ? member : o));
-        if (JSON.stringify(nextOwners) !== JSON.stringify(fm.owners)) {
-          fm.owners = [...new Set(nextOwners)];
-          changed = true;
+      if (STARTER_MEMBERS.has(fm.author) && fm.author !== member) {
+        fm.author = member;
+        changed = true;
+      }
+      for (const field of ['owners', 'watchers', 'attendees']) {
+        if (Array.isArray(fm[field])) {
+          const nextList = rewriteList(fm[field]);
+          if (JSON.stringify(nextList) !== JSON.stringify(fm[field])) {
+            fm[field] = nextList;
+            changed = true;
+          }
         }
       }
 
@@ -497,7 +534,6 @@ function scaffoldMemberWorkspace(repoRoot, { member, role, scanSiblings }) {
     resolve(wsRoot, 'inbox', 'open'),
     resolve(wsRoot, 'inbox', 'read'),
     resolve(wsRoot, 'inbox', 'promoted'),
-    resolve(wsRoot, 'inbox', 'discarded'),
     resolve(wsRoot, 'memory'),
     resolve(wsRoot, 'ideas'),
   ];
@@ -526,7 +562,7 @@ function scaffoldMemberWorkspace(repoRoot, { member, role, scanSiblings }) {
   if (
     writeIfMissing(
       resolve(wsRoot, 'profile.md'),
-      `# ${label}\n\n## Role\n\n${role || 'Team Member'}\n\n## Domains\n\n- Add your primary product/engineering areas here\n\n## Repos\n\n| Repo | Role |\n| ---- | ---- |\n| hey-mgmt | Owner |\n`,
+      `# ${label}\n\n## Role\n\n${role || 'Team Member'}\n\n## Domains\n\n- Add your primary product/engineering areas here\n\n## Repos\n\n| Repo | Role |\n| ---- | ---- |\n| ${basename(repoRoot)} | Owner |\n`,
     )
   ) {
     created.push(`workspace/${member}/profile.md`);
@@ -568,6 +604,161 @@ function scaffoldMemberWorkspace(repoRoot, { member, role, scanSiblings }) {
   return { workspace_dir: `workspace/${member}`, created_files: created };
 }
 
+function updateTimezonePolicies(repoRoot, timezone) {
+  const extPolicyPath = resolve(repoRoot, 'content', 'policies', 'external-activity.yml');
+  if (existsSync(extPolicyPath)) {
+    const policy = parseYaml(readFileSync(extPolicyPath, 'utf8')) ?? {};
+    policy.digest = { ...(policy.digest ?? {}), timezone };
+    writeFileSync(extPolicyPath, stringifyYaml(policy), 'utf8');
+  }
+
+  const meetingPolicyPath = resolve(repoRoot, 'content', 'policies', 'meeting-ingestion.yml');
+  if (existsSync(meetingPolicyPath)) {
+    const meeting = parseYaml(readFileSync(meetingPolicyPath, 'utf8')) ?? {};
+    meeting.defaults = { ...(meeting.defaults ?? {}), timezone };
+    writeFileSync(meetingPolicyPath, stringifyYaml(meeting), 'utf8');
+  }
+
+  const fisherCfgPath = resolve(repoRoot, 'workspace', 'fisher', 'config', 'external-activity.yml');
+  if (existsSync(fisherCfgPath)) {
+    const cfg = parseYaml(readFileSync(fisherCfgPath, 'utf8')) ?? {};
+    cfg.digest = { ...(cfg.digest ?? {}), timezone };
+    if (cfg.inbox && typeof cfg.inbox === 'object') {
+      cfg.inbox = { ...cfg.inbox, timezone };
+    }
+    writeFileSync(fisherCfgPath, stringifyYaml(cfg), 'utf8');
+  }
+}
+
+function extractOrgFromRemote(remote) {
+  if (!remote || typeof remote !== 'string') return 'local';
+  const trimmed = remote.trim();
+  const scpMatch = trimmed.match(/^[^@]+@[^:]+:([^/]+)\/[^/]+$/);
+  if (scpMatch?.[1]) return scpMatch[1];
+  try {
+    const url = new URL(trimmed);
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (url.protocol !== 'file:' && parts.length >= 2) {
+      return parts[parts.length - 2];
+    }
+  } catch { /* ignore */ }
+  return 'local';
+}
+
+function orgUrlFromRemote(remote, orgId) {
+  if (!remote || orgId === 'local') return null;
+  const trimmed = remote.trim();
+  const scpMatch = trimmed.match(/^[^@]+@([^:]+):([^/]+)\/[^/]+$/);
+  if (scpMatch?.[1]) return `https://${scpMatch[1]}/${orgId}`;
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol === 'http:' || url.protocol === 'https:') {
+      return `${url.origin}/${orgId}`;
+    }
+  } catch { /* ignore */ }
+  return null;
+}
+
+function syncReposVocab(repoRoot, { scanSiblings = true } = {}) {
+  const path = resolve(repoRoot, 'content', 'vocab', 'repos.yml');
+  if (!existsSync(path)) return false;
+
+  const header = readYamlHeaderComments(path);
+  const data = parseYaml(readFileSync(path, 'utf8')) ?? {};
+  const orgs = Array.isArray(data.orgs) ? [...data.orgs] : [];
+  let repos = Array.isArray(data.repos) ? [...data.repos] : [];
+  const situations = Array.isArray(data.situations) ? [...data.situations] : [];
+
+  const ensureOrg = (orgId, remote) => {
+    if (!orgId) return;
+    if (orgs.some((o) => o?.id === orgId)) return;
+    orgs.push({
+      id: orgId,
+      relationship: orgId === 'local' ? 'local' : 'primary',
+      url: orgUrlFromRemote(remote, orgId),
+      default_access: 'read-write',
+    });
+  };
+
+  const selfName = basename(repoRoot);
+  const selfRemoteProbe = existsSync(resolve(repoRoot, '.git'))
+    ? runProbe('git', ['-C', repoRoot, 'config', '--get', 'remote.origin.url'], repoRoot)
+    : { ok: false, output: '' };
+  const selfRemote = selfRemoteProbe.ok && selfRemoteProbe.output ? selfRemoteProbe.output : null;
+
+  const selfIdx = repos.findIndex((r) => r?.name === selfName || r?.name === 'hey-mgmt');
+  const prevSelf = selfIdx >= 0 ? repos[selfIdx] : null;
+  const selfOrg = selfRemote ? extractOrgFromRemote(selfRemote) : (prevSelf?.org || 'local');
+  ensureOrg(selfOrg, selfRemote);
+
+  const nextSelf = {
+    ...(prevSelf ?? {
+      status: 'active',
+      role: 'management-os',
+      access: 'read-write',
+      entrypoints: ['AGENTS.md', 'ARCHITECTURE.md', 'content/vocab/repos.yml'],
+    }),
+    name: selfName,
+    org: selfOrg,
+    ...(selfRemote ? { remote: selfRemote } : (prevSelf?.remote && selfName === 'hey-mgmt' ? { remote: prevSelf.remote } : {})),
+  };
+  if (selfIdx >= 0) {
+    repos[selfIdx] = nextSelf;
+  } else {
+    repos.unshift(nextSelf);
+  }
+
+  const siblings = scanSiblings ? scanSiblingGitRepos(repoRoot) : [];
+  const siblingNames = new Set(siblings.map((s) => s.name));
+
+  for (const sib of siblings) {
+    const sibOrg = sib.remote ? extractOrgFromRemote(sib.remote) : 'local';
+    ensureOrg(sibOrg, sib.remote);
+    const existingIdx = repos.findIndex((r) => r?.name === sib.name);
+    if (existingIdx >= 0) {
+      repos[existingIdx] = {
+        ...repos[existingIdx],
+        org: sibOrg,
+        ...(sib.remote ? { remote: sib.remote } : {}),
+      };
+    } else {
+      repos.push({
+        name: sib.name,
+        ...(sib.remote ? { remote: sib.remote } : {}),
+        org: sibOrg,
+        status: 'active',
+        access: 'read-write',
+      });
+    }
+  }
+
+  const PLACEHOLDER_REPOS = new Set(['core-service', 'app-frontend']);
+  const prunedNames = new Set();
+  repos = repos.filter((r) => {
+    if (PLACEHOLDER_REPOS.has(r?.name) && !siblingNames.has(r.name) && r.name !== selfName) {
+      prunedNames.add(r.name);
+      return false;
+    }
+    return true;
+  });
+
+  const nextSituations = [];
+  for (const sit of situations) {
+    const targets = Array.isArray(sit?.targets)
+      ? sit.targets.filter((t) => !prunedNames.has(t?.repo))
+      : [];
+    if (targets.length === 0) continue;
+    nextSituations.push({ ...sit, targets });
+  }
+
+  data.orgs = orgs;
+  data.repos = repos;
+  data.situations = nextSituations;
+
+  writeFileSync(path, `${header}${stringifyYaml(data)}`, 'utf8');
+  return true;
+}
+
 export function applySetup(repoRoot, options = {}) {
   const root = resolve(repoRoot ?? process.cwd());
   const member = String(options.member ?? '').trim().toLowerCase();
@@ -592,7 +783,20 @@ export function applySetup(repoRoot, options = {}) {
     throw new Error(`Invalid setup mode '${mode}'. Valid: init, join.`);
   }
 
+  const rawTz = options.tz !== undefined && options.tz !== null && String(options.tz).trim() !== ''
+    ? String(options.tz).trim()
+    : (mode === 'init'
+        ? (before.env.timezone || before.detected_timezone || 'UTC')
+        : (before.env.timezone || resolveRepoTimezone(root)));
+  if (!isValidTimeZone(rawTz)) {
+    throw new Error(`Invalid IANA timezone '${rawTz}'. Example: America/New_York, Europe/London, Asia/Seoul, UTC.`);
+  }
+  const timezone = rawTz;
+
   const pruneStarters = mode === 'init' && Boolean(options.pruneStarters);
+  const shouldSyncReposVocab = options.syncReposVocab !== undefined
+    ? Boolean(options.syncReposVocab)
+    : (mode === 'init' && pruneStarters);
 
   updateMembersVocab(root, {
     member,
@@ -607,6 +811,12 @@ export function applySetup(repoRoot, options = {}) {
 
   const reassigned = pruneStarters ? reassignStarterReferences(root, member) : [];
 
+  if (mode === 'init') {
+    updateTimezonePolicies(root, timezone);
+  }
+
+  const syncedRepos = shouldSyncReposVocab ? syncReposVocab(root, { scanSiblings: options.scanSiblings !== false }) : false;
+
   const scaffold = scaffoldMemberWorkspace(root, {
     member,
     role: options.role ? String(options.role).trim() : null,
@@ -617,6 +827,7 @@ export function applySetup(repoRoot, options = {}) {
     MEMBER: member,
     LANGUAGE: lang,
     HEY_TONE: tone,
+    TZ: timezone,
   });
 
   const markerPath = resolve(root, '.hey', 'setup-initialized.json');
@@ -630,6 +841,7 @@ export function applySetup(repoRoot, options = {}) {
         mode,
         language: lang,
         tone,
+        timezone,
       },
       null,
       2,
@@ -663,7 +875,9 @@ export function applySetup(repoRoot, options = {}) {
     member,
     language: lang,
     tone,
+    timezone,
     pruned_starters: pruneStarters,
+    synced_repos_vocab: syncedRepos,
     reassigned_starter_artifacts: reassigned,
     env_updated_keys: envUpdate.updated_keys,
     applied_capabilities: appliedCapabilities,

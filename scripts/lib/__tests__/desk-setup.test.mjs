@@ -35,6 +35,8 @@ function buildStarterFixture(root) {
       '  - name: bob',
       '    role: engineer',
       '    interaction_preference: balanced',
+      '  - name: guest',
+      '    role: external-advisor',
       '  - name: team',
       '    role: shared',
       '  - name: fisher',
@@ -51,7 +53,31 @@ function buildStarterFixture(root) {
   writeFile(resolve(root, 'content', 'vocab', 'entities.yml'), 'entities:\n  - canonical: HeyMgmt\n    type: module\n');
   writeFile(
     resolve(root, 'content', 'vocab', 'repos.yml'),
-    'orgs:\n  - id: example-org\n    relationship: primary\nrepos:\n  - name: hey-mgmt\n    org: example-org\n    status: active\nsituations: []\n',
+    [
+      'orgs:',
+      '  - id: example-org',
+      '    relationship: primary',
+      '  - id: local',
+      '    relationship: local',
+      'repos:',
+      '  - name: hey-mgmt',
+      '    org: example-org',
+      '    status: active',
+      '  - name: core-service',
+      '    org: example-org',
+      '    status: active',
+      '  - name: app-frontend',
+      '    org: example-org',
+      '    status: active',
+      'situations:',
+      '  - id: app-delivery',
+      '    when: Building features',
+      '    targets:',
+      '      - repo: core-service',
+      '        mode: primary',
+      '      - repo: app-frontend',
+      '        mode: primary',
+    ].join('\n') + '\n',
   );
   writeFile(resolve(root, 'content', 'policies', 'governance.yml'), 'version: 1\nsources_policy:\n  decision:\n    min_refs: 2\n');
   writeFile(
@@ -79,6 +105,22 @@ function buildStarterFixture(root) {
   writeFile(
     resolve(root, 'content', 'tasks', '2026', '11', 'task_starter-check.md'),
     `---\nid: task_starter-check\ntype: task\ntitle: Starter check\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nstatus: ready\nowner: bob\narea: Team\npriority: do\niteration: 2026-W47\ndefinition_of_done:\n  - Verify setup\nrelations:\n  - type: child_of\n    target: initiative_onboarding\n---\n\n## Steps\nVerify.\n`,
+  );
+  writeFile(
+    resolve(root, 'content', 'decisions', 'decision_starter-adr.md'),
+    `---\nid: decision_starter-adr\ntype: decision\ntitle: Starter ADR\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\ndecision_status: accepted\nowners:\n  - alice\nwatchers:\n  - bob\narea: Core\nsources:\n  - kind: doc\n    ref: README.md\n    title: README\n  - kind: doc\n    ref: ARCHITECTURE.md\n    title: Architecture\n---\n\n## Context\nStarter.\n`,
+  );
+  writeFile(
+    resolve(root, 'content', 'playbooks', 'playbook_starter-guide.md'),
+    `---\nid: playbook_starter-guide\ntype: playbook\ntitle: Starter Guide\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nplaybook_version: "1.0.0"\nstatus: active\nowner: alice\narea: Team\n---\n\n## Steps\nGuide.\n`,
+  );
+  writeFile(
+    resolve(root, 'content', 'notes', '2026', '11', 'note_starter-note.md'),
+    `---\nid: note_starter-note\ntype: note\ntitle: Starter Note\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nstatus: active\nowner: bob\narea: Team\n---\n\n## Summary\nNote.\n`,
+  );
+  writeFile(
+    resolve(root, 'content', 'meetings', '2026', '11', 'meeting_starter-sync.md'),
+    `---\nid: meeting_starter-sync\ntype: meeting\ntitle: Starter Sync\ncreated_at: '2026-11-05'\nupdated_at: '2026-11-05'\nstart_at: '2026-11-05T10:00:00Z'\nend_at: '2026-11-05T11:00:00Z'\nstatus: active\nowner: alice\nattendees:\n  - alice\n  - bob\narea: Team\n---\n\n## Notes\nSync.\n`,
   );
 }
 
@@ -122,10 +164,13 @@ describe('desk-setup', () => {
     assert.equal(before.needs_bootstrap, true);
     assert.equal(before.is_starter_state, true);
     assert.equal(before.mode_recommendation, 'init');
+    assert.equal(before.members.external.length, 1);
+    assert.equal(before.members.external[0].name, 'guest');
+    assert.equal(typeof before.detected_timezone, 'string');
   });
 
   it('applies init mode with starter pruning, sibling scan, and clean validation, then supports join mode', () => {
-    const repo = resolve(sandboxDir, 'hey-mgmt');
+    const repo = resolve(sandboxDir, 'custom-mgmt');
     const sibling = resolve(sandboxDir, 'core-api');
     buildStarterFixture(repo);
     mkdirSync(resolve(sibling, '.git'), { recursive: true });
@@ -136,7 +181,8 @@ describe('desk-setup', () => {
       role: 'engineering-lead',
       lang: 'ko',
       tone: 'warm',
-      areas: 'Product,Infra',
+      tz: 'America/New_York',
+      areas: 'Growth,Research',
       pruneStarters: true,
       scanSiblings: true,
       runUpgrade: true,
@@ -145,15 +191,29 @@ describe('desk-setup', () => {
     assert.equal(res.ok, true);
     assert.equal(res.mode, 'init');
     assert.equal(res.tone, 'coaching');
+    assert.equal(res.timezone, 'America/New_York');
+    assert.equal(res.synced_repos_vocab, true);
     assert.equal(res.validation.errors, 0);
     assert.equal(res.validation.warnings, 0);
     assert.equal(existsSync(resolve(repo, 'workspace', 'alice')), false);
     assert.equal(existsSync(resolve(repo, 'workspace', 'bob')), false);
     assert.equal(existsSync(resolve(repo, 'workspace', 'mina', 'profile.md')), true);
+    assert.equal(existsSync(resolve(repo, 'workspace', 'mina', 'inbox', 'discarded')), false);
+    assert.match(readFileSync(resolve(repo, 'workspace', 'mina', 'profile.md'), 'utf8'), /\| custom-mgmt \| Owner \|/);
     assert.equal(existsSync(resolve(repo, 'workspace', 'mina', 'repos.yml')), true);
     assert.match(readFileSync(resolve(repo, 'workspace', 'mina', 'repos.yml'), 'utf8'), /core-api/);
     assert.match(readFileSync(resolve(repo, 'content', 'tasks', '2026', '11', 'task_starter-check.md'), 'utf8'), /owner: mina/);
     assert.match(readFileSync(resolve(repo, 'content', 'goals', 'goal_team-os.md'), 'utf8'), /owner: mina/);
+    assert.match(readFileSync(resolve(repo, 'content', 'decisions', 'decision_starter-adr.md'), 'utf8'), /- mina/);
+    assert.match(readFileSync(resolve(repo, 'content', 'playbooks', 'playbook_starter-guide.md'), 'utf8'), /owner: mina/);
+    assert.match(readFileSync(resolve(repo, 'content', 'notes', '2026', '11', 'note_starter-note.md'), 'utf8'), /owner: mina/);
+    assert.match(readFileSync(resolve(repo, 'content', 'meetings', '2026', '11', 'meeting_starter-sync.md'), 'utf8'), /owner: mina/);
+    assert.equal(parseEnvFile(resolve(repo, '.env')).TZ, 'America/New_York');
+    const reposYml = readFileSync(resolve(repo, 'content', 'vocab', 'repos.yml'), 'utf8');
+    assert.match(reposYml, /name: custom-mgmt/);
+    assert.match(reposYml, /name: core-api/);
+    assert.doesNotMatch(reposYml, /name: core-service/);
+    assert.doesNotMatch(reposYml, /name: app-frontend/);
     assert.equal(existsSync(resolve(repo, 'index', 'manifest.jsonl')), true);
     assert.equal(existsSync(resolve(repo, '.hey', 'catalog.sqlite')), true);
 
@@ -161,6 +221,7 @@ describe('desk-setup', () => {
     assert.equal(statusAfter.needs_bootstrap, false);
     assert.equal(statusAfter.is_starter_state, false);
     assert.equal(statusAfter.mode_recommendation, 'join');
+    assert.equal(statusAfter.env.timezone, 'America/New_York');
 
     // Preserve a secret across a join setup
     upsertEnvVariables(resolve(repo, '.env'), { NOTION_TOKEN: 'ntn-keep-me' });

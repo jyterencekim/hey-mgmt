@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { readObservations } from './activity-observations.mjs';
 import { loadMergedKnowledgeEntries } from './activity-state.mjs';
+import { formatDateInTz, resolveRepoTimezone } from './timezone.mjs';
 
 /**
  * Gather Fisher pipeline health data.
@@ -9,11 +10,14 @@ import { loadMergedKnowledgeEntries } from './activity-state.mjs';
  */
 export function gatherStatus(repoRoot, config) {
   const now = new Date();
-  const kstDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(now);
+  const tz = resolveRepoTimezone(repoRoot, { tz: config?.digest?.timezone });
+  const kstDate = formatDateInTz(now, tz);
 
   return {
     timestamp: now.toISOString(),
+    timezone: tz,
     kst_date: kstDate,
+    local_date: kstDate,
     sources: gatherSourceStatus(repoRoot),
     knowledge: gatherKnowledgeStatus(repoRoot),
     observations: gatherObservationStatus(repoRoot, kstDate),

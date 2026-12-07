@@ -10,6 +10,8 @@
  *     should answer “what matters now?” instead of dumping raw updates.
  */
 
+import { formatTimeZoneLabel, resolveRepoTimezone } from './timezone.mjs';
+
 const SOURCE_ICON = {
   slack: ':speech_balloon:',
   confluence: ':page_facing_up:',
@@ -42,19 +44,21 @@ function shortTitle(title, max = 140) {
   return `${normalized.slice(0, max - 1).trimEnd()}…`;
 }
 
-function formatKst(iso) {
+function formatKst(iso, tz) {
   const value = cleanString(iso);
   if (!value) return '';
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return '';
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Seoul',
+  const timeZone = resolveRepoTimezone(process.cwd(), { tz });
+  const formatted = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
     month: 'short',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
-  }).format(parsed) + ' KST';
+    hourCycle: 'h23',
+  }).format(parsed);
+  return `${formatted} ${formatTimeZoneLabel(parsed, timeZone)}`;
 }
 
 function formatSource(source) {

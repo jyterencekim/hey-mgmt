@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { formatDateInTz, formatTimeInTz, resolveRepoTimezone } from './timezone.mjs';
 
 function asString(value, field) {
   if (typeof value !== 'string' || value.trim() === '') {
@@ -7,31 +8,25 @@ function asString(value, field) {
   return value.trim();
 }
 
-function formatInTimeZone(date, options) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Seoul',
-    ...options,
-  }).format(date);
-}
-
-export function toKstDate(value) {
+export function toKstDate(value, tz = resolveRepoTimezone(process.cwd())) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) throw new Error(`invalid changed_at: ${value}`);
-  return formatInTimeZone(date, { year: 'numeric', month: '2-digit', day: '2-digit' }).replaceAll('-', '-');
+  return formatDateInTz(date, tz);
 }
 
-export function toKstTime(value) {
+export function toKstTime(value, tz = resolveRepoTimezone(process.cwd())) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) throw new Error(`invalid changed_at: ${value}`);
-  return formatInTimeZone(date, { hour: '2-digit', minute: '2-digit', hour12: false });
+  return formatTimeInTz(date, tz);
 }
 
 function signatureFor(values) {
   return createHash('sha256').update(values.join('|')).digest('hex').slice(0, 16);
 }
 
-export function normalizeActivityEvent(event) {
+export function normalizeActivityEvent(event, options = {}) {
   const changedAt = asString(event.changed_at, 'changed_at');
+  const tz = resolveRepoTimezone(options?.repoRoot, { tz: options?.tz });
   const normalized = {
     source: asString(event.source, 'source').toLowerCase(),
     object_type: asString(event.object_type, 'object_type'),
@@ -47,8 +42,13 @@ export function normalizeActivityEvent(event) {
     content_hint: event.content_hint && typeof event.content_hint === 'object' ? event.content_hint : null,
   };
 
-  normalized.kst_date = toKstDate(changedAt);
-  normalized.kst_time = toKstTime(changedAt);
+  const localDate = toKstDate(changedAt, tz);
+  const localTime = toKstTime(changedAt, tz);
+  normalized.kst_date = localDate;
+  normalized.kst_time = localTime;
+  normalized.local_date = localDate;
+  normalized.local_time = localTime;
+  normalized.timezone = tz;
   normalized.log_key = `${normalized.source}:${normalized.object_id}:${normalized.kst_date}`;
   normalized.signature = signatureFor([
     normalized.source,

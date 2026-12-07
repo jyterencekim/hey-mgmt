@@ -3,6 +3,7 @@ import { loadManifest } from './indexer.mjs';
 import { currentIteration, nextIteration } from './iteration.mjs';
 import { buildCarryPlan, formatCarryPlan } from './iteration-carry.mjs';
 import { buildHygieneReport, formatHygieneReport } from './hygiene.mjs';
+import { resolveRepoTimezone, todayInTz } from './timezone.mjs';
 
 // D4 (note_automated-initiative-task-hygiene-strategy): weekly commitment is
 // capped per member; the cap applies to iteration membership.
@@ -18,8 +19,8 @@ function dateOnly(value) {
   return match ? match[1] : null;
 }
 
-function kstToday() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+function kstToday(repoRoot) {
+  return todayInTz(resolveRepoTimezone(repoRoot));
 }
 
 /**
@@ -30,7 +31,7 @@ function kstToday() {
  */
 export async function buildIterationPrepackage(repoRoot, options = {}) {
   const root = resolve(repoRoot ?? process.cwd());
-  const today = dateOnly(options.today) ?? kstToday();
+  const today = dateOnly(options.today) ?? kstToday(root);
   const closing = options.closing ?? currentIteration(new Date(`${today}T12:00:00`));
   const next = nextIteration(closing);
   if (!next) throw new Error(`--closing must use YYYY-WNN format (got: ${closing})`);

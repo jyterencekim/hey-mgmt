@@ -2815,7 +2815,8 @@ activity
   .action(async (options) => {
     try {
       const { getDigestData } = await import('./lib/activity-runner.mjs');
-      const date = options.date ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+      const { resolveRepoTimezone, todayInTz } = await import('./lib/timezone.mjs');
+      const date = options.date ?? todayInTz(resolveRepoTimezone(repoRoot));
       const result = getDigestData({ repoRoot, date });
       console.log(JSON.stringify(result, null, 2));
     } catch (error) {
@@ -2868,13 +2869,10 @@ activity
         throw new Error('No digest channel configured. Use --channel <id> or set digest.channel in config.');
       }
 
-      const date = options.date ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
-      const schedule = options.schedule ?? new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Asia/Seoul',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }).format(new Date());
+      const { resolveRepoTimezone, formatDateInTz, formatTimeInTz } = await import('./lib/timezone.mjs');
+      const tz = resolveRepoTimezone(repoRoot, { tz: runtimeConfig.digest?.timezone });
+      const date = options.date ?? formatDateInTz(new Date(), tz);
+      const schedule = options.schedule ?? formatTimeInTz(new Date(), tz);
       const digest = getDigestData({ repoRoot, date });
       const blocks = buildDigestBlocks({
         promoted: digest.promoted,
@@ -3121,7 +3119,7 @@ setupCmd
     }
     console.log(`Desk setup status (${status.repo_root})`);
     console.log(`  needs_bootstrap: ${status.needs_bootstrap} | recommended mode: ${status.mode_recommendation}`);
-    console.log(`  member: ${status.env.member || '(unset)'} | language: ${status.env.language || '(unset)'} | tone: ${status.env.tone || '(unset)'}`);
+    console.log(`  member: ${status.env.member || '(unset)'} | language: ${status.env.language || '(unset)'} | tone: ${status.env.tone || '(unset)'} | tz: ${status.env.timezone || status.detected_timezone || 'UTC'}`);
     console.log(`  node: ${status.tools.node.version} (${status.tools.node.ok ? 'ok' : 'upgrade needed'}) | pnpm: ${status.tools.pnpm.installed ? status.tools.pnpm.version : 'missing'} | gh: ${status.tools.gh.installed ? (status.tools.gh.authenticated ? 'authed' : 'unauthed') : 'missing'}`);
     console.log(`  sibling git repos: ${status.sibling_git_repos.map((r) => r.name).join(', ') || '(none)'}`);
   });
@@ -3134,8 +3132,11 @@ setupCmd
   .option('--role <role>', 'Member role label for content/vocab/members.yml')
   .option('--lang <code>', 'Preferred response language (en, ko, ja, zh, ...)', 'en')
   .option('--tone <tone>', 'Interaction tone (concise|terse, balanced, coaching|warm)', 'balanced')
+  .option('--tz <iana>', 'IANA timezone (e.g. America/New_York, Europe/London, Asia/Seoul)')
   .option('--areas <csv>', 'Comma-separated domain areas (init mode)')
   .option('--prune-starters', 'Remove untouched starter fixtures (alice/bob) in init mode')
+  .option('--sync-repos-vocab', 'Sync content/vocab/repos.yml with repo name, siblings, and prune placeholders')
+  .option('--no-sync-repos-vocab', 'Skip syncing content/vocab/repos.yml')
   .option('--no-repos-scan', 'Skip auto-generating workspace/<member>/repos.yml')
   .option('--no-upgrade', 'Skip building index/catalog/kg during apply')
   .option('--json', 'Output JSON')
@@ -3148,8 +3149,10 @@ setupCmd
         role: options.role,
         lang: options.lang,
         tone: options.tone,
+        tz: options.tz,
         areas: options.areas,
         pruneStarters: Boolean(options.pruneStarters),
+        syncReposVocab: options.syncReposVocab,
         scanSiblings: options.reposScan !== false,
         runUpgrade: options.upgrade !== false,
       });

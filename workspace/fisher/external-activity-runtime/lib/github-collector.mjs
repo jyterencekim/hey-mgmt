@@ -4,6 +4,7 @@ import { basename, extname, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { ingestActivityEvents } from '../../../../scripts/lib/activity-runner.mjs';
 import { appendKnowledgeEntry } from '../../../../scripts/lib/activity-state.mjs';
+import { formatDateInTz, resolveRepoTimezone } from '../../../../scripts/lib/timezone.mjs';
 import {
   readJson,
   stableHash,
@@ -61,13 +62,8 @@ function repoEntryOwnerRepo(entry) {
   return normalizeOwnerRepo(entry?.owner_repo ?? entry?.repo ?? entry?.remote ?? entry?.name);
 }
 
-function formatKstDate(value) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(value));
+function formatKstDate(value, tz) {
+  return formatDateInTz(value, tz);
 }
 
 function activitySignature(values) {
@@ -493,7 +489,7 @@ export class GitHubCollector {
         };
         events.push(event);
 
-        const kstDate = formatKstDate(changedAt);
+        const kstDate = formatKstDate(changedAt, resolveRepoTimezone(this.repoRoot, { tz: this.config?.digest?.timezone }));
         appendKnowledgeEntry(this.repoRoot, {
           id: `kn_${stableHash(['github-file', ownerRepo, branch, file.path, file.sha]).slice(0, 24)}`,
           source: 'github',
