@@ -1,6 +1,18 @@
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { loadIndexJson, loadManifest } from './indexer.mjs';
 import { normalizeText, uniqueStrings } from './text-utils.mjs';
+
+function tryOpenKgDb(repoRoot) {
+  const dbPath = resolve(repoRoot, '.kg', 'graph.sqlite');
+  if (!existsSync(dbPath)) return null;
+  try {
+    return new DatabaseSync(dbPath, { readOnly: true });
+  } catch {
+    return null;
+  }
+}
 
 const PATH_SCORE = 3.0;
 const REPO_SCORE = 2.0;
@@ -208,7 +220,48 @@ function obligationKey(obligation) {
   return `${normalizeText(obligation.title)}|${normalizeText((obligation.actions ?? []).join(' '))}`;
 }
 
-function buildRelatedArtifacts(record, manifestById, backlinks) {
+function buildRelatedArtifacts(record, manifestById, backlinks, kgDb = null) {
+  if (kgDb) {
+    const kgId = `mgmt:${record.id}`;
+    const edgeRows = kgDb.prepare('SELECT src, rel, dst FROM edges WHERE derived = 0 AND (src = ? OR dst = ?)').all(kgId, kgId);
+    const nodeStmt = kgDb.prepare('SELECT id, ns, kind, title, source FROM nodes WHERE id = ?');
+    const byId = new Map();
+
+    for (const edge of edgeRows) {
+      const otherId = edge.src === kgId ? edge.dst : edge.src;
+      const otherNode = nodeStmt.get(otherId);
+      if (!otherNode) continue;
+      if (otherNode.ns === 'mgmt') {
+        const bareId = otherId.slice('mgmt:'.length);
+        const item = manifestById.get(bareId);
+        if (!item) continue;
+        if (!byId.has(bareId)) {
+          byId.set(bareId, {
+            id: item.id,
+            title: item.title,
+            type: item.type,
+            path: item.path,
+            context: edge.rel,
+          });
+        }
+      } else if (otherNode.ns === 'skill' || (otherNode.ns === 'vocab' && otherNode.kind === 'external_dep')) {
+        if (!byId.has(otherId)) {
+          byId.set(otherId, {
+            id: otherId,
+            title: otherNode.title,
+            type: otherNode.ns === 'skill' ? 'skill' : 'external_dep',
+            path: otherNode.source ?? '',
+            context: edge.rel,
+          });
+        }
+      }
+    }
+
+    const related = [...byId.values()];
+    related.sort((a, b) => a.id.localeCompare(b.id));
+    return related;
+  }
+
   const linkedIds = new Set([
     ...(record.relations_out ?? []).map((relation) => relation.target),
     ...(record.links_out ?? []),
@@ -382,11 +435,92 @@ export function showDependency(options = {}) {
   const manifest = loadManifest(repoRoot);
   const manifestById = new Map(manifest.map((item) => [item.id, item]));
   const backlinks = loadIndexJson(repoRoot, 'backlinks.json', {});
+  const kgDb = tryOpenKgDb(repoRoot);
+  try {
+    return {
+      ...record,
+      related_artifacts: buildRelatedArtifacts(record, manifestById, backlinks, kgDb),
+    };
+  } finally {
+    if (kgDb) kgDb.close();
+  }
+}
 
-  return {
-    ...record,
-    related_artifacts: buildRelatedArtifacts(record, manifestById, backlinks),
-  };
+function findMatchingEncodedRules(kgDb, hints, limit = 12) {
+  if (!kgDb) return [];
+  try {
+    const ruleRows = kgDb.prepare(`
+      SELECT id, kind, title, source, meta_json
+      FROM nodes
+      WHERE ns = 'rule'
+    `).all();
+    if (!ruleRows.length) return [];
+
+    const govStmt = kgDb.prepare(`
+      SELECT dst FROM edges
+      WHERE derived = 0 AND src = ? AND rel = 'governs'
+    `);
+
+    const matched = [];
+    for (const r of ruleRows) {
+      let meta = {};
+      try { meta = JSON.parse(r.meta_json ?? '{}'); } catch {}
+      const triggers = meta.triggers ?? {};
+      const govTargets = govStmt.all(r.id).map((e) => String(e.dst));
+      const repoTerms = uniqueStrings([
+        ...(Array.isArray(triggers.repos) ? triggers.repos : []),
+        ...govTargets.filter((d) => d.startsWith('vocab:repo:')).map((d) => d.slice('vocab:repo:'.length)),
+      ]);
+      const entityTerms = uniqueStrings([
+        ...(Array.isArray(triggers.entities) ? triggers.entities : []),
+        ...govTargets.filter((d) => d.startsWith('vocab:entity:')).map((d) => d.slice('vocab:entity:'.length)),
+      ]);
+
+      let score = 0;
+      const reasons = [];
+      for (const term of repoTerms) {
+        if (hints.repos.some((h) => normalizeText(term) === h) || phraseMatch(hints.normalized_intent, term)) {
+          score += REPO_SCORE;
+          reasons.push(`repo:${term}`);
+          break;
+        }
+      }
+      for (const term of entityTerms) {
+        if (hints.entities.some((h) => normalizeText(term) === h) || phraseMatch(hints.normalized_intent, term)) {
+          score += ENTITY_SCORE;
+          reasons.push(`entity:${term}`);
+          break;
+        }
+      }
+      if (score === 0 && hints.tokens.length > 0) {
+        const textTokens = tokenize([r.title, meta.when ?? '', meta.must_not ?? ''].join(' '));
+        const hits = hints.tokens.filter((t) => bestTokenScore(t, textTokens) >= 0.85);
+        if (hits.length >= 2) {
+          score += hits.length * 0.6;
+          reasons.push(`tokens:${hits.slice(0, 3).join(',')}`);
+        }
+      }
+      if (score > 0) {
+        matched.push({
+          id: r.id,
+          kind: r.kind,
+          severity: meta.severity ?? 'required',
+          statement: r.title,
+          when: meta.when ?? null,
+          must_not: meta.must_not ?? null,
+          verify: meta.verify ?? null,
+          parent_id: meta.parent_id ?? null,
+          source: r.source ?? null,
+          governs: govTargets,
+          score: Number(score.toFixed(2)),
+          reasons,
+        });
+      }
+    }
+    return matched.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, limit);
+  } catch {
+    return [];
+  }
 }
 
 export function checkDependencies(options = {}) {
@@ -398,24 +532,32 @@ export function checkDependencies(options = {}) {
   const backlinks = loadIndexJson(repoRoot, 'backlinks.json', {});
   const limit = Number(options.limit ?? 10);
   const semanticById = options.semanticById ?? null;
+  const kgDb = tryOpenKgDb(repoRoot);
 
-  const ranked = payload.dependencies
-    .map((record) => {
-      const score = scoreDependency(record, hints, semanticById);
-      return {
-        ...score,
-        record,
-        related_artifacts: buildRelatedArtifacts(record, manifestById, backlinks),
-      };
-    })
-    .filter((entry) => entry.accept)
-    .sort((a, b) => {
-      if (b.structured_score !== a.structured_score) return b.structured_score - a.structured_score;
-      if (b.total_score !== a.total_score) return b.total_score - a.total_score;
-      if (b.record.updated_at !== a.record.updated_at) return b.record.updated_at.localeCompare(a.record.updated_at);
-      return a.record.id.localeCompare(b.record.id);
-    })
-    .slice(0, limit);
+  let ranked;
+  let encodedRules = [];
+  try {
+    ranked = payload.dependencies
+      .map((record) => {
+        const score = scoreDependency(record, hints, semanticById);
+        return {
+          ...score,
+          record,
+          related_artifacts: buildRelatedArtifacts(record, manifestById, backlinks, kgDb),
+        };
+      })
+      .filter((entry) => entry.accept)
+      .sort((a, b) => {
+        if (b.structured_score !== a.structured_score) return b.structured_score - a.structured_score;
+        if (b.total_score !== a.total_score) return b.total_score - a.total_score;
+        if (b.record.updated_at !== a.record.updated_at) return b.record.updated_at.localeCompare(a.record.updated_at);
+        return a.record.id.localeCompare(b.record.id);
+      })
+      .slice(0, limit);
+    encodedRules = findMatchingEncodedRules(kgDb, hints, limit);
+  } finally {
+    if (kgDb) kgDb.close();
+  }
 
   const aggregatedObligations = new Map();
   const aggregatedVerification = new Map();
@@ -476,5 +618,6 @@ export function checkDependencies(options = {}) {
     })),
     obligations: [...aggregatedObligations.values()],
     verification: [...aggregatedVerification.values()],
+    encoded_rules: encodedRules,
   };
 }

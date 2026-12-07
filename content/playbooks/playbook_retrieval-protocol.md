@@ -118,7 +118,7 @@ candidate is wrong.
 
 Examples:
 
-- If a LINE NEXT liquidity memo wins, search `D14`, `5M`, `ALM`, and
+- If a PartnerCorp liquidity memo wins, search `D14`, `5M`, `ALM`, and
   `withdrawal-control` before finalizing.
 - If a task list wins, search linked notes, inbox sends, owner-specific work,
   and current-iteration status before saying something is absent.

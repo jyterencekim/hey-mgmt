@@ -2,7 +2,11 @@
   "alice": [
     "goal_team-os-adoption",
     "initiative_team-workspace-onboarding",
+    "playbook_bounded-breadth-focus",
     "task_complete-team-onboarding"
+  ],
+  "none": [
+    "decision_adr-bounded-breadth-focus-and-fold"
   ],
   "team": [
     "decision_adr-agent-agnostic-desk-bootstrap",

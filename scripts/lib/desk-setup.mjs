@@ -756,6 +756,51 @@ function syncReposVocab(repoRoot, { scanSiblings = true } = {}) {
   data.situations = nextSituations;
 
   writeFileSync(path, `${header}${stringifyYaml(data)}`, 'utf8');
+
+  if (selfName && selfName !== 'hey-mgmt') {
+    const contentRoot = resolve(repoRoot, 'content');
+    for (const filePath of walkMarkdownUnder(resolve(contentRoot, 'notes', 'dependencies'))) {
+      const artifact = parseArtifact(filePath, contentRoot);
+      const fm = { ...artifact.frontmatter };
+      const contract = fm.x_change_contract;
+      if (!contract || typeof contract !== 'object') continue;
+      let changed = false;
+      if (Array.isArray(contract.triggers?.repos)) {
+        const nextRepos = contract.triggers.repos.map((r) => (r === 'hey-mgmt' ? selfName : r));
+        if (JSON.stringify(nextRepos) !== JSON.stringify(contract.triggers.repos)) {
+          contract.triggers = { ...contract.triggers, repos: nextRepos };
+          changed = true;
+        }
+      }
+      if (Array.isArray(contract.obligations)) {
+        let obligationsChanged = false;
+        const nextObligations = contract.obligations.map((ob) => {
+          if (!ob || typeof ob !== 'object') return ob;
+          const nextOb = { ...ob };
+          if (nextOb.repo === 'hey-mgmt') {
+            nextOb.repo = selfName;
+            obligationsChanged = true;
+          }
+          if (Array.isArray(nextOb.repos)) {
+            const nextObRepos = nextOb.repos.map((r) => (r === 'hey-mgmt' ? selfName : r));
+            if (JSON.stringify(nextObRepos) !== JSON.stringify(nextOb.repos)) {
+              nextOb.repos = nextObRepos;
+              obligationsChanged = true;
+            }
+          }
+          return nextOb;
+        });
+        if (obligationsChanged) {
+          contract.obligations = nextObligations;
+          changed = true;
+        }
+      }
+      if (changed) {
+        writeArtifact(filePath, fm, `${artifact.body}\n`);
+      }
+    }
+  }
+
   return true;
 }
 

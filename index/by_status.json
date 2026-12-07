@@ -27,6 +27,7 @@
     "note_frontmatter-schema-change-contract",
     "playbook_agent-commit-and-shell-hygiene",
     "playbook_agent-session-conventions",
+    "playbook_bounded-breadth-focus",
     "playbook_calver-versioning-convention",
     "playbook_codex-agent-compliance-guide",
     "playbook_delivery-practices",
@@ -47,6 +48,7 @@
     "playbook_task-status-lifecycle"
   ],
   "none": [
+    "decision_adr-bounded-breadth-focus-and-fold",
     "decision_adr-display-task-titles-not-ids",
     "decision_adr-loop-control-driver-surface",
     "decision_adr-qmd-local-retrieval-backend",

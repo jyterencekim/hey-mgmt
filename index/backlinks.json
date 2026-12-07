@@ -110,6 +110,7 @@
     "playbook_task-status-lifecycle"
   ],
   "decision_adr-loop-control-driver-surface": [
+    "decision_adr-bounded-breadth-focus-and-fold",
     "decision_adr-task-watchers-field",
     "decision_adr-three-layer-task-timeline"
   ],
@@ -148,7 +149,8 @@
     "playbook_loop-control-usage-guide"
   ],
   "playbook_loop-control-usage-guide": [
-    "decision_adr-loop-control-driver-surface"
+    "decision_adr-loop-control-driver-surface",
+    "playbook_bounded-breadth-focus"
   ],
   "decision_ideas-and-promote-workflow": [
     "decision_adr-kg-v2-operating-decisions",
@@ -187,5 +189,8 @@
   ],
   "decision_adr-repo-wide-capability-upgra": [
     "decision_adr-agent-agnostic-desk-bootstrap"
+  ],
+  "decision_adr-bounded-breadth-focus-and-fold": [
+    "playbook_bounded-breadth-focus"
   ]
 }

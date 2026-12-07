@@ -39,7 +39,12 @@ describe('desk-cron', () => {
       ['activity-sync', 'desk-morning-prep', 'desk-midday-compass', 'desk-evening-scaffold'],
     );
 
-    configureConnector(tmpRoot, 'github', { mode: 'api-token', enabled: true, repos: 'acme/api' });
+    configureConnector(tmpRoot, 'github', {
+      mode: 'api-token',
+      enabled: true,
+      repos: 'acme/api',
+      envUpdates: { GITHUB_TOKEN: 'ghp_test_token' },
+    });
     configureConnector(tmpRoot, 'drive', { mode: 'agent-mcp', enabled: true, folders: 'fld-1' });
 
     const rendered = renderCronJob(tmpRoot, { job: 'activity-sync', tz: 'Asia/Seoul' });

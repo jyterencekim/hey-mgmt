@@ -1,6 +1,7 @@
 {
   "decision": [
     "decision_adr-agent-agnostic-desk-bootstrap",
+    "decision_adr-bounded-breadth-focus-and-fold",
     "decision_adr-consolidate-intelligence-graph-into-mgmt",
     "decision_adr-display-task-titles-not-ids",
     "decision_adr-goal-as-seventh-type",
@@ -46,6 +47,7 @@
   "playbook": [
     "playbook_agent-commit-and-shell-hygiene",
     "playbook_agent-session-conventions",
+    "playbook_bounded-breadth-focus",
     "playbook_calver-versioning-convention",
     "playbook_codex-agent-compliance-guide",
     "playbook_delivery-practices",

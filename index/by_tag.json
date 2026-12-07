@@ -1,6 +1,7 @@
 {
   "Automation": [
     "decision_adr-agent-agnostic-desk-bootstrap",
+    "decision_adr-bounded-breadth-focus-and-fold",
     "decision_adr-consolidate-intelligence-graph-into-mgmt",
     "decision_adr-kg-v2-operating-decisions",
     "decision_adr-loop-control-driver-surface",
@@ -14,11 +15,15 @@
   "ChangeImpact": [
     "note_frontmatter-schema-change-contract"
   ],
+  "Design": [
+    "decision_adr-bounded-breadth-focus-and-fold"
+  ],
   "DeveloperExperience": [
     "decision_adr-agent-agnostic-desk-bootstrap",
     "playbook_launch-management-frontend"
   ],
   "Documentation": [
+    "decision_adr-bounded-breadth-focus-and-fold",
     "decision_adr-display-task-titles-not-ids",
     "decision_adr-loop-control-driver-surface",
     "decision_adr-narrow-staleness-to-tasks",
@@ -27,6 +32,7 @@
     "decision_adr-three-layer-task-timeline",
     "decision_ideas-and-promote-workflow",
     "playbook_agent-session-conventions",
+    "playbook_bounded-breadth-focus",
     "playbook_calver-versioning-convention",
     "playbook_codex-agent-compliance-guide",
     "playbook_file-placement",
@@ -78,6 +84,7 @@
   ],
   "Operations": [
     "decision_adr-agent-agnostic-desk-bootstrap",
+    "decision_adr-bounded-breadth-focus-and-fold",
     "decision_adr-consolidate-intelligence-graph-into-mgmt",
     "decision_adr-display-task-titles-not-ids",
     "decision_adr-goal-as-seventh-type",
@@ -114,6 +121,7 @@
     "note_frontmatter-schema-change-contract",
     "playbook_agent-commit-and-shell-hygiene",
     "playbook_agent-session-conventions",
+    "playbook_bounded-breadth-focus",
     "playbook_calver-versioning-convention",
     "playbook_codex-agent-compliance-guide",
     "playbook_delivery-practices",
@@ -150,5 +158,9 @@
   ],
   "Security": [
     "playbook_agent-commit-and-shell-hygiene"
+  ],
+  "UX": [
+    "decision_adr-bounded-breadth-focus-and-fold",
+    "playbook_bounded-breadth-focus"
   ]
 }

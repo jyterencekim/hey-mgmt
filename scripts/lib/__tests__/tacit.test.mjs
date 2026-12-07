@@ -59,7 +59,7 @@ function makeFixtureRepo() {
 }
 
 describe('tacit feedback loop ledger', () => {
-  it('captures with hey.tacit.event.v1 schema, reads legacy superearn.tacit.event.v1, deduplicates, and auto-elevates', () => {
+  it('captures with hey.tacit.event.v1 schema, reads legacy mgmt.tacit.event.v1, deduplicates, and auto-elevates', () => {
     const root = makeFixtureRepo();
     try {
       const first = captureTacit(root, {
@@ -81,7 +81,7 @@ describe('tacit feedback loop ledger', () => {
         first.path,
         readFileSync(first.path, 'utf8') +
           JSON.stringify({
-            schema: 'superearn.tacit.event.v1',
+            schema: 'mgmt.tacit.event.v1',
             event_id: 'ev_legacy_01',
             member: 'bob',
             ts: '2026-12-01T01:05:00Z',

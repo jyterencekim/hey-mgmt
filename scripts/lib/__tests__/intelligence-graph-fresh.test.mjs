@@ -12,7 +12,7 @@ let cfg;
 function setup() {
   tmpRoot = resolve(tmpdir(), `test-kg-fresh-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   mkdirSync(resolve(tmpRoot, 'content', 'tasks'), { recursive: true });
-  mkdirSync(resolve(tmpRoot, 'workspace', 'terence'), { recursive: true });
+  mkdirSync(resolve(tmpRoot, 'workspace', 'alice'), { recursive: true });
   mkdirSync(resolve(tmpRoot, 'skills', 'demo-skill'), { recursive: true });
   mkdirSync(resolve(tmpRoot, '.kg'), { recursive: true });
 
@@ -57,7 +57,7 @@ describe('graphNeedsBuild & getDb staleness auto-rebuild', () => {
 
   it('returns true when a workspace markdown file is newer than dbPath', () => {
     writeFileSync(cfg.dbPath, 'fake-sqlite');
-    const ws = resolve(tmpRoot, 'workspace/terence/note_scratch.md');
+    const ws = resolve(tmpRoot, 'workspace/alice/note_scratch.md');
     writeFileSync(ws, '---\nid: note_scratch\ntype: note\n---\n');
     bumpMtime(ws, 60_000);
 
@@ -67,7 +67,7 @@ describe('graphNeedsBuild & getDb staleness auto-rebuild', () => {
   it('returns true when a skills markdown file is newer than dbPath', () => {
     writeFileSync(cfg.dbPath, 'fake-sqlite');
     const sk = resolve(tmpRoot, 'skills/demo-skill/SKILL.md');
-    writeFileSync(sk, '---\nname: demo-skill\nowner: terence\n---\n');
+    writeFileSync(sk, '---\nname: demo-skill\nowner: alice\n---\n');
     bumpMtime(sk, 60_000);
 
     assert.equal(graphNeedsBuild(cfg), true);

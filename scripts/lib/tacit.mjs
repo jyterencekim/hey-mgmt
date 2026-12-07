@@ -30,7 +30,7 @@ export const TACIT_GRADUATIONS = ['rule', 'skill', 'adr', 'deterministic-guard']
 
 const EVENT_FILE_RE = /^events-(\d{4}-\d{2})\.jsonl$/;
 const NON_HUMAN_MEMBERS = new Set(['fisher', 'agent', 'team']);
-const ACCEPTED_SCHEMAS = new Set(['hey.tacit.event.v1', 'superearn.tacit.event.v1']);
+const ACCEPTED_SCHEMAS = new Set(['hey.tacit.event.v1', 'mgmt.tacit.event.v1']);
 const DEDUP_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function normalizePatternKey(text) {
