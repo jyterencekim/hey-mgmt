@@ -1,10 +1,10 @@
 schema: kg-encoded/v1
 source_id: mgmt:playbook_operating-philosophy
 source_path: content/playbooks/playbook_operating-philosophy.md
-source_sha256: sha256:53b37c2676e01e7039d8ad40179c0ea966a809c7970c5f137b31ea54bac2f7d7
+source_sha256: sha256:5aeb32a04bae5e50c1ac61e583b67eca8e504e76efc5d64630889f531435503d
 encoded_by: member:lead
 encoded_at: 2026-12-08
-summary: "Core operating philosophy (v2.0) built on five principles: a shared Markdown+git ledger across 3 clean layers with personal agent freedom, fixed 1-week cadence with a 3-tier work model and 3-layer timeline, inbox-first chaos containment, context-poisoning-aware doc maintenance with closed-loop retros, and a deterministic verification floor paired with a human judgment and irreversible-authority ceiling."
+summary: "Core operating philosophy (v2.1) built on six principles: a shared Markdown+git ledger across 3 clean layers with personal agent freedom, fixed 1-week cadence with a 3-tier work model and 3-layer timeline, inbox-first chaos containment, context-poisoning-aware doc maintenance with closed-loop retros, a deterministic verification floor paired with a human judgment ceiling, and command-free execution via agent delegation, external cron, and passive skills."
 propositions:
   - id: prop_shared_ledger_three_layers
     kind: invariant
@@ -39,6 +39,15 @@ propositions:
     when: Designing pipelines or executing irreversible actions.
     must_not: Treat green automated checks as a substitute for human approval on irreversible actions.
     verify: Verify automated checks pass and obtain explicit human approval before irreversible execution.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: command_free_execution_delegation_cron_passive
+    kind: rule
+    statement: Retire direct human CLI or slash-command invocation so personal AI agents invoke hey behind the scenes; route periodic external or team jobs to a shared always-on agent cron host and codify situational local behaviors as always-on passive skills.
+    when: Designing or executing operational workflows across human desks and shared runtimes.
+    must_not: Require humans to memorize manual commands for routine workflows, embed external polling daemons inside static mgmt, or rely on manual triggers for always-on local discipline.
+    verify: Humans interact in natural language, periodic ingestion/briefings run on shared agent crons, and local cross-cutting rules execute as passive skills.
     severity: required
     governs:
       - vocab:repo:hey-mgmt

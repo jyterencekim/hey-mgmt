@@ -4,7 +4,7 @@ type: playbook
 title: "Operating Philosophy: Why This System Exists"
 created_at: '2026-03-06'
 updated_at: '2026-12-08'
-playbook_version: 2.0.0
+playbook_version: 2.1.0
 owner: team
 status: active
 tags:
@@ -103,3 +103,13 @@ Playbooks, decisions, and tasks capture lessons. Improving an artifact improves 
 - **Deterministic Floor (`MUST`):** Automate schema validation (`./hey validate`), lints, tests, invariant/conservation checks, and secret guards (`./hey security check`) in deterministic pipelines so baseline quality is enforced without human policing.
 - **Human Judgment Ceiling (`SHOULD`/`MUST`):** Focus human cognitive bandwidth on architecture fit, business context, trade-offs, upstream inquiry, and **irreversible change authority** (production deploys, financial transfers, external commitments, and human-set `goal`s).
 - **Safety Boundary:** Green automated checks establish the deterministic floor; they never replace live safety verification or explicit human approval for irreversible actions.
+
+## Principle 6: Command-Free Execution — Agent Delegation, External Cron, and Passive Skills
+
+> Retire manual command invocation; route execution by cadence and context.
+
+Humans forget or abandon workflows that require memorizing CLI flags or slash commands. Execution splits cleanly by who runs it and when:
+
+- **Retire Direct Human Command Invocation (`MUST`):** Humans state intent in natural language; personal AI agents invoke `./hey` commands behind the scenes as the deterministic substrate (`AGENTS.md`).
+- **Route Periodic External & Team Jobs to Shared Agent Cron (`MUST`):** Time-scheduled jobs that monitor external channels or run team-wide routines (external activity ingestion, morning/night briefings, periodic index/KG sweeps) run as scheduled cron jobs on a shared always-on agent (e.g., an `agent-runtime` host), outside the static `mgmt` core.
+- **Enact Situational Local Rules as Passive Skills (`MUST`):** Local session behaviors triggered by context (`where-am-i`, `explanatory-integrity`, `tacit-distill`, `upstream-questions`, `update-task-tree`, `doc-sync-gate`) run automatically as always-on **passive skills** without manual invocation.
