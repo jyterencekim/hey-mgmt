@@ -1,97 +1,58 @@
 schema: kg-encoded/v1
 source_id: mgmt:playbook_bounded-breadth-focus
 source_path: content/playbooks/playbook_bounded-breadth-focus.md
-source_sha256: sha256:5c9d975c605d8fc7001a39b9f733403b625c11c1636f92be4eb25916e255233e
+source_sha256: sha256:a157138ae76f76da26ba0029b395b3e278f071910dcf43d64265c7d70e53f579
 encoded_by: member:lead
 encoded_at: 2026-12-08
-summary: Operational guide for bounded-breadth focus (default B=2), non-destructive folding, and dual-coordinate Where-Am-I navigation (MAP and PATH) across work and inbox planes.
+summary: Operate the 4-section v3 Pull Brief (Now <= 2 doing + 3d+ Scope-Cut, Must-Pull/Risk via d <= 2k Critical Chain, Next 3, Inbox) and ./hey where --snap / --plan-* without sidecar focus ledgers.
 propositions:
-  - id: prop_non_destructive_fold
+  - id: four_section_pull_brief
     kind: invariant
-    statement: Folding items MUST NOT alter `status`, `priority`, `due_date`, or markdown bodies in `content/` or `inbox/`.
-    when: Grouping items with `./hey focus fold` or navigating with `./hey focus`.
-    must_not: Mutate canonical task or inbox files during focus/fold operations.
-    verify: Confirm `git status` shows no unintended edits to `content/` or `inbox/` after `./hey focus` commands.
+    statement: Pull Brief projects Now (doing <= 2 with 3d+ Scope-Cut alerts), Must-Pull/Risk (Red/Amber Critical Chain heads, blocked/overdue, cross-owner handoffs), Next 3 unblocked ready tasks, and open Inbox items directly from canonical files.
+    when: Running ./hey task brief or ./hey task health
+    must_not: Mutate content/ or inbox/ files or reintroduce ./hey focus / ./hey packet commands
+    verify: ./hey task brief --member $MEMBER && ./hey task health
     severity: required
     governs:
       - vocab:repo:hey-mgmt
-  - id: prop_pin_until_released
-    kind: rule
-    statement: Active focus slots stay pinned until completed, parked, or swapped; urgent folded items surface as `preemption_alerts` rather than silently overwriting active slots.
-    when: Managing simultaneous slots or handling urgent items in the Folded Shelf.
-    must_not: Silently evict an active slot when a new item arrives.
-    verify: Inspect `preemption_alerts` and `parallel_slots` via `./hey where --member $MEMBER`.
-    severity: required
-    governs:
-      - vocab:repo:hey-mgmt
-  - id: prop_dual_coordinates_before_switch
-    kind: rule
-    statement: Inspect both `MAP` (canonical lineage) and `PATH` (cycle-free DFS spine and parallel slots) before switching branches, and leave a `--hint` when parking or ascending.
-    when: Switching focus branches, parking work, or ascending from deep work.
-    must_not: Switch branches blindly without checking `MAP`/`PATH` or omit resumption hints on deep parks.
-    verify: Run `./hey where --member $MEMBER` and pass `--hint` on `park`/`ascend`.
-    severity: recommended
-    governs:
-      - vocab:repo:hey-mgmt
-  - id: prop_async_batch_verification
-    kind: rule
-    statement: Let background agent outputs queue in `inbox`/`loop` for batched review rather than live-watching multiple background agents simultaneously; interrupt in real time only for `preemption_alerts`.
-    when: Running background agents alongside deep work.
-    must_not: Live-watch multiple background agent streams concurrently.
-    verify: Review queued outputs in batches via `inbox`/`loop`.
-    severity: recommended
-    governs:
-      - vocab:repo:hey-mgmt
+    triggers:
+      repos:
+        - hey-mgmt
 procedure:
   cycle_policy: acyclic
   nodes:
     - id: start
       kind: start
-      title: Orient in focus system
-    - id: check_where
+      title: Check active doing WIP and Pull Brief
+      tool: ./hey task brief --member $MEMBER
+    - id: check_now_and_scope_cut
       kind: check
-      title: Inspect MAP, PATH, parallel slots, and preemption alerts
-    - id: navigate_or_fold
-      kind: branch
-      title: Choose depth-first navigation, fold, or plane bridge
-    - id: dive_or_swap
+      title: Review Now (doing <= 2) and cut scope on any task stalled 3+ workdays
+    - id: pull_next_or_risk
       kind: action
-      title: Dive into target or swap folded item into active slot
-    - id: fold_or_park
+      title: Pull highest-priority Must-Pull/Risk head or Next 3 task when doing < 2
+      tool: ./hey task claim --task <id>
+    - id: update_plan_and_snap
       kind: action
-      title: Non-destructively fold items or park with resumption hint
-    - id: ascend
-      kind: action
-      title: Ascend DFS spine with optional resume hint
+      title: Update
+      tool: ./hey where --member $MEMBER --lang <ko|en> --cause "..." --result "..." --snap
     - id: end
       kind: end
-      title: Focus state updated without mutating canonical artifacts
+      title: Canonical tasks and daily log stay current within WIP <= 2
   edges:
     - src: start
       rel: leads_to
-      dst: check_where
-      guidance: Run `./hey where --member $MEMBER` (or `--plane inbox`) to inspect `MAP`, `PATH`, active slots, and `preemption_alerts`.
-    - src: check_where
+      dst: check_now_and_scope_cut
+      guidance: Inspect Now (doing/2), Must-Pull/Risk (Red/Amber d <= 2k chains), Next 3, and Inbox.
+    - src: check_now_and_scope_cut
       rel: leads_to
-      dst: navigate_or_fold
-      guidance: Determine whether to dive deeper, swap/fold items, or unwind the DFS spine.
-    - src: navigate_or_fold
-      rel: triggers
-      dst: dive_or_swap
-      guidance: Use `./hey focus dive <id>` to push onto the spine (auto-folding siblings) or `./hey focus swap <slot> <id>`.
-    - src: navigate_or_fold
-      rel: triggers
-      dst: fold_or_park
-      guidance: Use `./hey focus fold` to bundle items non-destructively or `./hey focus park <slot> --hint "..."` to pause.
-    - src: dive_or_swap
+      dst: pull_next_or_risk
+      guidance: If doing > 2, finish or pause one item before pulling; if stalled 3+ workdays, cut scope.
+    - src: pull_next_or_risk
       rel: leads_to
-      dst: ascend
-      guidance: When done or unwinding, run `./hey focus ascend --hint "..."` (or `--to <depth|nodeId|root>`).
-    - src: fold_or_park
+      dst: update_plan_and_snap
+      guidance: Record
+    - src: update_plan_and_snap
       rel: leads_to
       dst: end
-      guidance: Confirm canonical `content/` and `inbox/` files remain untouched.
-    - src: ascend
-      rel: converges_to
-      dst: end
-      guidance: Verify updated `PATH` and `parallel_slots` via `./hey where`.
+      guidance: Close tasks cleanly via ./hey task status --to done so

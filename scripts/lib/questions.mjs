@@ -5,7 +5,6 @@ import { parseEnvFile } from './desk-setup.mjs';
 import { generateUlid, scaffoldArtifact } from './scaffold.mjs';
 import { parseArtifact, writeArtifact } from './content-io.mjs';
 import { loadManifest } from './indexer.mjs';
-import { buildWhereAmI } from './focus-locus.mjs';
 import { currentIteration } from './iteration.mjs';
 
 export const QUESTION_KINDS = [
@@ -297,23 +296,6 @@ function appendQuestionEvent(repoRoot, member, payload) {
 }
 
 function inferActiveLocus(repoRoot, member, { now = null, staleDays = 7 } = {}) {
-  try {
-    const workView = buildWhereAmI(repoRoot, {
-      member,
-      plane: 'work',
-      includeOtherPlane: false,
-      now,
-    });
-    if (workView.depth >= 1) {
-      const tipId = workView.traversal_spine?.at(-1)?.node_id ?? null;
-      if (tipId && /^(?:task|initiative|goal)_/.test(tipId)) {
-        return tipId;
-      }
-    }
-  } catch {
-    // Fall back to manifest check when focus projection is unavailable
-  }
-
   try {
     const manifest = loadManifest(repoRoot);
     const doingTasks = manifest.filter(

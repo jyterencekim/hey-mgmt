@@ -1,0 +1,44 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-retire-loop-and-fold-for-pull-brief
+source_path: content/decisions/decision_adr-retire-loop-and-fold-for-pull-brief.md
+source_sha256: sha256:1befe27ebbf94862e52571ae4b0eb0700c1705b94dff4748ed0c6b2e4334b42c
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Retire ./hey focus Zipper/Fold navigation, ./hey packet, and ./hey loop board|horizon in favor of v3 Pull Brief (WIP <= 2), 3-day Scope-Cut alerts, and d <= 2k Critical-Chain DAG monitoring.
+propositions:
+  - id: wip_cap_from_canonical_doing
+    kind: rule
+    statement: Derive active Now (<= 2) work directly from canonical content/tasks/ status doing without sidecar focus/ or fold_ state ledgers.
+    when: Generating ./hey task brief or ./hey task health
+    must_not: Maintain separate focus/events-*.jsonl navigation state or fold_<ulid> envelopes
+    verify: ./hey task brief --member $MEMBER --json
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+    triggers:
+      repos:
+        - hey-mgmt
+  - id: critical_chain_and_mere_urgency_guard
+    kind: invariant
+    statement: Normalize open task blocks/blocked_by/follows/followed_by edges into a cycle-safe DAG, flag Red (d < k) and Amber (k <= d <= 2k) chains to hard due_date anchors, and demote priority routine anchors below non-routine do/plan chains.
+    when: Computing critical-chain alerts and Next 3 pull rankings
+    must_not: Let routine chores crowd out non-routine do/plan work or infinite-loop on cyclic edges
+    verify: pnpm test
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+    triggers:
+      repos:
+        - hey-mgmt
+  - id: daily_plan_sync_on_done
+    kind: rule
+    statement: Check off matching open items in today's workspace/<member>/logs/YYYY-MM-DD.md
+    when: Closing a task via ./hey task status --to done or ./hey work complete
+    must_not: Mutate unrelated
+    verify: ./hey task status --task <id> --to done
+    severity: recommended
+    governs:
+      - vocab:repo:hey-mgmt
+    triggers:
+      repos:
+        - hey-mgmt

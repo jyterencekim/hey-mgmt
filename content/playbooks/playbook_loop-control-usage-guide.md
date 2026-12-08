@@ -5,7 +5,7 @@ title: Loop Control Usage Guide
 created_at: '2026-05-07'
 updated_at: '2026-12-08'
 playbook_version: 0.3.0
-status: active
+status: archived
 owner: team
 area: Team
 tags:

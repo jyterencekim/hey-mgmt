@@ -7,7 +7,8 @@
     "task_complete-team-onboarding"
   ],
   "none": [
-    "decision_adr-bounded-breadth-focus-and-fold"
+    "decision_adr-bounded-breadth-focus-and-fold",
+    "decision_adr-retire-loop-and-fold-for-pull-brief"
   ],
   "team": [
     "decision_adr-agent-agnostic-desk-bootstrap",

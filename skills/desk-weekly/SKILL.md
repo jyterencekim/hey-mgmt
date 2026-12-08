@@ -34,7 +34,7 @@ Triggers: "weekly sync", "close this week", "start next week's iteration", "주�
 
 Triggers: "review roadmap", "team progress", "로드맵 점검", "진행 현황".
 
-- Run `./hey loop board --member $MEMBER`, `./hey loop health`, `./hey initiative check` / `./hey initiative alert`, and `./hey assess`.
+- Run `./hey task brief --member $MEMBER`, `./hey task health`, `./hey initiative check` / `./hey initiative alert`, and `./hey assess`.
 - Highlight active initiatives, product kickoff gate gaps (`decision_adr-product-initiative-kickoff`), and overdue hard deadlines (`due_date`).
 
 ## 3. Weekly Hygiene Cleanup (`clean`)

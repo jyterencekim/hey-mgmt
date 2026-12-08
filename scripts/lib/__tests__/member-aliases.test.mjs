@@ -10,7 +10,7 @@ import {
   validateMembersAliasesConfig,
 } from '../members.mjs';
 import { flagKnowledgeGap } from '../inbox.mjs';
-import { buildLoopBrief, formatLoopBrief } from '../loop-control.mjs';
+import { buildTaskBrief as buildLoopBrief, formatTaskBrief as formatLoopBrief } from '../task-brief.mjs';
 import { applySetup } from '../desk-setup.mjs';
 
 function makeTmpRepo() {
@@ -98,13 +98,13 @@ describe('member aliases & system inbox (Option A)', () => {
     assert.ok(path.includes('workspace/system/inbox/open/'));
 
     const leadBrief = buildLoopBrief(root, { member: 'jimin', today: '2026-12-07' });
-    assert.equal(leadBrief.system_inbox_member, 'system');
-    assert.equal(leadBrief.system_inbox_open.length, 1);
+    assert.equal(leadBrief.inbox.system_member, 'system');
+    assert.equal(leadBrief.inbox.system_open.length, 1);
     const rendered = formatLoopBrief(leadBrief);
-    assert.ok(rendered.includes('System inbox (system: 1 open — ./hey inbox list --workspace system)'));
+    assert.ok(rendered.includes('Inbox (0 + 1 system)'));
 
     const memberBrief = buildLoopBrief(root, { member: 'minjun', today: '2026-12-07' });
-    assert.equal(memberBrief.system_inbox_open.length, 0);
+    assert.equal(memberBrief.inbox.system_open.length, 0);
   });
 
   it('rebinds aliases.lead and aliases.operator on init while keeping owner: team on core docs', () => {

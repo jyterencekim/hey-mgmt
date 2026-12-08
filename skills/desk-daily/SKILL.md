@@ -24,7 +24,7 @@ Triggers: "start my day", "morning", "출근", "오늘 뭐 할까", or first ses
      - For `agent-mcp` sources: fetch recent items since `last_polled_at` using host-agent MCP/plugin tools and pipe into `./hey activity push-events --stdin --owner $MEMBER --prepare`.
    - Rebuild indexes: `./hey index build && ./hey db build`.
 2. **Compile Morning Surface:**
-   - Run `./hey loop digest --member $MEMBER --record --json` (or without `--json` for readable markdown), `./hey loop brief --member $MEMBER`, and `./hey loop horizon --member $MEMBER`.
+   - Run `./hey loop digest --member $MEMBER --record --json` (or without `--json` for readable markdown) and `./hey task brief --member $MEMBER`.
    - Check open incoming inbox items (`./hey inbox list --workspace $MEMBER`, `kind === "member-send"`), plus any open `system` inbox items surfaced in `./hey loop brief --member $MEMBER` (`./hey inbox list --workspace system` when acting as `@lead`/`@curator`/`@operator`).
    - Check overdue hard deadlines (`due_date < TODAY` for `ready | doing | blocked`) and require an explicit triage action (`defer` / `done` / `archive` / `drop due_date`) if any exist.
    - Read yesterday's `workspace/$MEMBER/logs/YYYY-MM-DD.md` (`## Reflection` / `Open Threads` / `Tomorrow's Priority`), live `workspace/$MEMBER/ideas/` (`status: active`), `bash scripts/gh-survey.sh $MEMBER --since 1`, and the active weekly iteration log (`content/notes/**/note_iteration-log-*.md`).
@@ -61,11 +61,11 @@ Triggers: "wrap up", "end of day", "night", "퇴근", "하루 마감".
    - Run `./hey index build && ./hey db build`.
    - Run `./hey log scaffold --member $MEMBER` to capture today's commits, agent runs, and touched tasks inside `<!-- system:scaffold:start --> ... <!-- system:scaffold:end -->`.
    - Run `bash scripts/repo-survey.sh $MEMBER` and `bash scripts/gh-survey.sh $MEMBER --since 1` to cover sibling repos.
-   - Check `./hey loop brief --member $MEMBER` and `./hey packet list --member $MEMBER --include-future`.
+   - Check `./hey task brief --member $MEMBER` for open risks/blocks.
    - Reconcile remaining `## Plan` checkboxes in `workspace/$MEMBER/logs/YYYY-MM-DD.md` against completed tasks.
 2. **Present Nightly Reflection & Resolve Open Threads:**
-   - Summarize `State Changes`, `Loop Control`, `Time Spent` (from `## Log` and commit timestamps — never fabricate durations), `Repo Activity`, `Observations` (1–3 reusable insights), `Open Threads`, and `Tomorrow's Priority` (record one concrete verb-first next action — Hemingway bridge — ready to execute immediately next morning rather than an abstract noun).
-   - For **every** `Open Thread`, ask the member to resolve it into one of: `convert to task` (`./hey new --type task`), `schedule packet` (`./hey packet new`), `drop`, or `leave open` (only for tomorrow's first hour).
+   - Summarize `State Changes`, `Pull Brief`, `Time Spent` (from `## Log` and commit timestamps — never fabricate durations), `Repo Activity`, `Observations` (1–3 reusable insights), `Open Threads`, and `Tomorrow's Priority` (record one concrete verb-first next action — Hemingway bridge — ready to execute immediately next morning rather than an abstract noun).
+   - For **every** `Open Thread`, ask the member to resolve it into one of: `convert to task` (`./hey new --type task`), `drop`, or `leave open` (only for tomorrow's first hour).
    - Offer to save novel observations into `workspace/$MEMBER/ideas/` (`x_kind: observation`).
 3. **Persist, Validate, Commit & Push:**
    - Update `## Reflection` at the end of `workspace/$MEMBER/logs/YYYY-MM-DD.md` without altering `## Plan` or `## Auto scaffold` markers.

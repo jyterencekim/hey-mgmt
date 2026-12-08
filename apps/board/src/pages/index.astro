@@ -5,11 +5,9 @@ import PriorityBadge from "@/components/PriorityBadge.astro"
 import StatusSelect from "@/components/islands/StatusSelect"
 import TaskTitleCell from "@/components/TaskTitleCell.astro"
 import InboxActions from "@/components/islands/InboxActions"
-import FocusPlaneView from "@/components/islands/FocusPlaneView"
 import { loadTasks } from "@/lib/manifest"
 import { getCurrentMember, loadInboxFor } from "@/lib/workspace"
 import { getCurrentIteration } from "@/lib/iterations"
-import { loadFocusForMember } from "@/lib/focus"
 
 const tasks = loadTasks()
 const member = getCurrentMember()
@@ -40,7 +38,6 @@ const myDueSoonTasks = myTasks.filter((t) => {
   return Number.isFinite(dueMs) && dueMs - todayMs <= sevenDaysMs
 })
 const openInboxItems = loadInboxFor(member).filter((i) => i.status === "open")
-const memberFocus = loadFocusForMember(member)
 
 const PRIORITY_ORDER: Record<string, number> = {
   do: 0,
@@ -93,7 +90,7 @@ const hiddenMyTaskCount = Math.max(myTasks.length - myAttentionTasks.length, 0)
           Work focus
         </h2>
         <p class="mt-1 text-xs text-muted-foreground">
-          {myTasks.length} open · bounded width {memberFocus.planes.work.breadth_limit}
+          {myTasks.length} open · WIP cap 2
         </p>
       </div>
       <div class="flex gap-3 text-sm font-medium">
@@ -117,14 +114,6 @@ const hiddenMyTaskCount = Math.max(myTasks.length - myAttentionTasks.length, 0)
         </a>
       </div>
     </div>
-
-    <FocusPlaneView
-      client:load
-      member={member}
-      plane="work"
-      initialView={memberFocus.planes.work}
-      listContainerSelector="[data-focus-all-list='dash-work']"
-    />
 
     <div data-focus-all-list="dash-work">
     {
@@ -203,14 +192,6 @@ const hiddenMyTaskCount = Math.max(myTasks.length - myAttentionTasks.length, 0)
         {openInboxItems.length} open
       </a>
     </div>
-
-    <FocusPlaneView
-      client:load
-      member={member}
-      plane="inbox"
-      initialView={memberFocus.planes.inbox}
-      listContainerSelector="[data-focus-all-list='dash-inbox']"
-    />
 
     <div data-focus-all-list="dash-inbox">
     {

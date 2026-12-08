@@ -5,8 +5,8 @@ title: >-
   ADR: Loop control is the driver surface; tasks, packets, and logs stay as
   ledgers
 created_at: '2026-05-27'
-updated_at: '2026-08-14'
-decision_status: accepted
+updated_at: '2026-12-08'
+decision_status: superseded
 owners:
   - team
 tags:

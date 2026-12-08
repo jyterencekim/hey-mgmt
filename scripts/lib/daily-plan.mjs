@@ -2,16 +2,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { loadManifest } from './indexer.mjs';
 import { currentIteration, iterationWeekRange } from './iteration.mjs';
-import { parseEnvFile } from './desk-setup.mjs';
 
 const OPEN_TASK_STATUSES = new Set(['plan', 'ready', 'doing', 'blocked']);
 const COMMITTED_TASK_STATUSES = new Set(['ready', 'doing', 'blocked']);
 const TERMINAL_STATUSES = new Set(['done', 'archived', 'cancelled']);
 
 export const DEFAULT_ANCHOR_BREADTH = 2;
-export const DEFAULT_DRIFT_TURN_THRESHOLD = 3;
-export const DEFAULT_DRIFT_WINDOW_MINUTES = 90;
-export const DEFAULT_COMPASS_COOLDOWN_MINUTES = 120;
 
 function dateOnly(value) {
   const raw = String(value ?? '').trim();
@@ -20,25 +16,11 @@ function dateOnly(value) {
   return match ? match[1] : null;
 }
 
-export function resolveTimeZone(repoRoot = null) {
-  const envTz = process.env.HEY_TZ || process.env.TZ;
-  if (envTz && String(envTz).trim()) return String(envTz).trim();
-  if (repoRoot) {
-    try {
-      const dotEnv = parseEnvFile(resolve(repoRoot, '.env'));
-      if (dotEnv?.TZ && String(dotEnv.TZ).trim()) return String(dotEnv.TZ).trim();
-    } catch {
-      // Ignore missing or unreadable .env
-    }
-  }
-  return 'Asia/Seoul';
-}
-
-export function kstNowParts(nowInput = null, overrideDate = null, timeZone = resolveTimeZone()) {
+export function kstNowParts(nowInput = null, overrideDate = null) {
   const dateObj = nowInput ? new Date(nowInput) : new Date();
   const safeDate = Number.isNaN(dateObj.getTime()) ? new Date() : dateObj;
   const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
+    timeZone: 'Asia/Seoul',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -127,7 +109,7 @@ function extractMeaningfulTokens(text) {
  */
 export function readDailyPlanAndLog(repoRoot, member, dateIso) {
   const root = resolve(repoRoot ?? process.cwd());
-  const date = dateOnly(dateIso) ?? kstNowParts(null, null, resolveTimeZone(root)).date;
+  const date = dateOnly(dateIso) ?? kstNowParts().date;
   const relPath = `workspace/${member}/logs/${date}.md`;
   const absPath = resolve(root, relPath);
 
@@ -256,7 +238,6 @@ function formatPlanEntryInput(rawItem, manifestById) {
 
 /**
  * Low-friction `## Plan` mutator in `workspace/<member>/logs/YYYY-MM-DD.md`.
- * Never mutates `content/tasks/` so ad-hoc and tracked items work identically without conflicts.
  */
 export function mutateDailyPlan(
   repoRoot,
@@ -264,8 +245,7 @@ export function mutateDailyPlan(
 ) {
   const root = resolve(repoRoot ?? process.cwd());
   if (!member) throw new Error('mutateDailyPlan requires member');
-  const timeZone = resolveTimeZone(root);
-  const date = dateOnly(today) ?? kstNowParts(null, null, timeZone).date;
+  const date = dateOnly(today) ?? kstNowParts().date;
   const relPath = `workspace/${member}/logs/${date}.md`;
   const absPath = resolve(root, relPath);
   mkdirSync(dirname(absPath), { recursive: true });
@@ -283,7 +263,7 @@ export function mutateDailyPlan(
   const manifestById = new Map((resolvedManifest ?? []).map((item) => [item.id, item]));
 
   if (!existsSync(absPath)) {
-    const initial = [`# ${date}`, '', '## Plan', '', '## Log', `<!-- Time-stamped entries (${timeZone}). Format: "- HH:MM — description" -->`, ''];
+    const initial = [`# ${date}`, '', '## Plan', '', '## Log', '<!-- Time-stamped entries in KST. Format: "- HH:MM — description" -->', ''];
     writeFileSync(absPath, initial.join('\n'), 'utf8');
   }
 
@@ -310,7 +290,6 @@ export function mutateDailyPlan(
   let sectionLines = lines.slice(planIdx + 1, planEndIdx);
   let changed = false;
 
-  // 1. Mark matching items done (`- [ ]` -> `- [x]`)
   if (doneList.length > 0) {
     sectionLines = sectionLines.map((line) => {
       if (!/^\s*[-*]\s+\[\s\]\s+/.test(line)) return line;
@@ -322,7 +301,6 @@ export function mutateDailyPlan(
     });
   }
 
-  // 2. Replace open `- [ ]` items while preserving already completed `- [x]` items and comments
   if (replaceList.length > 0) {
     const kept = sectionLines.filter((line) => {
       const trimmed = line.trim();
@@ -340,7 +318,6 @@ export function mutateDailyPlan(
     changed = true;
   }
 
-  // 3. Append new `- [ ]` items (deduplicating against existing items)
   if (addList.length > 0) {
     const existingLower = new Set(
       sectionLines
@@ -385,15 +362,21 @@ export function mutateDailyPlan(
   };
 }
 
-/**
- * Build Goal <- Initiative (with timeline_start..end & D-day) <- Task context for a member.
- */
+export function checkOffClosedTaskInDailyPlan(repoRoot, { member, closedTaskId = null, today = null } = {}) {
+  if (!member || !closedTaskId) return { changed: false };
+  try {
+    return mutateDailyPlan(repoRoot, { member, today, done: [closedTaskId] });
+  } catch {
+    return { changed: false };
+  }
+}
+
 export function buildMemberTimelineContext(
   repoRoot,
   { member, today = null, iteration = null, manifest = null, breadth = DEFAULT_ANCHOR_BREADTH } = {}
 ) {
   const root = resolve(repoRoot ?? process.cwd());
-  const todayStr = dateOnly(today) ?? kstNowParts(null, null, resolveTimeZone(root)).date;
+  const todayStr = dateOnly(today) ?? kstNowParts().date;
   const iter = iteration ?? currentIteration(new Date(`${todayStr}T12:00:00+09:00`));
   const weekRange = iterationWeekRange(iter);
   const weekEnd = weekRange?.end ?? null;
@@ -489,7 +472,6 @@ export function buildMemberTimelineContext(
     const primaryInit = initiatives[0] ?? null;
     const nearestInitEnd = primaryInit?.timeline_end ?? null;
 
-    // Score for Today Anchor recommendation (B=2)
     let score = 0;
     if (plannedDate === todayStr) score += 2000;
     if (dueDate) {
@@ -552,7 +534,6 @@ export function buildMemberTimelineContext(
   const daily = readDailyPlanAndLog(root, member, todayStr);
   const plannedTodayTasks = myOpenTasks.filter((t) => t.planned_date === todayStr);
 
-  // Merge explicit `## Plan` items + read-only `x_planned_date === today` tasks not yet listed in `## Plan`
   const explicitTaskIds = new Set(daily.plan_items.flatMap((p) => p.task_ids));
   const effectiveOpenAnchors = [
     ...daily.open_plan_items.map((p) => {
@@ -630,39 +611,6 @@ export function formatTaskTimelineBadge(task, todayIso, { lang = 'ko', includeIn
   return parts.join(' · ');
 }
 
-function compassStatePath(repoRoot, member) {
-  return resolve(repoRoot, '.hey', 'compass', `${member}.json`);
-}
-
-export function readCompassState(repoRoot, member, todayIso) {
-  const path = compassStatePath(repoRoot, member);
-  const blank = {
-    member,
-    date: todayIso,
-    anchor_prompted_at: null,
-    last_compass_at: null,
-    snoozed_date: null,
-    off_plan_streak: 0,
-    first_off_plan_at: null,
-    aligned_turns_today: 0,
-  };
-  if (!existsSync(path)) return blank;
-  try {
-    const parsed = JSON.parse(readFileSync(path, 'utf8'));
-    if (!parsed || parsed.date !== todayIso) return blank;
-    return { ...blank, ...parsed, member, date: todayIso };
-  } catch {
-    return blank;
-  }
-}
-
-export function writeCompassState(repoRoot, member, state) {
-  const path = compassStatePath(repoRoot, member);
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
-  return path;
-}
-
 export function isTurnAlignedWithAnchors(ctx, { task = null, cause = null, result = null, summary = null, offPlan = false } = {}) {
   if (offPlan) return { aligned: false, matched_reason: 'explicit_off_plan' };
 
@@ -701,7 +649,6 @@ export function isTurnAlignedWithAnchors(ctx, { task = null, cause = null, resul
     }
   }
 
-  // Keyword match against free-text `## Plan` items (supports ad-hoc non-task plan items)
   const turnLower = combinedText.toLowerCase();
   for (const item of ctx.daily_log.plan_items) {
     const tokens = extractMeaningfulTokens(item.text);
@@ -715,247 +662,159 @@ export function isTurnAlignedWithAnchors(ctx, { task = null, cause = null, resul
   return { aligned: false, matched_reason: null };
 }
 
-/**
- * Evaluate sparse, event-driven timeline compass for `./hey where`.
- * Emits a 1-line nudge ONLY on:
- *   1. First turn of the day when `## Plan` is empty (`first_turn_anchor_gate`)
- *   2. Plan item checked off (`plan_completion_boundary`)
- *   3. Sustained off-plan drift (`>= 3` turns AND `>= 90 min` elapsed, with `120 min` cooldown)
- * Otherwise returns `compass_line: null` (90%+ of turns stay completely silent).
- */
-export function evaluateTurnCompass(
-  repoRoot,
-  {
-    member,
-    today = null,
-    now = null,
-    lang = 'ko',
-    task = null,
-    cause = null,
-    result = null,
-    summary = null,
-    offPlan = false,
-    snooze = false,
-    planJustCompleted = false,
-    planJustUpdated = false,
-    driftTurnThreshold = DEFAULT_DRIFT_TURN_THRESHOLD,
-    driftWindowMinutes = DEFAULT_DRIFT_WINDOW_MINUTES,
-    cooldownMinutes = DEFAULT_COMPASS_COOLDOWN_MINUTES,
-  } = {}
+function normalizeOneLineText(value) {
+  if (value === null || value === undefined) return '';
+  return String(value).replace(/\s+/g, ' ').trim();
+}
+
+export function formatTurnSummaryLine({
+  summary = null,
+  cause = null,
+  result = null,
+  maxLen = 320,
+} = {}) {
+  const cleanCause = normalizeOneLineText(cause);
+  const cleanResult = normalizeOneLineText(result);
+  const cleanSummary = normalizeOneLineText(summary);
+
+  let line = '';
+  if (cleanCause && cleanResult) {
+    line = `${cleanCause} → ${cleanResult}`;
+  } else if (cleanCause) {
+    line = cleanCause;
+  } else if (cleanResult) {
+    line = cleanResult;
+  } else if (cleanSummary) {
+    line = cleanSummary;
+  } else {
+    return null;
+  }
+
+  return truncateClean(line, maxLen);
+}
+
+export function formatTurnSummaryBlock({
+  summary = null,
+  cause = null,
+  result = null,
+  lang = 'en',
+  maxLen = 320,
+} = {}) {
+  const line = formatTurnSummaryLine({ summary, cause, result, maxLen });
+  if (!line) return '';
+  const isKo = String(lang ?? 'en').toLowerCase().startsWith('ko');
+  return isKo ? `**📝 한 줄 요약:** ${line}` : `**📝 One-Line Summary:** ${line}`;
+}
+
+export function formatWhereAmISnapEntry(
+  viewOrOpts,
+  maybeOpts = null
 ) {
-  const root = resolve(repoRoot ?? process.cwd());
-  const clock = kstNowParts(now, dateOnly(today), resolveTimeZone(root));
-  const isKo = String(lang ?? 'ko').toLowerCase().startsWith('ko');
-  const ctx = buildMemberTimelineContext(root, { member, today: clock.date });
-  const state = readCompassState(root, member, clock.date);
-
-  if (snooze) {
-    state.snoozed_date = clock.date;
-    writeCompassState(root, member, state);
-    return {
-      triggered: false,
-      reason: 'snoozed',
-      compass_line: isKo
-        ? '🧭 오늘 타임라인 리마인더를 일시 중지했습니다 (내일 아침 자동 복귀).'
-        : '🧭 Timeline compass snoozed for today (resumes tomorrow morning).',
-      state,
-    };
+  const opts = maybeOpts ?? viewOrOpts ?? {};
+  const { summary = null, cause = null, result = null, lang = 'en', repo = null, session = null } = opts;
+  const summaryLine = formatTurnSummaryLine({ summary, cause, result });
+  if (summaryLine) {
+    const loc = [
+      repo ? truncateClean(repo, 40) : null,
+      session ? truncateClean(session, 40) : null,
+    ].filter(Boolean);
+    return `${summaryLine}${loc.length > 0 ? ` (${loc.join(' · ')})` : ''}`;
   }
-
-  if (planJustCompleted) {
-    state.off_plan_streak = 0;
-    state.first_off_plan_at = null;
-    state.aligned_turns_today += 1;
-    state.last_compass_at = clock.iso;
-    writeCompassState(root, member, state);
-
-    const totalPlan = ctx.daily_log.plan_items.length;
-    const donePlan = ctx.daily_log.done_plan_items.length;
-    const nextOpen = ctx.effective_open_anchors[0] ?? null;
-    const nextRock = nextOpen
-      ? truncateClean(nextOpen.text, 56)
-      : (ctx.suggested_anchors[0]
-          ? `${truncateClean(ctx.suggested_anchors[0].title, 48)} (\`${ctx.suggested_anchors[0].id}\`)`
-          : null);
-    const compassLine = isKo
-      ? `🧭 오늘 앵커 진척 ${donePlan}/${totalPlan} 완료${nextRock ? ` · 다음 집중 항목: ${nextRock}` : ` · 오늘 계획한 항목을 모두 마쳤습니다 (${ctx.iteration})`}`
-      : `🧭 Today's anchor progress ${donePlan}/${totalPlan} done${nextRock ? ` · Next up: ${nextRock}` : ` · All planned items for today complete (${ctx.iteration})`}`;
-
-    return {
-      triggered: true,
-      reason: 'plan_completion_boundary',
-      compass_line: compassLine,
-      state,
-    };
-  }
-
-  if (planJustUpdated) {
-    state.anchor_prompted_at = state.anchor_prompted_at ?? clock.iso;
-    state.off_plan_streak = 0;
-    state.first_off_plan_at = null;
-    writeCompassState(root, member, state);
-    const openTitles = ctx.daily_log.open_plan_items.slice(0, 2).map((p) => truncateClean(p.text, 52));
-    const compassLine = openTitles.length > 0
-      ? (isKo
-          ? `🎯 오늘의 앵커 고정됨 (${ctx.daily_log.open_plan_items.length}건): ${openTitles.join(' · ')}`
-          : `🎯 Today's anchor locked (${ctx.daily_log.open_plan_items.length}): ${openTitles.join(' · ')}`)
-      : null;
-    return {
-      triggered: Boolean(compassLine),
-      reason: 'plan_updated',
-      compass_line: compassLine,
-      state,
-    };
-  }
-
-  if (state.snoozed_date === clock.date) {
-    return { triggered: false, reason: 'snoozed_today', compass_line: null, state };
-  }
-
-  const alignment = isTurnAlignedWithAnchors(ctx, { task, cause, result, summary, offPlan });
-  if (alignment.aligned) {
-    state.off_plan_streak = 0;
-    state.first_off_plan_at = null;
-    state.aligned_turns_today += 1;
-  } else if (ctx.has_today_anchor || ctx.committed_week_tasks.length > 0) {
-    state.off_plan_streak += 1;
-    if (!state.first_off_plan_at) {
-      state.first_off_plan_at = clock.iso;
-    }
-  }
-
-  // Trigger 1: First-turn Today Anchor Gate (at most once per day when `## Plan` is empty)
-  if (!ctx.has_today_anchor && !state.anchor_prompted_at && ctx.suggested_anchors.length > 0) {
-    state.anchor_prompted_at = clock.iso;
-    state.last_compass_at = clock.iso;
-    writeCompassState(root, member, state);
-
-    const picks = ctx.suggested_anchors.slice(0, 2).map((cand, idx) => {
-      const badge = formatTaskTimelineBadge(cand, clock.date, { lang, includeInitiative: true });
-      return `${idx + 1}) ${truncateClean(cand.title, 44)} (\`${cand.id}\`${badge ? ` · ${badge}` : ''})`;
-    });
-    const compassLine = isKo
-      ? `🎯 오늘 앵커 미설정 (${ctx.iteration} ${ctx.committed_week_tasks.length}건): 오늘 끝낼 1~2건을 ## Plan에 고정할까요? 후보 — ${picks.join(' / ')}`
-      : `🎯 Today's ## Plan is empty (${ctx.iteration}, ${ctx.committed_week_tasks.length} committed): lock 1–2 anchors for today? Top picks — ${picks.join(' / ')}`;
-
-    return {
-      triggered: true,
-      reason: 'first_turn_anchor_gate',
-      compass_line: compassLine,
-      state,
-    };
-  }
-
-  // Trigger 2: Sustained Off-Plan Drift (`>= 3` turns AND `>= 90m` elapsed, respecting cooldown)
-  const firstOffMs = state.first_off_plan_at ? Date.parse(state.first_off_plan_at) : NaN;
-  const elapsedOffMinutes = Number.isFinite(firstOffMs) ? (clock.ms - firstOffMs) / 60_000 : 0;
-  const lastCompassMs = state.last_compass_at ? Date.parse(state.last_compass_at) : NaN;
-  const cooldownSatisfied = !Number.isFinite(lastCompassMs) || (clock.ms - lastCompassMs) / 60_000 >= cooldownMinutes;
-
-  if (
-    !alignment.aligned &&
-    state.off_plan_streak >= driftTurnThreshold &&
-    elapsedOffMinutes >= driftWindowMinutes &&
-    cooldownSatisfied
-  ) {
-    const primaryAnchor = ctx.effective_open_anchors[0] ?? null;
-    const fallbackWeekRock = !primaryAnchor ? ctx.suggested_anchors[0] ?? null : null;
-
-    if (primaryAnchor || fallbackWeekRock) {
-      state.last_compass_at = clock.iso;
-      writeCompassState(root, member, state);
-
-      const elapsedLabel = Math.round(elapsedOffMinutes);
-      let targetDesc = '';
-      if (primaryAnchor) {
-        const badge = primaryAnchor.task
-          ? formatTaskTimelineBadge(primaryAnchor.task, clock.date, { lang, includeInitiative: true })
-          : '';
-        targetDesc = `${truncateClean(primaryAnchor.text, 52)}${badge ? ` [${badge}]` : ''}`;
-      } else if (fallbackWeekRock) {
-        const badge = formatTaskTimelineBadge(fallbackWeekRock, clock.date, { lang, includeInitiative: true });
-        targetDesc = `${truncateClean(fallbackWeekRock.title, 48)} (\`${fallbackWeekRock.id}\`${badge ? ` · ${badge}` : ''})`;
-      }
-
-      const compassLine = isKo
-        ? `🧭 타임라인 나침반: 최근 ${elapsedLabel}분(${state.off_plan_streak}턴) 동안 별도 작업을 처리했습니다. ${primaryAnchor ? '오늘 ## Plan' : `이번 주(${ctx.iteration}) 핵심`} 항목인 ${targetDesc}로 다음 턴에 돌아갈까요, 아니면 지금 작업을 오늘 ## Plan에 편입할까요?`
-        : `🧭 Timeline compass: ${state.off_plan_streak} off-plan turns over ${elapsedLabel}m completed. Return next to ${primaryAnchor ? "today's ## Plan" : `${ctx.iteration} anchor`} ${targetDesc}, or swap current work into ## Plan?`;
-
-      return {
-        triggered: true,
-        reason: 'sustained_off_plan_drift',
-        compass_line: compassLine,
-        state,
-      };
-    }
-  }
-
-  writeCompassState(root, member, state);
-  return {
-    triggered: false,
-    reason: alignment.aligned ? 'aligned' : 'below_threshold',
-    compass_line: null,
-    state,
-  };
+  const isKo = String(lang ?? 'en').toLowerCase().startsWith('ko');
+  return isKo ? '작업 로그 스냅' : 'Work log snap';
 }
 
 /**
- * Build compact 1-line timeline progress summary for task closeout (`./hey task status` / `./hey work complete`).
+ * Append a timestamped entry under `## Log` in `workspace/<member>/logs/YYYY-MM-DD.md`.
  */
-export function buildTaskCloseoutCompass(repoRoot, { member, closedTaskId = null, today = null, lang = 'ko' } = {}) {
-  if (!member) return null;
-  const root = resolve(repoRoot ?? process.cwd());
-  const todayStr = dateOnly(today) ?? kstNowParts(null, null, resolveTimeZone(root)).date;
-  const isKo = String(lang ?? 'ko').toLowerCase().startsWith('ko');
+export function appendWhereAmISnapLog(
+  repoRoot,
+  _unusedViewOrNull,
+  {
+    member = null,
+    summary = null,
+    cause = null,
+    result = null,
+    lang = 'en',
+    repo = null,
+    session = null,
+    today = null,
+    now = null,
+    dedupeMinutes = 5,
+  } = {}
+) {
+  if (!member) throw new Error('appendWhereAmISnapLog requires member');
+  const clock = kstNowParts(now, dateOnly(today));
+  const body = formatWhereAmISnapEntry(null, { summary, cause, result, lang, repo, session });
+  const bullet = `- ${clock.time} — ${body}`;
 
-  // Auto-check off matching item in today's `## Plan` if present!
-  let autoCheckedPlan = false;
-  if (closedTaskId) {
-    const res = mutateDailyPlan(root, { member, today: todayStr, done: [closedTaskId] });
-    autoCheckedPlan = res.changed;
+  const relPath = `workspace/${member}/logs/${clock.date}.md`;
+  const absPath = resolve(repoRoot, relPath);
+  mkdirSync(resolve(repoRoot, 'workspace', member, 'logs'), { recursive: true });
+
+  if (!existsSync(absPath)) {
+    const content = [
+      `# ${clock.date}`,
+      '',
+      '## Plan',
+      '',
+      '## Log',
+      '<!-- Time-stamped entries in KST. Format: "- HH:MM — description" -->',
+      bullet,
+      '',
+    ].join('\n');
+    writeFileSync(absPath, content, 'utf8');
+    return { path: relPath, bullet, created: true, skippedDuplicate: false };
   }
 
-  const ctx = buildMemberTimelineContext(root, { member, today: todayStr });
-  const closedTask = closedTaskId ? ctx.by_id.get(closedTaskId) : null;
-  let parentInitPart = '';
-  if (closedTask) {
-    const enriched = ctx.enrich_task(closedTask);
-    if (enriched.primary_initiative) {
-      const init = enriched.primary_initiative;
-      const dDay = init.timeline_end ? formatDDayBadge(todayStr, init.timeline_end, { lang }) : null;
-      const md = init.timeline_end ? shortMonthDay(init.timeline_end, todayStr) : null;
-      parentInitPart = isKo
-        ? `[${truncateClean(init.title, 36)} · ${init.done_count}/${init.total_count} 완료${md ? ` · 목표 ${md} (${dDay})` : ''}] `
-        : `[${truncateClean(init.title, 36)} · ${init.done_count}/${init.total_count} done${md ? ` · target ${md} (${dDay})` : ''}] `;
+  const raw = readFileSync(absPath, 'utf8');
+  const lines = raw.split('\n');
+  const logHeadingIdx = lines.findIndex((l) => /^## Log\s*$/.test(l));
+
+  if (logHeadingIdx !== -1) {
+    let sectionEndIdx = lines.length;
+    for (let i = logHeadingIdx + 1; i < lines.length; i += 1) {
+      if (/^## /.test(lines[i]) || /^<!--\s*(?:system:|external-activity:)/.test(lines[i])) {
+        sectionEndIdx = i;
+        break;
+      }
     }
+
+    let lastContentIdx = logHeadingIdx;
+    for (let i = sectionEndIdx - 1; i > logHeadingIdx; i -= 1) {
+      if (lines[i].trim().length > 0) {
+        lastContentIdx = i;
+        break;
+      }
+    }
+
+    if (dedupeMinutes > 0) {
+      for (let i = sectionEndIdx - 1; i > logHeadingIdx; i -= 1) {
+        const m = lines[i].match(/^- (\d{2}):(\d{2})\s+—\s+(?:Snap:\s+)?(.+)$/);
+        if (m) {
+          const prevMin = Number(m[1]) * 60 + Number(m[2]);
+          const prevBody = m[3];
+          if (prevBody === body && Math.abs(clock.minutes - prevMin) <= dedupeMinutes) {
+            return { path: relPath, bullet, created: false, skippedDuplicate: true };
+          }
+          break;
+        }
+      }
+    }
+
+    lines.splice(lastContentIdx + 1, 0, bullet);
+    writeFileSync(absPath, `${lines.join('\n').replace(/\n+$/, '')}\n`, 'utf8');
+    return { path: relPath, bullet, created: false, skippedDuplicate: false };
   }
 
-  const totalPlan = ctx.daily_log.plan_items.length;
-  const donePlan = ctx.daily_log.done_plan_items.length;
-  const nextAnchor = ctx.effective_open_anchors[0] ?? null;
-  const nextWeek = !nextAnchor ? ctx.suggested_anchors[0] ?? null : null;
-
-  const line = isKo
-    ? `🧭 ${parentInitPart}${totalPlan > 0 ? `오늘 ## Plan ${donePlan}/${totalPlan} 완료 · ` : ''}${
-        nextAnchor
-          ? `다음 오늘 앵커: ${truncateClean(nextAnchor.text, 56)}`
-          : nextWeek
-            ? `다음 ${ctx.iteration} 후보: ${truncateClean(nextWeek.title, 48)} (\`${nextWeek.id}\`)`
-            : '남은 오늘 앵커 없음'
-      }`
-    : `🧭 ${parentInitPart}${totalPlan > 0 ? `Today ## Plan ${donePlan}/${totalPlan} done · ` : ''}${
-        nextAnchor
-          ? `Next today anchor: ${truncateClean(nextAnchor.text, 56)}`
-          : nextWeek
-            ? `Next ${ctx.iteration} pick: ${truncateClean(nextWeek.title, 48)} (\`${nextWeek.id}\`)`
-            : 'No remaining today anchors'
-      }`;
-
-  return {
-    auto_checked_plan: autoCheckedPlan,
-    today_plan_done: donePlan,
-    today_plan_total: totalPlan,
-    next_anchor: nextAnchor?.text ?? nextWeek?.id ?? null,
-    compass_line: line,
-  };
+  const sep = raw.endsWith('\n') ? '' : '\n';
+  const addition = [
+    '',
+    '## Log',
+    '<!-- Time-stamped entries in KST. Format: "- HH:MM — description" -->',
+    bullet,
+    '',
+  ].join('\n');
+  writeFileSync(absPath, `${raw}${sep}${addition}`, 'utf8');
+  return { path: relPath, bullet, created: false, skippedDuplicate: false };
 }

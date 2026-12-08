@@ -17,41 +17,26 @@ import { acknowledgeInboxItem, captureInboxItem, sendInboxItem, listInboxItems, 
 import { currentIteration } from './lib/iteration.mjs';
 import { validatePlannedDate } from './lib/task-plan.mjs';
 import { TASK_STATUS_VALUES } from './lib/frontmatter-schema.mjs';
-import * as loopHealth from './lib/loop-health.mjs';
+import * as taskBrief from './lib/task-brief.mjs';
+import {
+  appendWhereAmISnapLog,
+  checkOffClosedTaskInDailyPlan,
+  formatTurnSummaryBlock,
+  formatTurnSummaryLine,
+  mutateDailyPlan,
+} from './lib/daily-plan.mjs';
 import { applyCarryPlan, buildCarryPlan, formatCarryPlan } from './lib/iteration-carry.mjs';
 import { buildHygieneReport, formatHygieneReport } from './lib/hygiene.mjs';
 import { buildProductInitiativeReport, formatProductInitiativeReport, kickoffInitiative, sendProductGapAlerts } from './lib/product-initiative.mjs';
-import { buildLoopBoard, buildLoopBrief, buildLoopHorizon, formatLoopBoard, formatLoopBrief, formatLoopHorizon } from './lib/loop-control.mjs';
-import { buildLoopDigest, formatLoopDigest, recordLoopDigest } from './lib/loop-digest.mjs';
 import { applyLogScaffold, buildLogScaffold, renderScaffoldSection } from './lib/log-scaffold.mjs';
 import { buildIterationPrepackage, formatIterationPrepackage } from './lib/iteration-prepackage.mjs';
 import { buildPrCheck, formatPrCheck } from './lib/pr-status.mjs';
 import { compileMissionBrief, renderMissionMarkdown, writeMissionPack } from './lib/mission.mjs';
-import { formatScheduledActionPackets, listScheduledActionPackets } from './lib/scheduled-packets.mjs';
 import { listRunAttempts } from './lib/work-runs.mjs';
 import { compactLogs, listMembers, logStats } from './lib/log-compact.mjs';
 import { enrichReposVocab, formatReposList, formatSituationResolution, formatSituationsList, loadReposVocab, resolveSituations } from './lib/repos.mjs';
 import { pollSource, prepareCandidates, finalizeCandidatesFromAgent, getActivityCandidates, approveActivityCandidate, rejectActivityCandidateById } from './lib/activity-runner.mjs';
-import { loadFocusEvents, reconcileLifecycleEvent } from './lib/focus-events.mjs';
 import { resolveFocusBreadth, setMemberFocusBreadth } from './lib/members.mjs';
-import { reduceFoldDefinitions, suggestFolds } from './lib/focus-fold.mjs';
-import {
-  buildBothPlanesFocusView,
-  buildWhereAmI,
-  formatFocusLog,
-  formatFocusSuggest,
-  formatWhereAmI,
-  runFocusAscend,
-  runFocusBridge,
-  runFocusDive,
-  runFocusFold,
-  runFocusPark,
-  runFocusPin,
-  runFocusPlane,
-  runFocusReset,
-  runFocusSwap,
-  runFocusUnfold,
-} from './lib/focus-locus.mjs';
 import { validateSkillsRegistry } from './lib/tacit.mjs';
 import { resolveMemberAlias, resolveSystemMember, resolveSystemWorkspaceDir } from './lib/members.mjs';
 
@@ -106,10 +91,10 @@ function detectRepoRoot() {
  */
 function printLoopHealth() {
   try {
-    const { checkDigestHeartbeat, buildBacklogHealth, formatHealthBanner } = loopHealth;
+    const { checkDigestHeartbeat, buildTaskHealth, formatHealthBanner } = taskBrief;
     const banner = formatHealthBanner({
       heartbeat: checkDigestHeartbeat(repoRoot),
-      health: buildBacklogHealth(repoRoot),
+      health: buildTaskHealth(repoRoot),
     });
     if (banner) console.log(`\n${banner}`);
   } catch {
@@ -1206,116 +1191,47 @@ for (const commandName of ['compile', 'draft']) {
     .action(runMissionCompileCommand);
 }
 
-const loop = program.command('loop').description('Loop control projections');
-
-loop
-  .command('board')
-  .description('Show tasks grouped by driver attention lane')
-  .option('--member <member>', 'Filter by owner/member')
-  .option('--iteration <iteration>', 'Filter by iteration')
-  .option('--done-since-days <days>', 'Days of done tasks to include', '7')
-  .option('--today <date>', 'Override today (YYYY-MM-DD)')
-  .option('--json', 'Output JSON')
-  .action((options) => {
-    buildIndexes(repoRoot);
-    const board = buildLoopBoard(repoRoot, {
-      member: options.member ?? null,
-      iteration: options.iteration ?? null,
-      doneSinceDays: Number(options.doneSinceDays),
-      today: options.today ?? null,
-    });
-
-    if (options.json) {
-      console.log(JSON.stringify(board, null, 2));
-      return;
-    }
-
-    console.log(formatLoopBoard(board));
-  });
+const loop = program.command('loop').description('Task brief and digest aliases');
 
 loop
   .command('brief')
-  .description('Show a compact human-driver brief')
+  .description('Show a compact v3 Pull Brief (alias for ./hey task brief)')
   .option('--member <member>', 'Filter by owner/member')
   .option('--iteration <iteration>', 'Filter by iteration')
-  .option('--done-since-days <days>', 'Days of done tasks to include', '7')
   .option('--today <date>', 'Override today (YYYY-MM-DD)')
   .option('--json', 'Output JSON')
   .action((options) => {
     buildIndexes(repoRoot);
-    const brief = buildLoopBrief(repoRoot, {
-      member: options.member ?? null,
-      iteration: options.iteration ?? null,
-      doneSinceDays: Number(options.doneSinceDays),
-      today: options.today ?? null,
-    });
-
-    if (options.json) {
-      console.log(JSON.stringify(brief, null, 2));
-      return;
-    }
-
-    console.log(formatLoopBrief(brief));
-  });
-
-loop
-  .command('horizon')
-  .description('Show upcoming tasks and packets bucketed by due-date window')
-  .option('--member <member>', 'Filter by owner/member')
-  .option('--iteration <iteration>', 'Filter by iteration')
-  .option('--today <date>', 'Override today (YYYY-MM-DD)')
-  .option('--no-undated', 'Hide the "No due date" bucket')
-  .option('--no-beyond', 'Hide the "Beyond 30d" bucket')
-  .option('--json', 'Output JSON')
-  .action((options) => {
-    buildIndexes(repoRoot);
-    const horizon = buildLoopHorizon(repoRoot, {
+    const brief = taskBrief.buildTaskBrief(repoRoot, {
       member: options.member ?? null,
       iteration: options.iteration ?? null,
       today: options.today ?? null,
-      includeUndated: options.undated !== false,
-      includeBeyond: options.beyond !== false,
     });
-
-    if (options.json) {
-      console.log(JSON.stringify(horizon, null, 2));
-      return;
-    }
-
-    console.log(formatLoopHorizon(horizon));
+    console.log(options.json ? JSON.stringify(brief, null, 2) : taskBrief.formatTaskBrief(brief));
   });
 
 loop
   .command('digest')
-  .description('Compose the ephemeral morning digest for a member (D2 pilot); --record updates inbox state and marks due packets surfaced')
+  .description('Compose the morning digest for a member; --record writes digest markers to daily log')
   .requiredOption('--member <member>', 'Member the digest is for')
   .option('--date <date>', 'Override today (YYYY-MM-DD)')
-  .option('--record', 'Record inbox-delta state and due-packet surfaced markers; digest itself remains output-only')
+  .option('--record', 'Write digest markers into today\'s daily log')
   .option('--json', 'Output JSON')
   .action((options) => {
     try {
       buildIndexes(repoRoot);
-      const digest = buildLoopDigest(repoRoot, {
+      const digest = taskBrief.buildDailyDigest(repoRoot, {
         member: options.member,
         today: options.date ?? null,
       });
-      const markdown = formatLoopDigest(digest);
-      let written = null;
-      if (options.record) {
-        written = recordLoopDigest(repoRoot, digest);
-      }
-
+      const markdown = taskBrief.formatDailyDigest(digest);
+      const written = options.record ? taskBrief.recordDailyDigest(repoRoot, digest) : null;
       if (options.json) {
         console.log(JSON.stringify({ ...digest, written }, null, 2));
         return;
       }
       console.log(markdown);
-      if (written) {
-        console.log(`Recorded state: ${written.state_path}`);
-        if (written.packets_marked.length > 0) {
-          console.log(`Packets marked surfaced: ${written.packets_marked.join(', ')}`);
-        }
-      }
+      if (written) console.log(`Recorded log: ${written.log_path}`);
     } catch (error) {
       console.error(error.message);
       process.exitCode = 1;
@@ -1513,96 +1429,6 @@ initiativeCmd
     }
   });
 
-const packet = program.command('packet').description('Scheduled action packet utilities');
-
-packet
-  .command('list')
-  .description('List scheduled action packets')
-  .option('--member <member>', 'Filter by owner/audience/member')
-  .option('--due-before <date>', 'Include packets due on or before date (YYYY-MM-DD)')
-  .option('--include-future', 'Include future packets')
-  .option('--status <status>', 'Packet status', 'active')
-  .option('--json', 'Output JSON')
-  .action((options) => {
-    const packets = listScheduledActionPackets(repoRoot, {
-      member: options.member ?? null,
-      dueBefore: options.dueBefore ?? null,
-      includeFuture: Boolean(options.includeFuture),
-      status: options.status ?? 'active',
-    });
-
-    if (options.json) {
-      console.log(JSON.stringify(packets, null, 2));
-      return;
-    }
-
-    console.log(formatScheduledActionPackets(packets));
-  });
-
-packet
-  .command('new')
-  .description('Create a workspace scheduled action packet')
-  .requiredOption('--workspace <member>', 'Workspace member')
-  .requiredOption('--title <title>', 'Packet title')
-  .requiredOption('--trigger-at <date>', 'Trigger date/time')
-  .requiredOption('--action <text>', 'Prescribed action')
-  .option('--audience <audience>', 'Comma-separated audience')
-  .option('--allowed-actions <actions>', 'Comma-separated allowed actions')
-  .option('--expected-output <text>', 'Expected output')
-  .option('--write-back <location>', 'Write-back location')
-  .option('--escalation <rule>', 'Escalation rule')
-  .option('--expiry <date>', 'Expiry date/time')
-  .option('--recurrence <rule>', 'Recurrence rule')
-  .action((options) => {
-    const splitList = (value) => String(value ?? '')
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
-    const audience = splitList(options.audience);
-    const allowedActions = splitList(options.allowedActions);
-    const extraFields = {
-      owner: options.workspace,
-      status: 'active',
-      x_kind: 'scheduled_action',
-      x_trigger_at: options.triggerAt,
-      x_prescribed_action: options.action,
-      ...(audience.length > 0 ? { x_audience: audience } : {}),
-      ...(allowedActions.length > 0 ? { x_allowed_actions: allowedActions } : {}),
-      ...(options.expectedOutput ? { x_expected_output: options.expectedOutput } : {}),
-      ...(options.writeBack ? { x_write_back_location: options.writeBack } : {}),
-      ...(options.escalation ? { x_escalation_rule: options.escalation } : {}),
-      ...(options.expiry ? { x_expiry: options.expiry } : {}),
-      ...(options.recurrence ? { x_recurrence: options.recurrence } : {}),
-    };
-    const result = scaffoldArtifact({
-      repoRoot,
-      type: 'note',
-      title: options.title,
-      extraFields,
-      workspace: options.workspace,
-    });
-    const artifact = parseArtifact(result.path, repoRoot);
-    const body = [
-      `# ${options.title}`,
-      '',
-      '## Action',
-      '',
-      options.action,
-      '',
-      '## Expected Output',
-      '',
-      options.expectedOutput ?? 'Record the result in the configured write-back location.',
-      '',
-    ].join('\n');
-    writeArtifact(result.path, artifact.frontmatter, body);
-
-    console.log(JSON.stringify({
-      created: true,
-      id: result.id,
-      path: result.relativePath,
-    }, null, 2));
-  });
-
 const meeting = program.command('meeting').description('Meeting import and sync utilities');
 
 meeting
@@ -1710,6 +1536,44 @@ meeting
   });
 
 const task = program.command('task').description('Task lifecycle commands');
+
+task
+  .command('brief')
+  .description('Show v3 Pull Brief (Now <= 2, Must-Pull/Risk, Next 3, Inbox)')
+  .option('--member <member>', 'Filter by owner/member')
+  .option('--iteration <iteration>', 'Filter by iteration')
+  .option('--today <date>', 'Override today (YYYY-MM-DD)')
+  .option('--json', 'Output JSON')
+  .action((options) => {
+    buildIndexes(repoRoot);
+    const brief = taskBrief.buildTaskBrief(repoRoot, {
+      member: options.member ?? null,
+      iteration: options.iteration ?? null,
+      today: options.today ?? null,
+    });
+    console.log(options.json ? JSON.stringify(brief, null, 2) : taskBrief.formatTaskBrief(brief));
+  });
+
+task
+  .command('health')
+  .description('Show CONWIP (doing <= 2), iteration cap (<= 10), 3d+ Scope-Cut, and Critical-Chain health')
+  .option('--member <member>', 'Restrict to one member')
+  .option('--iteration <iteration>', 'Filter by iteration')
+  .option('--today <date>', 'Override today (YYYY-MM-DD)')
+  .option('--json', 'Emit JSON')
+  .action((options) => {
+    const heartbeat = taskBrief.checkDigestHeartbeat(repoRoot);
+    const health = taskBrief.buildTaskHealth(repoRoot, {
+      member: options.member ?? null,
+      iteration: options.iteration ?? null,
+      today: options.today ?? null,
+    });
+    if (options.json) {
+      console.log(JSON.stringify({ heartbeat, health }, null, 2));
+      return;
+    }
+    console.log(taskBrief.formatHealthBanner({ heartbeat, health }));
+  });
 
 task
   .command('new')
@@ -1971,34 +1835,17 @@ task
 
 loop
   .command('health')
-  .description('Backlog health under the three-layer model: iteration commitment vs cap, plus the digest heartbeat')
+  .description('Alias for ./hey task health')
   .option('--member <member>', 'Restrict to one member')
   .option('--json', 'Emit JSON')
   .action((options) => {
-    const heartbeat = loopHealth.checkDigestHeartbeat(repoRoot);
-    const health = loopHealth.buildBacklogHealth(repoRoot, { member: options.member ?? null });
+    const heartbeat = taskBrief.checkDigestHeartbeat(repoRoot);
+    const health = taskBrief.buildTaskHealth(repoRoot, { member: options.member ?? null });
     if (options.json) {
       console.log(JSON.stringify({ heartbeat, health }, null, 2));
       return;
     }
-    console.log(`Backlog health — ${health.iteration} (commitment cap ${health.cap} per member)\n`);
-    for (const row of health.rows) {
-      const cov = row.planned_coverage === null ? 'n/a' : `${Math.round(row.planned_coverage * 100)}%`;
-      const flag = row.within_cap ? '' : `  <-- ${row.over_cap} OVER CAP`;
-      console.log(`  ${row.member.padEnd(14)} committed ${String(row.committed).padStart(3)}/${health.cap}  backlog ${String(row.backlog).padStart(3)}  planned ${cov.padStart(4)}  slip>=${loopHealth.SLIP_THRESHOLD} ${row.slipped_at_threshold}${flag}`);
-    }
-    console.log(`\nDigest heartbeat — budget 1 day, newest acceptable ${heartbeat.oldest_acceptable}`);
-    if (heartbeat.stale.length === 0) {
-      console.log('  All opted-in members current.');
-    } else {
-      for (const row of heartbeat.stale) {
-        console.log(row.last_digest === null
-          ? `  ${row.member}: STALLED — no daily log has ever carried a digest section`
-          : `  ${row.member}: STALLED — last digest ${row.last_digest} (${row.days_stale}d ago)`);
-      }
-    }
-    console.log('\nThe number to hold is committed vs cap. Planned coverage is a diagnostic —');
-    console.log('x_planned_date is an optional override, not a requirement.');
+    console.log(taskBrief.formatHealthBanner({ heartbeat, health }));
   });
 
 const inbox = program.command('inbox').description('Optional inbox workflow for raw intake before promotion');
@@ -4005,46 +3852,26 @@ const collectPlanArg = (val, prev = []) => [...prev, val];
 
 program
   .command('where')
-  .description('Show one-line turn summary + daily log snap, manage ## Plan anchors, or inspect bounded-breadth focus MAP/PATH')
+  .description('Show one-line turn summary + daily log snap, manage ## Plan anchors, or print the Pull Brief')
   .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--plane <plane>', 'Plane: work | inbox')
-  .option('--breadth <n>', 'Override bounded breadth (1..8)')
   .option('--today <date>', 'Override today (YYYY-MM-DD)')
   .option('--now <iso>', 'Override current timestamp (ISO 8601) for deterministic testing')
-  .option('--both-planes', 'Return both work and inbox planes (JSON)')
-  .option('--tree', 'Render concise, human-readable Markdown bullet-point focus summary for explicit Where-Am-I inspection')
-  .option('--current <label>', 'Short active work label for this turn in --tree output')
-  .option('--task <taskId>', 'Active task ID for timeline/anchor alignment tracking')
   .option('--cause <text>', 'Cause & purpose for one-line turn summary and daily log snap')
   .option('--result <text>', 'Result & effect for one-line turn summary and daily log snap')
   .option('--summary <text>', 'Pre-formatted one-line turn summary (alternative to --cause / --result)')
-  .option('--off-spine', 'Mark --current as an off-spine side thread in --tree output')
-  .option('--off-plan', 'Explicitly mark this turn as outside today/weekly plan anchors')
   .option('--plan-add <item>', 'Append a `- [ ]` anchor item (task ID or text) to today\'s ## Plan (repeatable)', collectPlanArg, [])
   .option('--plan-replace <item>', 'Replace open `- [ ]` items in today\'s ## Plan while keeping `- [x]` items (repeatable)', collectPlanArg, [])
   .option('--plan-done <match>', 'Check off matching `- [ ]` item in today\'s ## Plan as `- [x]` (repeatable)', collectPlanArg, [])
-  .option('--snooze-compass', 'Snooze timeline compass reminders for the rest of today')
-  .option('--no-compass', 'Skip timeline compass evaluation on this call')
-  .option('--lang <lang>', 'Language for summary/--tree output: ko | en (defaults to $LANGUAGE or en)')
-  .option('--snap', 'Record one-line summary or conversation location under ## Log in workspace/<member>/logs/YYYY-MM-DD.md')
-  .option('--no-snap', 'Skip automatic daily log snap when summary flags or --tree --current are used')
+  .option('--lang <lang>', 'Language for summary output: ko | en (defaults to $LANGUAGE or en)')
+  .option('--snap', 'Record one-line summary under ## Log in workspace/<member>/logs/YYYY-MM-DD.md')
+  .option('--no-snap', 'Skip automatic daily log snap when summary flags are used')
   .option('--repo <name>', 'Optional repository name to record in the daily log snap entry')
   .option('--session <ref>', 'Optional conversation/session ref to record in the daily log snap entry')
   .option('--json', 'Output JSON')
-  .action(async (options) => {
+  .action((options) => {
     try {
       const member = options.member ?? process.env.MEMBER;
       if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-
-      const {
-        appendWhereAmISnapLog,
-        buildFocusSwitchPrompt,
-        countRecentOffSpineSnaps,
-        formatTurnSummaryBlock,
-        formatTurnSummaryLine,
-        formatWhereAmITree,
-      } = await import('./lib/focus-locus.mjs');
-      const { evaluateTurnCompass, mutateDailyPlan } = await import('./lib/timeline-compass.mjs');
 
       const lang = options.lang ?? process.env.LANGUAGE ?? 'en';
       const hasSummary = Boolean(options.summary || options.cause || options.result);
@@ -4053,7 +3880,7 @@ program
       const planDone = options.planDone ?? [];
       const hasPlanMutation = planAdd.length > 0 || planReplace.length > 0 || planDone.length > 0;
 
-      if ((hasSummary || hasPlanMutation || options.snoozeCompass) && !options.tree && !options.bothPlanes) {
+      if (hasSummary || hasPlanMutation) {
         let planMutation = null;
         if (hasPlanMutation) {
           if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
@@ -4081,516 +3908,52 @@ program
             })
           : null;
 
-        let compass = null;
-        if (options.compass !== false && (shouldSnap || hasPlanMutation || options.snoozeCompass)) {
-          if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
-          compass = evaluateTurnCompass(repoRoot, {
-            member,
-            today: options.today ?? null,
-            now: options.now ?? null,
-            lang,
-            task: options.task ?? null,
-            cause: options.cause ?? null,
-            result: options.result ?? null,
-            summary: options.summary ?? null,
-            offPlan: Boolean(options.offPlan || options.offSpine),
-            snooze: Boolean(options.snoozeCompass),
-            planJustCompleted: Boolean(planMutation?.changed && planDone.length > 0),
-            planJustUpdated: Boolean(planMutation?.changed && (planAdd.length > 0 || planReplace.length > 0)),
-          });
-        }
+        const summaryLine = hasSummary
+          ? formatTurnSummaryLine({
+              summary: options.summary ?? null,
+              cause: options.cause ?? null,
+              result: options.result ?? null,
+              lang,
+            })
+          : null;
+        const formatted = hasSummary
+          ? formatTurnSummaryBlock({
+              summary: options.summary ?? null,
+              cause: options.cause ?? null,
+              result: options.result ?? null,
+              lang,
+            })
+          : null;
 
-        const summaryLine = formatTurnSummaryLine({
-          summary: options.summary ?? null,
-          cause: options.cause ?? null,
-          result: options.result ?? null,
-          lang,
-        });
-        const formatted = formatTurnSummaryBlock({
-          summary: options.summary ?? null,
-          cause: options.cause ?? null,
-          result: options.result ?? null,
-          lang,
-        });
         if (options.json) {
           console.log(
             JSON.stringify(
               {
                 member,
                 lang,
-                summary: summaryLine,
-                formatted,
-                snap: snapResult,
+                ...(summaryLine ? { summary: summaryLine } : {}),
+                ...(formatted ? { formatted } : {}),
+                ...(snapResult ? { snap: snapResult } : {}),
                 ...(planMutation ? { plan: planMutation } : {}),
-                ...(compass ? { compass } : {}),
               },
               null,
               2
             )
           );
-        } else {
-          const outLines = [compass?.compass_line, formatted].filter(Boolean);
-          console.log(outLines.join('\n\n'));
+        } else if (formatted) {
+          console.log(formatted);
+        } else if (planMutation) {
+          console.log(JSON.stringify(planMutation, null, 2));
         }
         return;
       }
 
       if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
-
-      if (options.bothPlanes) {
-        const both = buildBothPlanesFocusView(repoRoot, {
-          member,
-          breadth: options.breadth ?? null,
-          today: options.today ?? null,
-        });
-        console.log(JSON.stringify(both, null, 2));
-        return;
-      }
-
-      const view = buildWhereAmI(repoRoot, {
+      const brief = taskBrief.buildTaskBrief(repoRoot, {
         member,
-        plane: options.plane ?? null,
-        breadth: options.breadth ?? null,
         today: options.today ?? null,
       });
-      const shouldSnap = options.snap === true || (options.snap !== false && Boolean(hasSummary || (options.tree && options.current)));
-      if (shouldSnap) {
-        appendWhereAmISnapLog(repoRoot, view, {
-          member,
-          current: options.current ?? null,
-          summary: options.summary ?? null,
-          cause: options.cause ?? null,
-          result: options.result ?? null,
-          offSpine: Boolean(options.offSpine),
-          lang,
-          repo: options.repo ?? null,
-          session: options.session ?? null,
-          today: options.today ?? null,
-        });
-      }
-      const snapStats = countRecentOffSpineSnaps(repoRoot, member, {
-        today: view.today,
-        includeCurrentOffSpine: !shouldSnap && Boolean(options.offSpine),
-      });
-      const switchPrompt = buildFocusSwitchPrompt(view, {
-        offSpine: Boolean(options.offSpine),
-        offSpineStreak: snapStats.streak,
-        lang,
-      });
-      const jsonView = options.json
-        ? {
-            ...view,
-            off_spine_streak: snapStats.streak,
-            ...(switchPrompt ? { switch_prompt: switchPrompt } : {}),
-          }
-        : null;
-      const output = options.json
-        ? JSON.stringify(jsonView, null, 2)
-        : options.tree
-          ? formatWhereAmITree(view, {
-              current: options.current ?? null,
-              offSpine: Boolean(options.offSpine),
-              lang,
-              offSpineStreak: snapStats.streak,
-              switchPrompt,
-            })
-          : formatWhereAmI(view, {
-              offSpine: Boolean(options.offSpine),
-              offSpineStreak: snapStats.streak,
-            });
-      console.log(output);
-    } catch (err) {
-      console.error(JSON.stringify({ error: err.message }));
-      process.exitCode = 1;
-    }
-  });
-
-const focusCmd = program.command('focus').description('Bounded-breadth DFS navigation and non-destructive fold commands');
-
-focusCmd
-  .command('status')
-  .description('Alias for ./hey where')
-  .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--plane <plane>', 'Plane: work | inbox')
-  .option('--breadth <n>', 'Override bounded breadth (1..8)')
-  .option('--today <date>', 'Override today (YYYY-MM-DD)')
-  .option('--json', 'Output JSON')
-  .action((options) => {
-    try {
-      const member = options.member ?? process.env.MEMBER;
-      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
-      const view = buildWhereAmI(repoRoot, {
-        member,
-        plane: options.plane ?? null,
-        breadth: options.breadth ?? null,
-        today: options.today ?? null,
-      });
-      console.log(options.json ? JSON.stringify(view, null, 2) : formatWhereAmI(view));
-    } catch (err) {
-      console.error(JSON.stringify({ error: err.message }));
-      process.exitCode = 1;
-    }
-  });
-
-focusCmd
-  .command('dive [target]')
-  .description('Dive one level deeper into a slot number (1..B) or artifact/fold ID')
-  .option('--target <id>', 'Slot number or ID (alternative to positional)')
-  .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--plane <plane>', 'Plane: work | inbox')
-  .option('--hint <text>', 'Optional resume hint left on parent frame')
-  .option('--breadth <n>', 'Override bounded breadth (1..8)')
-  .option('--json', 'Output JSON')
-  .action((targetArg, options) => {
-    try {
-      const member = options.member ?? process.env.MEMBER;
-      const target = options.target ?? targetArg;
-      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-      if (!target) throw new Error('target slot or ID is required');
-      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
-      const res = runFocusDive(repoRoot, {
-        member,
-        target,
-        plane: options.plane ?? null,
-        hint: options.hint ?? null,
-        breadth: options.breadth ?? null,
-      });
-      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
-    } catch (err) {
-      console.error(JSON.stringify({ error: err.message }));
-      process.exitCode = 1;
-    }
-  });
-
-focusCmd
-  .command('ascend')
-  .description('Pop back up one DFS level (or unwind with --to <depth|nodeId|root> / --root)')
-  .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--plane <plane>', 'Plane: work | inbox')
-  .option('--hint <text>', 'Optional resume hint saved on popped frame')
-  .option('--to <target>', 'Unwind to depth number, node ID, or "root"')
-  .option('--root', 'Unwind all the way to root (depth 0)')
-  .option('--breadth <n>', 'Override bounded breadth (1..8)')
-  .option('--json', 'Output JSON')
-  .action((options) => {
-    try {
-      const member = options.member ?? process.env.MEMBER;
-      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
-      const res = runFocusAscend(repoRoot, {
-        member,
-        plane: options.plane ?? null,
-        hint: options.hint ?? null,
-        to: options.to ?? null,
-        root: Boolean(options.root),
-        breadth: options.breadth ?? null,
-      });
-      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
-    } catch (err) {
-      console.error(JSON.stringify({ error: err.message }));
-      process.exitCode = 1;
-    }
-  });
-
-focusCmd
-  .command('swap [slot] [target]')
-  .description('Swap a Folded Shelf candidate into an active slot (1..B)')
-  .option('--slot <n>', 'Slot number (1..B)')
-  .option('--target <id>', 'Target ID')
-  .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--plane <plane>', 'Plane: work | inbox')
-  .option('--breadth <n>', 'Override bounded breadth (1..8)')
-  .option('--json', 'Output JSON')
-  .action((slotArg, targetArg, options) => {
-    try {
-      const member = options.member ?? process.env.MEMBER;
-      const slot = options.slot ?? slotArg;
-      const target = options.target ?? targetArg;
-      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-      if (!slot || !target) throw new Error('slot and target are required');
-      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
-      const res = runFocusSwap(repoRoot, {
-        member,
-        slot,
-        target,
-        plane: options.plane ?? null,
-        breadth: options.breadth ?? null,
-      });
-      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
-    } catch (err) {
-      console.error(JSON.stringify({ error: err.message }));
-      process.exitCode = 1;
-    }
-  });
-
-focusCmd
-  .command('pin [slot] [target]')
-  .description('Pin a candidate into an active slot (1..B)')
-  .option('--slot <n>', 'Slot number (1..B)')
-  .option('--target <id>', 'Target ID')
-  .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--plane <plane>', 'Plane: work | inbox')
-  .option('--breadth <n>', 'Override bounded breadth (1..8)')
-  .option('--json', 'Output JSON')
-  .action((slotArg, targetArg, options) => {
-    try {
-      const member = options.member ?? process.env.MEMBER;
-      const slot = options.slot ?? slotArg;
-      const target = options.target ?? targetArg;
-      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-      if (!slot || !target) throw new Error('slot and target are required');
-      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
-      const res = runFocusPin(repoRoot, {
-        member,
-        slot,
-        target,
-        plane: options.plane ?? null,
-        breadth: options.breadth ?? null,
-      });
-      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
-    } catch (err) {
-      console.error(JSON.stringify({ error: err.message }));
-      process.exitCode = 1;
-    }
-  });
-
-focusCmd
-  .command('park [target]')
-  .description('Park a slot or candidate onto the Folded Shelf with an optional resume hint')
-  .option('--target <id>', 'Slot number or ID')
-  .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--plane <plane>', 'Plane: work | inbox')
-  .option('--hint <text>', 'Optional resume hint')
-  .option('--breadth <n>', 'Override bounded breadth (1..8)')
-  .option('--json', 'Output JSON')
-  .action((targetArg, options) => {
-    try {
-      const member = options.member ?? process.env.MEMBER;
-      const target = options.target ?? targetArg;
-      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-      if (!target) throw new Error('target slot or ID is required');
-      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
-      const res = runFocusPark(repoRoot, {
-        member,
-        target,
-        plane: options.plane ?? null,
-        hint: options.hint ?? null,
-        breadth: options.breadth ?? null,
-      });
-      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
-    } catch (err) {
-      console.error(JSON.stringify({ error: err.message }));
-      process.exitCode = 1;
-    }
-  });
-
-focusCmd
-  .command('fold [items...]')
-  .description('Non-destructively fold items into a custom fold_<ulid> or --into an existing container')
-  .option('--items <csv>', 'Comma-separated item IDs or slot numbers')
-  .option('--title <title>', 'Custom label for new fold')
-  .option('--into <target>', 'Existing fold or initiative/task ID to overlay into')
-  .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--plane <plane>', 'Plane: work | inbox')
-  .option('--breadth <n>', 'Override bounded breadth (1..8)')
-  .option('--json', 'Output JSON')
-  .action((itemsArg, options) => {
-    try {
-      const member = options.member ?? process.env.MEMBER;
-      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-      const items = options.items
-        ? String(options.items).split(',').map((s) => s.trim()).filter(Boolean)
-        : (itemsArg ?? []);
-      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
-      const res = runFocusFold(repoRoot, {
-        member,
-        items,
-        title: options.title ?? null,
-        into: options.into ?? null,
-        plane: options.plane ?? null,
-        breadth: options.breadth ?? null,
-      });
-      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
-    } catch (err) {
-      console.error(JSON.stringify({ error: err.message }));
-      process.exitCode = 1;
-    }
-  });
-
-focusCmd
-  .command('unfold [foldId]')
-  .description('Dissolve a manual fold or remove one --item from it without mutating canonical files')
-  .option('--fold <id>', 'Fold ID (alternative to positional)')
-  .option('--item <id>', 'Remove only this item from the fold')
-  .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--plane <plane>', 'Plane: work | inbox')
-  .option('--breadth <n>', 'Override bounded breadth (1..8)')
-  .option('--json', 'Output JSON')
-  .action((foldArg, options) => {
-    try {
-      const member = options.member ?? process.env.MEMBER;
-      const foldId = options.fold ?? foldArg;
-      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-      if (!foldId) throw new Error('fold ID is required');
-      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
-      const res = runFocusUnfold(repoRoot, {
-        member,
-        foldId,
-        item: options.item ?? null,
-        plane: options.plane ?? null,
-        breadth: options.breadth ?? null,
-      });
-      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
-    } catch (err) {
-      console.error(JSON.stringify({ error: err.message }));
-      process.exitCode = 1;
-    }
-  });
-
-focusCmd
-  .command('plane [plane]')
-  .description('Switch active plane (work | inbox)')
-  .option('--plane <plane>', 'Target plane: work | inbox')
-  .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--breadth <n>', 'Override bounded breadth (1..8)')
-  .option('--json', 'Output JSON')
-  .action((planeArg, options) => {
-    try {
-      const member = options.member ?? process.env.MEMBER;
-      const plane = options.plane ?? planeArg;
-      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-      if (!plane) throw new Error('plane (work | inbox) is required');
-      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
-      const res = runFocusPlane(repoRoot, { member, plane, breadth: options.breadth ?? null });
-      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
-    } catch (err) {
-      console.error(JSON.stringify({ error: err.message }));
-      process.exitCode = 1;
-    }
-  });
-
-focusCmd
-  .command('bridge')
-  .description('Jump between work and inbox planes while preserving a bridge frame')
-  .requiredOption('--to <plane>', 'Destination plane: work | inbox')
-  .requiredOption('--target <id>', 'Target ID on destination plane')
-  .option('--from <plane>', 'Source plane: work | inbox')
-  .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--breadth <n>', 'Override bounded breadth (1..8)')
-  .option('--json', 'Output JSON')
-  .action((options) => {
-    try {
-      const member = options.member ?? process.env.MEMBER;
-      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
-      const res = runFocusBridge(repoRoot, {
-        member,
-        toPlane: options.to,
-        target: options.target,
-        fromPlane: options.from ?? null,
-        breadth: options.breadth ?? null,
-      });
-      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
-    } catch (err) {
-      console.error(JSON.stringify({ error: err.message }));
-      process.exitCode = 1;
-    }
-  });
-
-focusCmd
-  .command('suggest')
-  .description('Show non-binding clue-based fold suggestions')
-  .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--plane <plane>', 'Plane: work | inbox', 'inbox')
-  .option('--json', 'Output JSON')
-  .action((options) => {
-    try {
-      const member = options.member ?? process.env.MEMBER;
-      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
-      const manifest = loadManifest(repoRoot);
-      const openInbox = listInboxItems({ repoRoot, workspace: member, status: 'open', includeAll: false, includeTaskStatus: false });
-      const foldState = reduceFoldDefinitions(loadFocusEvents(repoRoot, member));
-      const suggestions = suggestFolds({ member, plane: options.plane, manifest, openInbox, foldState });
-      console.log(options.json ? JSON.stringify(suggestions, null, 2) : formatFocusSuggest(suggestions, options.plane));
-    } catch (err) {
-      console.error(JSON.stringify({ error: err.message }));
-      process.exitCode = 1;
-    }
-  });
-
-focusCmd
-  .command('log')
-  .description('Show recent focus/fold events for a member')
-  .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--limit <n>', 'Max events to show', '25')
-  .option('--json', 'Output JSON')
-  .action((options) => {
-    try {
-      const member = options.member ?? process.env.MEMBER;
-      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-      const events = loadFocusEvents(repoRoot, member).slice(-Number(options.limit));
-      console.log(options.json ? JSON.stringify(events, null, 2) : formatFocusLog(events));
-    } catch (err) {
-      console.error(JSON.stringify({ error: err.message }));
-      process.exitCode = 1;
-    }
-  });
-
-focusCmd
-  .command('reset')
-  .description('Reset navigation spine and pins on a plane (preserves manual fold definitions)')
-  .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--plane <plane>', 'Plane: work | inbox', 'work')
-  .option('--breadth <n>', 'Override bounded breadth (1..8)')
-  .option('--json', 'Output JSON')
-  .action((options) => {
-    try {
-      const member = options.member ?? process.env.MEMBER;
-      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-      if (manifestNeedsBuild(repoRoot)) buildIndexes(repoRoot);
-      const res = runFocusReset(repoRoot, {
-        member,
-        plane: options.plane,
-        breadth: options.breadth ?? null,
-      });
-      console.log(options.json ? JSON.stringify(res, null, 2) : formatWhereAmI(res.view));
-    } catch (err) {
-      console.error(JSON.stringify({ error: err.message }));
-      process.exitCode = 1;
-    }
-  });
-
-focusCmd
-  .command('breadth')
-  .description('Read or update per-member bounded focus breadth (1..8) in content/vocab/members.yml')
-  .option('--member <member>', 'Member name (defaults to $MEMBER)')
-  .option('--work <n>', 'Set work plane max breadth (1..8)')
-  .option('--inbox <n>', 'Set inbox plane max breadth (1..8)')
-  .option('--both <n>', 'Set shared focus_breadth (1..8)')
-  .option('--json', 'Output JSON')
-  .action((options) => {
-    try {
-      const member = options.member ?? process.env.MEMBER;
-      if (!member) throw new Error('--member <member> is required when MEMBER is not set in .env');
-      const hasWrite = options.work !== undefined || options.inbox !== undefined || options.both !== undefined;
-      const result = hasWrite
-        ? setMemberFocusBreadth(repoRoot, member, {
-            work: options.work ?? null,
-            inbox: options.inbox ?? null,
-            both: options.both ?? null,
-          })
-        : {
-            member,
-            work: resolveFocusBreadth(repoRoot, member, { plane: 'work' }),
-            inbox: resolveFocusBreadth(repoRoot, member, { plane: 'inbox' }),
-          };
-      console.log(
-        options.json
-          ? JSON.stringify(result, null, 2)
-          : `${result.member}: work=${result.work}, inbox=${result.inbox}`
-      );
+      console.log(options.json ? JSON.stringify(brief, null, 2) : taskBrief.formatTaskBrief(brief));
     } catch (err) {
       console.error(JSON.stringify({ error: err.message }));
       process.exitCode = 1;

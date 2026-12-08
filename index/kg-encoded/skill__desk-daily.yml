@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: skill:desk-daily
 source_path: skills/desk-daily/SKILL.md
-source_sha256: sha256:030a1bf8ebfbfaeda6a780dbaddcb7b3e042a70ed01e0f90cbccb85aa6a04a6c
+source_sha256: sha256:085cda3afec710bbe63e5b3b25463940c7b48563bc739ab1fecf5781eda8fa4b
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: Command-free daily desk workflow covering morning open (sync, digest, plan), mid-day flow (status, snap, claim, standup), and evening close (scaffold, reflection, push).

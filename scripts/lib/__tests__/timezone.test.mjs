@@ -12,7 +12,7 @@ import {
   todayInTz,
 } from '../timezone.mjs';
 import { normalizeActivityEvent } from '../activity-events.mjs';
-import { buildLoopDigest, formatLoopDigest } from '../loop-digest.mjs';
+import { buildDailyDigest as buildLoopDigest, formatDailyDigest as formatLoopDigest } from '../task-brief.mjs';
 import { applySetup, parseEnvFile } from '../desk-setup.mjs';
 
 let sandboxDir;

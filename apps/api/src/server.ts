@@ -43,37 +43,18 @@ app.get("/search", (c) => {
 
 // Repo actions — POST /api/<action>.
 const execFileAsync = promisify(execFile)
-app.get("/api/focus/:member/suggest", async (c) => {
+app.get("/api/brief/:member", async (c) => {
   const member = c.req.param("member")
-  const plane = c.req.query("plane") === "work" ? "work" : "inbox"
   try {
     const { stdout } = await execFileAsync(
       "./hey",
-      ["focus", "suggest", "--member", member, "--plane", plane, "--json"],
+      ["task", "brief", "--member", member, "--json"],
       { cwd: repoRoot, env: process.env, maxBuffer: 8 * 1024 * 1024 }
     )
-    return c.json({ ok: true, plane, suggestions: JSON.parse(stdout) })
-  } catch (err) {
-    const e = err as { stderr?: string; message?: string }
-    return c.json({ ok: false, error: (e.stderr || e.message || "focus suggest failed").trim() }, 500)
-  }
-})
-
-app.get("/api/focus/:member", async (c) => {
-  const member = c.req.param("member")
-  const breadth = c.req.query("breadth")
-  try {
-    const args = ["where", "--member", member, "--both-planes", "--json"]
-    if (breadth) args.push("--breadth", breadth)
-    const { stdout } = await execFileAsync("./hey", args, {
-      cwd: repoRoot,
-      env: process.env,
-      maxBuffer: 8 * 1024 * 1024,
-    })
     return c.json({ ok: true, ...JSON.parse(stdout) })
   } catch (err) {
     const e = err as { stderr?: string; message?: string }
-    return c.json({ ok: false, error: (e.stderr || e.message || "focus query failed").trim() }, 500)
+    return c.json({ ok: false, error: (e.stderr || e.message || "brief query failed").trim() }, 500)
   }
 })
 

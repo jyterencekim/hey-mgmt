@@ -10,7 +10,7 @@ updated: '2026-12-07'
 
 Every substantive response includes a **single-line summary** (`**📝 한 줄 요약:**` in Korean or `**📝 One-Line Summary:**` in English) capturing `<원인·목적> → <결과·효과>` (`<cause & purpose> → <result & effect>`). That exact same summary is appended to the member's daily log under `## Log` as a timestamped entry (`- HH:MM — ...`, without a `Snap:` prefix).
 
-Do **NOT** output the detailed multi-bullet `지금 위치` / `Where Am I` focus tree passively on every response. Explicit `./hey where` / `./hey where --tree` / `./hey focus` commands remain available whenever the member asks to inspect their focus state.
+Do **NOT** output a detailed multi-bullet status tree passively on every response. Explicit `./hey where` or `./hey task brief` commands remain available whenever the member asks to inspect their Pull Brief.
 
 ## When to Use (Always-On Passive Rule)
 

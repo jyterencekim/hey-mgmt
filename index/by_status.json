@@ -38,7 +38,6 @@
     "playbook_governing-artifact-maintenance",
     "playbook_interaction-tone",
     "playbook_launch-management-frontend",
-    "playbook_loop-control-usage-guide",
     "playbook_meeting-note-distillation",
     "playbook_non-developer-onboarding",
     "playbook_operating-philosophy",
@@ -50,12 +49,16 @@
     "playbook_style-guide-ko",
     "playbook_task-status-lifecycle"
   ],
+  "archived": [
+    "playbook_loop-control-usage-guide"
+  ],
   "none": [
     "decision_adr-bounded-breadth-focus-and-fold",
     "decision_adr-display-task-titles-not-ids",
     "decision_adr-loop-control-driver-surface",
     "decision_adr-qmd-local-retrieval-backend",
     "decision_adr-replace-p0-p3-priority-wit",
+    "decision_adr-retire-loop-and-fold-for-pull-brief",
     "decision_adr-task-watchers-field",
     "decision_no-separate-kb-dir",
     "decision_simplify-frontmatter",

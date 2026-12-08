@@ -7,6 +7,7 @@
     "decision_adr-loop-control-driver-surface",
     "decision_adr-mgmt-self-contained-knowledge-graph",
     "decision_adr-product-initiative-kickoff",
+    "decision_adr-retire-loop-and-fold-for-pull-brief",
     "decision_adr-task-watchers-field",
     "decision_adr-three-layer-task-timeline",
     "note_kg-propositional-procedural-encoding",
@@ -18,7 +19,8 @@
     "note_frontmatter-schema-change-contract"
   ],
   "Design": [
-    "decision_adr-bounded-breadth-focus-and-fold"
+    "decision_adr-bounded-breadth-focus-and-fold",
+    "decision_adr-retire-loop-and-fold-for-pull-brief"
   ],
   "DeveloperExperience": [
     "decision_adr-agent-agnostic-desk-bootstrap",
@@ -30,6 +32,7 @@
     "decision_adr-loop-control-driver-surface",
     "decision_adr-mgmt-self-contained-knowledge-graph",
     "decision_adr-narrow-staleness-to-tasks",
+    "decision_adr-retire-loop-and-fold-for-pull-brief",
     "decision_adr-task-done-vs-archived-lif",
     "decision_adr-task-status-ready-doing",
     "decision_adr-three-layer-task-timeline",
@@ -108,6 +111,7 @@
     "decision_adr-replace-p0-p3-priority-wit",
     "decision_adr-repo-wide-capability-upgra",
     "decision_adr-retire-letter-grade-audit",
+    "decision_adr-retire-loop-and-fold-for-pull-brief",
     "decision_adr-task-done-vs-archived-lif",
     "decision_adr-task-status-ready-doing",
     "decision_adr-task-watchers-field",
@@ -172,6 +176,7 @@
   ],
   "UX": [
     "decision_adr-bounded-breadth-focus-and-fold",
+    "decision_adr-retire-loop-and-fold-for-pull-brief",
     "playbook_bounded-breadth-focus",
     "playbook_non-developer-onboarding"
   ]

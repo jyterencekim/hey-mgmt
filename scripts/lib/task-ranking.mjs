@@ -1,13 +1,11 @@
 // Shared focus-task ranker. Single source of truth for "what should I work on?"
-// across `/morning`, `/check`, `/standup`, daily-sync digest, and any
-// other surface that needs an ordered shortlist of a member's tasks.
+// across `/morning`, `/check`, `/standup`, `./hey task brief`, and `./hey work candidates`.
 //
 // Priority labels are Eisenhower quadrants (do/plan/routine/drop) — see
 // content/decisions/decision_adr-replace-p0-p3-priority-wit.md. The ranker
 // composes:
 //   1. in-flight (claimed) tasks first
-//   2. overdue tasks hoisted (urgency override — overdue is a forcing signal
-//      regardless of declared priority)
+//   2. critical-chain Red/Amber actionable heads (do|plan) & overdue tasks hoisted
 //   3. status: doing > ready > blocked
 //   4. priority: do > plan > routine > drop
 //   5. urgency bucket within priority (overdue/today/this-week/later/none)
@@ -21,28 +19,49 @@ export const FOCUSABLE_STATUSES = Object.freeze(new Set(['ready', 'doing', 'bloc
 const FALLBACK_RANK = 9;
 const SENTINEL_DATE = '9999-99-99';
 
-function urgencyBucket(dueDate, today) {
-  if (!dueDate) return 4;
-  if (!today) return 3;
-  if (dueDate < today) return 0;
-  if (dueDate === today) return 1;
-  const dueMs = Date.parse(`${dueDate}T00:00:00Z`);
-  const todayMs = Date.parse(`${today}T00:00:00Z`);
-  if (Number.isFinite(dueMs) && Number.isFinite(todayMs)) {
-    const days = Math.round((dueMs - todayMs) / 86_400_000);
-    if (days <= 7) return 2;
-    return 3;
+function urgencyBucket(dueDate, today, chainAlert = null) {
+  let bucket = 4;
+  if (dueDate) {
+    if (!today) bucket = 3;
+    else if (dueDate < today) bucket = 0;
+    else if (dueDate === today) bucket = 1;
+    else {
+      const dueMs = Date.parse(`${dueDate}T00:00:00Z`);
+      const todayMs = Date.parse(`${today}T00:00:00Z`);
+      if (Number.isFinite(dueMs) && Number.isFinite(todayMs)) {
+        const days = Math.round((dueMs - todayMs) / 86_400_000);
+        bucket = days <= 7 ? 2 : 3;
+      } else {
+        bucket = 3;
+      }
+    }
   }
-  return 3;
+  if (chainAlert && chainAlert.is_actionable_head && chainAlert.zone !== 'green') {
+    const chainBucket = chainAlert.zone === 'red' ? 0 : 2;
+    bucket = Math.min(bucket, chainBucket);
+  }
+  return bucket;
 }
 
 function isOverdue(task, today) {
   return Boolean(task.due_date && today && task.due_date < today);
 }
 
-function reasonsFor(task, { today, inFlightId, carrySet }) {
+function criticalPullRank(task, { today = null, chainAlert = null } = {}) {
+  const nonRoutineHead = Boolean(chainAlert && chainAlert.is_actionable_head && !chainAlert.routine_anchor);
+  if (nonRoutineHead && chainAlert.zone === 'red') return 0;
+  if (isOverdue(task, today)) return 1;
+  if (nonRoutineHead && chainAlert.zone === 'amber') return 2;
+  return 3;
+}
+
+function reasonsFor(task, { today, inFlightId, carrySet, chainAlert = null }) {
   const reasons = [];
   if (inFlightId && task.id === inFlightId) reasons.push('in-flight');
+  if (chainAlert && chainAlert.zone !== 'green') {
+    const scope = chainAlert.is_actionable_head ? 'head' : 'chain';
+    reasons.push(`critical-chain ${chainAlert.zone} ${scope} (d=${chainAlert.workdays_left}, k=${chainAlert.chain_depth} -> ${chainAlert.anchor_id})`);
+  }
   if (isOverdue(task, today)) reasons.push(`overdue (${task.due_date})`);
   if (task.status === 'doing') reasons.push('doing');
   else if (task.status === 'blocked') reasons.push('blocked');
@@ -68,16 +87,16 @@ function compareScore(a, b) {
   return 0;
 }
 
-export function scoreTask(task, { today = null, inFlightId = null, carrySet = new Set() } = {}) {
+export function scoreTask(task, { today = null, inFlightId = null, carrySet = new Set(), chainAlert = null } = {}) {
   const inFlight = inFlightId && task.id === inFlightId ? 0 : 1;
-  const overdue = isOverdue(task, today) ? 0 : 1;
+  const criticalPull = criticalPullRank(task, { today, chainAlert });
   const status = STATUS_RANK[task.status] ?? FALLBACK_RANK;
   const priority = PRIORITY_RANK[task.priority] ?? FALLBACK_RANK;
-  const urgency = urgencyBucket(task.due_date, today);
+  const urgency = urgencyBucket(task.due_date, today, chainAlert);
   const carry = carrySet.has(task.id) ? 0 : 1;
   return [
     inFlight,
-    overdue,
+    criticalPull,
     status,
     priority,
     urgency,
@@ -95,6 +114,7 @@ export function rankFocusTasks({
   inFlightId = null,
   carryOver = [],
   includeBlocked = true,
+  chainAlertById = null,
   limit = null,
 } = {}) {
   const carrySet = new Set(carryOver);
@@ -107,11 +127,14 @@ export function rankFocusTasks({
     .filter((t) => (member ? t.owner === member : true));
 
   const ranked = candidates
-    .map((task) => ({
-      task,
-      score: scoreTask(task, { today, inFlightId, carrySet }),
-      reasons: reasonsFor(task, { today, inFlightId, carrySet }),
-    }))
+    .map((task) => {
+      const chainAlert = chainAlertById?.get?.(task.id) ?? null;
+      return {
+        task,
+        score: scoreTask(task, { today, inFlightId, carrySet, chainAlert }),
+        reasons: reasonsFor(task, { today, inFlightId, carrySet, chainAlert }),
+      };
+    })
     .sort((a, b) => compareScore(a.score, b.score));
 
   return typeof limit === 'number' && limit > 0 ? ranked.slice(0, limit) : ranked;
@@ -123,9 +146,10 @@ export function partitionForFocus({
   member = null,
   inFlightId = null,
   carryOver = [],
+  chainAlertById = null,
   focusLimit = 5,
 } = {}) {
-  const ranked = rankFocusTasks({ tasks, today, member, inFlightId, carryOver, includeBlocked: true });
+  const ranked = rankFocusTasks({ tasks, today, member, inFlightId, carryOver, includeBlocked: true, chainAlertById });
   const focus = [];
   const blocked = [];
   for (const entry of ranked) {

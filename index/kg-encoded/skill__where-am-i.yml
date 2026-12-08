@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: skill:where-am-i
 source_path: skills/where-am-i/SKILL.md
-source_sha256: sha256:e96da0a34bc1e51347afa077da77ac6647a7e4222c813fe29241d2bf18afe13c
+source_sha256: sha256:97fe16030e4d291e52361ca929a7e96a1b4fad2ea61e53f722e6010a2379cb9b
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: "Always-on passive rule that appends a single-line cause-and-result summary to every substantive response below a closing divider and logs that exact line under ## Log in the member's daily log."

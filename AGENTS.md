@@ -41,9 +41,8 @@ Every artifact requires `id`, `type`, `title`, `created_at`, `updated_at`, `stat
 ./hey search "query" && ./hey repos resolve "query"               # search artifacts & route repos
 ./hey deps check "<intent>"                                       # check change-impact contracts
 ./hey index build && ./hey db build && ./hey graph build          # rebuild indexes, SQLite DB & KG v3.1
-./hey loop <brief|board|horizon|digest>                           # daily/weekly loop views
-./hey where [--member $MEMBER] [--lang ko|en] [--cause "..." --result "..." | --summary "..."] [--plan-add|--plan-replace|--plan-done "..."] [--snap|--no-snap] [--tree]
-./hey focus <status|dive|ascend|swap|pin|park|fold|unfold|bridge|plane|suggest|log>
+./hey task <brief|health> [--member $MEMBER]                      # v3 Pull Brief (WIP <= 2, Must-Pull, Next 3, Inbox) & CONWIP health
+./hey where [--member $MEMBER] [--lang ko|en] [--cause "..." --result "..." | --summary "..."] [--plan-add|--plan-replace|--plan-done "..."] [--snap|--no-snap]
 ./hey question <log|list|show|curate|promote|weekly>              # human question ledger
 ./hey tacit <capture|list|show|promote|evaluate|mine|weekly>      # tacit standard & taste loop
 ./hey work <candidates|claim --next|complete --task ID|fail --task ID --reason "..."|status|runs>

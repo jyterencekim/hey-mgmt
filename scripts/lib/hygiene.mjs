@@ -4,6 +4,7 @@ import { STALE_DAYS } from './validate.mjs';
 import { iterationWeekRange } from './iteration.mjs';
 import { buildPrCheck } from './pr-status.mjs';
 import { evaluateProductInitiatives } from './product-initiative.mjs';
+import { buildOpenTaskDag } from './critical-chain.mjs';
 
 // D4 (note_automated-initiative-task-hygiene-strategy): a task sitting in
 // `doing` for two weeks without a touch is not being done.
@@ -39,6 +40,7 @@ export async function buildHygieneReport(repoRoot, options = {}) {
   const today = dateOnly(options.today) ?? new Date().toISOString().slice(0, 10);
   const manifest = loadManifest(root);
   const byId = new Map(manifest.map((item) => [item.id, item]));
+  const dag = buildOpenTaskDag(manifest);
 
   const tasks = manifest
     .filter((item) => item.type === 'task')
@@ -83,14 +85,14 @@ export async function buildHygieneReport(repoRoot, options = {}) {
       }));
     }
 
-    // (c) blocked, but nothing still blocks it: every blocked_by target is
+    // (c) blocked, but nothing still blocks it: every blocker (blocked_by/follows/inverse) is
     // terminal or gone from the ledger.
     if (item.status === 'blocked') {
-      const blockers = (item.relations_out ?? []).filter((relation) => relation.type === 'blocked_by');
-      if (blockers.length > 0) {
-        const states = blockers.map((blocker) => {
-          const target = byId.get(blocker.target);
-          return { target: blocker.target, state: target ? (target.status ?? 'none') : 'missing' };
+      const blockerIds = dag.allBlockersById.get(item.id) ?? [];
+      if (blockerIds.length > 0) {
+        const states = blockerIds.map((targetId) => {
+          const target = byId.get(targetId);
+          return { target: targetId, state: target ? (target.status ?? 'none') : 'missing' };
         });
         const active = states.filter((entry) => entry.state !== 'missing' && !TERMINAL_STATUSES.has(entry.state));
         if (active.length === 0) {

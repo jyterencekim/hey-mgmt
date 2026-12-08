@@ -4,7 +4,6 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildIndexes, validateRepository } from '../indexer.mjs';
-import { appendFocusEvent } from '../focus-events.mjs';
 import {
   buildWeeklyQuestionsReport,
   curateQuestion,
@@ -105,16 +104,9 @@ test('resolves internal human members dynamically and respects TZ from .env', ()
   }
 });
 
-test('logs question with auto-inferred focus locus, deduplicates within 24h, and curates', () => {
+test('logs question with auto-inferred doing-task locus, deduplicates within 24h, and curates', () => {
   const root = setupFixtureRepo();
   try {
-    appendFocusEvent(root, 'member', {
-      ts: '2026-11-26T10:00:00+09:00',
-      op: 'dive',
-      plane: 'work',
-      target: 'task_ledger-recon',
-    });
-
     const logged = logQuestion(root, {
       member: 'member',
       question: 'Why are we only storing answers and tasks when human questions are the scarce upstream signal?',
@@ -261,16 +253,10 @@ test('builds deterministic weekly questions report with starred ordering and goa
   }
 });
 
-test('auto-locus skips completed/empty focus containers, ambiguous or stale doing tasks, and --off-spine questions', () => {
+test('auto-locus skips stale or ambiguous doing tasks and --off-spine questions', () => {
   const root = setupFixtureRepo();
   try {
-    // 1. offSpine=true skips auto-locus even when focus spine is active
-    appendFocusEvent(root, 'member', {
-      ts: '2026-11-26T10:00:00+09:00',
-      op: 'dive',
-      plane: 'work',
-      target: 'task_ledger-recon',
-    });
+    // 1. offSpine=true skips auto-locus even when a fresh doing task exists
     const qOff = logQuestion(root, {
       member: 'member',
       question: 'Should we change the daily log format?',
@@ -280,45 +266,12 @@ test('auto-locus skips completed/empty focus containers, ambiguous or stale doin
     });
     assert.equal(qOff.question.locus, null);
 
-    // 2. Empty/completed container focus never binds to dead initiative_empty (auto-switches to live goal_reliability)
+    // 2. Stale (>7d) doing task yields locus: null
     writeFileSync(
       join(root, 'content/tasks/2026/11/task_ledger-recon.md'),
       '---\nid: task_ledger-recon\ntype: task\ntitle: "Reconcile daily ledger deltas"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-10\nstatus: doing\npriority: do\nowner: member\narea: Core\niteration: 2026-W46\ndefinition_of_done:\n  - "reconciled"\nrelations:\n  - type: child_of\n    target: initiative_recon\n---\n'
     );
-    writeFileSync(
-      join(root, 'content/initiatives/initiative_empty.md'),
-      '---\nid: initiative_empty\ntype: initiative\ntitle: "Empty Initiative"\ncreated_at: 2026-11-01\nupdated_at: 2026-11-20\nstatus: active\nowner: member\nx_initiative_kind: ops\ndefinition_of_done:\n  - "done"\n---\n'
-    );
     buildIndexes(root);
-    appendFocusEvent(root, 'member', {
-      ts: '2026-11-26T12:00:00+09:00',
-      op: 'ascend',
-      plane: 'work',
-      to_root: true,
-    });
-    appendFocusEvent(root, 'member', {
-      ts: '2026-11-26T12:01:00+09:00',
-      op: 'dive',
-      plane: 'work',
-      target: 'initiative_empty',
-    });
-
-    const qAutoSwitched = logQuestion(root, {
-      member: 'member',
-      question: 'Why did empty initiative switch to goal?',
-      background: 'Verifying dead container never receives question locus.',
-      ts: '2026-12-01T11:55:00+09:00',
-    });
-    assert.notEqual(qAutoSwitched.question.locus, 'initiative_empty');
-    assert.equal(qAutoSwitched.question.locus, 'initiative_recon');
-
-    // 3. When at root (no live spine), stale (>7d) doing task yields locus: null
-    appendFocusEvent(root, 'member', {
-      ts: '2026-12-01T11:59:00+09:00',
-      op: 'ascend',
-      plane: 'work',
-      to_root: true,
-    });
 
     const qStale = logQuestion(root, {
       member: 'member',
@@ -328,7 +281,7 @@ test('auto-locus skips completed/empty focus containers, ambiguous or stale doin
     });
     assert.equal(qStale.question.locus, null);
 
-    // 4. Fresh single doing task (<=7 days) binds cleanly when focus is at root
+    // 3. Fresh single doing task (<=7 days) binds cleanly
     const qFresh = logQuestion(root, {
       member: 'member',
       question: 'How should we verify daily ledger deltas?',
@@ -337,7 +290,7 @@ test('auto-locus skips completed/empty focus containers, ambiguous or stale doin
     });
     assert.equal(qFresh.question.locus, 'task_ledger-recon');
 
-    // 5. Multiple fresh doing tasks (ambiguous) yields locus: null
+    // 4. Multiple fresh doing tasks (ambiguous) yields locus: null
     writeFileSync(
       join(root, 'content/tasks/2026/11/task_other-doing.md'),
       '---\nid: task_other-doing\ntype: task\ntitle: "Other Doing Task"\ncreated_at: 2026-11-12\nupdated_at: 2026-11-14\nstatus: doing\npriority: plan\nowner: member\narea: Core\niteration: 2026-W47\ndefinition_of_done:\n  - "done"\n---\n'
@@ -346,7 +299,7 @@ test('auto-locus skips completed/empty focus containers, ambiguous or stale doin
     const qAmbiguous = logQuestion(root, {
       member: 'member',
       question: 'Which of two parallel doing tasks owns this?',
-      background: 'Two fresh doing tasks exist with no active focus spine.',
+      background: 'Two fresh doing tasks exist.',
       ts: '2026-11-15T13:00:00+09:00',
     });
     assert.equal(qAmbiguous.question.locus, null);

@@ -5,10 +5,8 @@ import Sidebar from "@/components/Sidebar.astro"
 import RightPane from "@/components/islands/RightPane"
 import SearchPalette from "@/components/islands/SearchPalette"
 import NoIndexBanner from "@/components/NoIndexBanner.astro"
-import FocusLocusBar from "@/components/islands/FocusLocusBar"
 import { getManifestStatus } from "@/lib/manifest"
 import { getCurrentMember } from "@/lib/workspace"
-import { loadFocusForMember } from "@/lib/focus"
 
 interface Props {
   title?: string
@@ -17,7 +15,6 @@ interface Props {
 const { title = "Board" } = Astro.props
 const manifest = getManifestStatus()
 const member = getCurrentMember()
-const initialFocus = manifest.exists ? loadFocusForMember(member) : null
 ---
 
 <html lang="en">
@@ -74,7 +71,6 @@ const initialFocus = manifest.exists ? loadFocusForMember(member) : null
       <Sidebar />
       <main class="overflow-y-auto">
         <div class="mx-auto max-w-7xl px-6 py-6">
-          {initialFocus && <FocusLocusBar client:load member={member} initialData={initialFocus} />}
           {
             manifest.exists ? (
               <slot />

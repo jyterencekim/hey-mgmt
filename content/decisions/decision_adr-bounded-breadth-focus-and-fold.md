@@ -3,8 +3,8 @@ id: decision_adr-bounded-breadth-focus-and-fold
 type: decision
 title: "ADR: Bounded-breadth focus (B=2), non-destructive fold, and objective Where-Am-I locus"
 created_at: 2026-11-26
-updated_at: 2026-11-27
-decision_status: accepted
+updated_at: 2026-12-08
+decision_status: superseded
 owners:
   - team
 area: Team

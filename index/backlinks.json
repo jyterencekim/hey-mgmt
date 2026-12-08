@@ -115,6 +115,7 @@
   ],
   "decision_adr-loop-control-driver-surface": [
     "decision_adr-bounded-breadth-focus-and-fold",
+    "decision_adr-retire-loop-and-fold-for-pull-brief",
     "decision_adr-task-watchers-field",
     "decision_adr-three-layer-task-timeline"
   ],
@@ -147,17 +148,6 @@
     "decision_adr-retire-letter-grade-audit",
     "decision_adr-three-layer-task-timeline"
   ],
-  "decision_adr-three-layer-task-timeline": [
-    "decision_adr-loop-control-driver-surface",
-    "decision_adr-product-initiative-kickoff",
-    "playbook_loop-control-usage-guide",
-    "playbook_operating-philosophy",
-    "playbook_operating-philosophy-ko"
-  ],
-  "playbook_loop-control-usage-guide": [
-    "decision_adr-loop-control-driver-surface",
-    "playbook_bounded-breadth-focus"
-  ],
   "playbook_style-guide-ko": [
     "playbook_meeting-note-distillation"
   ],
@@ -167,6 +157,14 @@
   ],
   "decision_adr-initiative-timeline-dates": [
     "decision_adr-product-initiative-kickoff"
+  ],
+  "decision_adr-three-layer-task-timeline": [
+    "decision_adr-loop-control-driver-surface",
+    "decision_adr-product-initiative-kickoff",
+    "decision_adr-retire-loop-and-fold-for-pull-brief",
+    "playbook_loop-control-usage-guide",
+    "playbook_operating-philosophy",
+    "playbook_operating-philosophy-ko"
   ],
   "playbook_product-initiative-kickoff": [
     "decision_adr-product-initiative-kickoff"
@@ -199,11 +197,11 @@
     "decision_adr-kg-v2-operating-decisions",
     "note_kg-propositional-procedural-encoding"
   ],
+  "playbook_loop-control-usage-guide": [
+    "decision_adr-loop-control-driver-surface"
+  ],
   "decision_adr-consolidate-intelligence-graph-into-mgmt": [
     "decision_adr-mgmt-self-contained-knowledge-graph"
-  ],
-  "decision_adr-bounded-breadth-focus-and-fold": [
-    "playbook_bounded-breadth-focus"
   ],
   "decision_adr-goal-as-seventh-type": [
     "playbook_operating-philosophy",
@@ -211,5 +209,11 @@
   ],
   "decision_adr-product-initiative-kickoff": [
     "playbook_product-initiative-kickoff"
+  ],
+  "decision_adr-bounded-breadth-focus-and-fold": [
+    "decision_adr-retire-loop-and-fold-for-pull-brief"
+  ],
+  "decision_adr-retire-loop-and-fold-for-pull-brief": [
+    "playbook_bounded-breadth-focus"
   ]
 }

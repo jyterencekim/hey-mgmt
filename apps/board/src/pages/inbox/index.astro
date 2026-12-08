@@ -3,16 +3,13 @@ import Layout from "@/layouts/main.astro"
 import InboxItem from "@/components/InboxItem.astro"
 import InboxActions from "@/components/islands/InboxActions"
 import InboxMemberChips from "@/components/InboxMemberChips.astro"
-import FocusPlaneView from "@/components/islands/FocusPlaneView"
 import { getCurrentMember, loadInboxFor } from "@/lib/workspace"
-import { loadFocusForMember } from "@/lib/focus"
 
 const member = getCurrentMember()
 const items = loadInboxFor(member)
 const open = items.filter((i) => i.status === "open")
 const read = items.filter((i) => i.status === "read")
 const discarded = items.filter((i) => i.status === "discarded")
-const memberFocus = loadFocusForMember(member)
 ---
 
 <Layout title={`Inbox — ${member}`}>
@@ -28,14 +25,6 @@ const memberFocus = loadFocusForMember(member)
   </p>
 
   <InboxMemberChips active={member} />
-
-  <FocusPlaneView
-    client:load
-    member={member}
-    plane="inbox"
-    initialView={memberFocus.planes.inbox}
-    listContainerSelector="[data-focus-all-list='inbox-root']"
-  />
 
   <div data-focus-all-list="inbox-root">
   {
