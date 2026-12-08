@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: mgmt:playbook_non-developer-onboarding
 source_path: content/playbooks/playbook_non-developer-onboarding.md
-source_sha256: sha256:ac35c8ee34a1b74d18cbb647cad2c74048e8b8dfa40c22b04adcd5ecf1c50526
+source_sha256: sha256:67f4c231e9c689d8cc295da7b036f3d85781c6607f80fb8f41c6f9f247c80b86
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: "Onboarding playbook for non-developer teammates: require a local desktop AI app (not browser web chat), complete setup in 3 steps from `Documents` using `BOOTSTRAP.md` and `./hey setup github-auth --complete`, pre-approve GitHub OAuth apps and keep repos private, and adopt one of three daily operating patterns (pinned chat, global-link, or local web board/bot)."

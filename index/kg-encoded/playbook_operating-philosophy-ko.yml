@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: mgmt:playbook_operating-philosophy-ko
 source_path: content/playbooks/playbook_operating-philosophy.ko.md
-source_sha256: sha256:1dd9fc7e2b1e599e48472f7d7a1338de65a9a60d09d0cc50a9c430dc6f4162f2
+source_sha256: sha256:b30728bfc2bb8f656d0c9130c8cc4f8aebd482a2ac5bc96f40bc59a92f63e05c
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: "한국어 운영 철학(v2.0): 마크다운+프런트매터+관계+Git 공유 장부 위에서 개인별 에이전트를 자유롭게 쓰는 3계층 구조, 고정 1주 이터레이션과 3계층 작업 모델(goal/initiative/task), inbox 기반 혼란 격리, 컨텍스트 오염 비대칭성 방어 및 폐루프 회고, 결정론적 자동 검증 하한선과 인간 판단·비가역 승인 상한선 원칙."

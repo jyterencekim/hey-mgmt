@@ -3,7 +3,7 @@ name: tacit-distill
 description: Always-on passive loop capturing tacit taste and standards, distilling into rules or skills, and evaluating weekly.
 owner: team
 applies_to: [hey-mgmt, passive capture, skills, weekly-sync]
-updated: '2026-12-07'
+updated: '2026-12-08'
 ---
 
 # Tacit Knowledge & Taste Loop (`tacit-distill`)
@@ -12,7 +12,7 @@ Turn implicit preferences, repeated corrections, and engineering taste into expl
 
 ## Privacy Gate (`#prompt-privacy`)
 
-Before any passive capture or batch mining, check `workspace/<member>/profile.md`. Never run `./hey tacit capture` or `./hey tacit mine` passively for a member with opt-in prompt privacy unless `--consent` is explicitly authorized.
+Before any passive capture or batch mining, check `workspace/<member>/profile.md`. Never run `./hey tacit capture` or `./hey tacit mine` passively for a member with opt-in prompt privacy unless `--consent` is explicitly authorized. For any member (`OP7`), if a candidate pattern contains sensitive personal or confidential-looking details, ask first and record only what is explicitly permitted case by case.
 
 ## 1. Passive Capture & Semantic Dedup (Always-On)
 

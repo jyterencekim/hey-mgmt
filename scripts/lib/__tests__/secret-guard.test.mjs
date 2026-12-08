@@ -168,4 +168,16 @@ describe('secret-guard', () => {
     assert.equal(templateCheck.ok, true);
     assert.equal(templateCheck.reason, 'canonical-public-template');
   });
+
+  it('blocks workspace/<member>/local/ undisclosed enclave files from being staged', () => {
+    const repo = resolve(sandboxDir, 'local-enclave-repo');
+    initGitRepo(repo);
+    mkdirSync(resolve(repo, 'workspace', 'alice', 'local'), { recursive: true });
+    writeFileSync(resolve(repo, 'workspace', 'alice', 'local', 'notes.md'), 'private draft\n', 'utf8');
+    execFileSync('git', ['add', '-f', 'workspace/alice/local/notes.md'], { cwd: repo, stdio: 'ignore' });
+
+    const staged = scanStagedSecrets(repo);
+    assert.equal(staged.ok, false);
+    assert.equal(staged.findings[0].rule_id, 'LOCAL_PRIVATE_ENCLAVE');
+  });
 });

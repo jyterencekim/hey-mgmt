@@ -16,7 +16,7 @@ Only `content/` and `workspace/` are canonical. Never hand-edit `index/`, `.hey/
 | --- | --- | --- |
 | `content/` | Shared artifacts + vocab (`members`, `areas`, `repos`, `tags`, `entities`) + `policies/` | Yes |
 | `skills/` | Canonical cross-agent skills (`skills/<slug>/SKILL.md`), mirrored to `.agents/skills/` & `.claude/skills` | Yes |
-| `workspace/{name}/` | Personal artifacts, `memory/MEMORY.md`, `inbox/`, `logs/`, `ideas/`, `.omc/` (gitignored) | Yes |
+| `workspace/{name}/` | Personal artifacts, `memory/MEMORY.md`, `inbox/`, `logs/`, `ideas/`, `local/` (gitignored), `.omc/` (gitignored) | Yes |
 | `workspace/system/` | Optional external activity collector runtime & config | Yes |
 | `index/` · `.hey/` · `.kg/` | Derived indexes (`./hey index build`), SQLite DB (`./hey db build`), KG (`.kg/graph.sqlite`) | No |
 
@@ -58,7 +58,9 @@ Every artifact requires `id`, `type`, `title`, `created_at`, `updated_at`, `stat
 ## Core Rules & Session Workflows
 
 1. **Portable Core (`ARCH1–3`, `OP1`):** Keep artifacts as plain markdown + frontmatter + git with no runtime lock-in; prefix custom fields with `x_*`.
-2. **Validation & Principles (`GP1–7`, `OP2–4`):** Use `content/vocab/` values (`GP2`, `GP7`), cite `sources` (`GP1`, `GP6`), `./hey search` before creating (`GP3`), keep 1-week scope (`GP4`, `OP2`), link via `relations` (`GP5`), route raw intake to `inbox/` (`OP3`), and run `./hey validate` after edits (`skills/mgmt-principles/SKILL.md`).
+2. **Validation & Principles (`GP1–7`, `OP2–7`):** Use `content/vocab/` values (`GP2`, `GP7`), cite `sources` (`GP1`, `GP6`), `./hey search` before creating (`GP3`), keep 1-week scope (`GP4`, `OP2`), link via `relations` (`GP5`), route raw intake to `inbox/` (`OP3`), and run `./hey validate` after edits (`skills/mgmt-principles/SKILL.md`).
+   - **Public Interface & Case-by-Case Disclosure (`OP7`):** `mgmt` is an always-public team document space without RBAC read walls. Check `workspace/$MEMBER/profile.md` (`## Disclosure Policy`, default `ask-sensitive`); whenever input looks like sensitive personal data, private DMs/prompts, or confidential material, ask first and record only what is explicitly permitted case by case (`--consent`), keeping unpermitted notes in gitignored `workspace/$MEMBER/local/`.
+   - **Public-Good Artifacts & Opt-In Lock (`OP7`):** Shared `content/` artifacts are team public goods (`owner` marks accountability, leaving edits open to teammates and agents). Restrict edits only when frontmatter explicitly declares `x_lock: owner-only` or `x_lock: human-only` (alongside human-set `goal`s).
 3. **Task Status & Tree Hygiene:** Keep task/initiative statuses current and walk connected items (`### Task Status Hygiene`).
 4. **Explanatory Integrity:** End non-trivial responses with a 2–4 sentence plain-language summary (`**👵 옆집 할머니도 알아들을 수 있게 요약**` or `**👵 Plain-Language Summary**`) below a single `---` divider (`skills/explanatory-integrity/SKILL.md`).
 5. **Turn Summary & Daily Log (`where-am-i`):** Omit passive multi-bullet focus trees. Below the single `---` divider, output any sparse `🎯`/`🧭` compass line and `**📝 한 줄 요약:** ... → ...` (`**📝 One-Line Summary:** ... → ...`), logging `- HH:MM — ...` under `## Log` in `workspace/$MEMBER/logs/YYYY-MM-DD.md` via `./hey where ... --snap` (honoring `#prompt-privacy`, `skills/where-am-i/SKILL.md`).

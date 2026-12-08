@@ -27,6 +27,39 @@ import { isValidTimeZone, resolveRepoTimezone } from './timezone.mjs';
 const SYSTEM_MEMBERS = new Set(['team', 'system', 'agent']);
 const STARTER_MEMBERS = new Set(['lead', 'member']);
 export const UPSTREAM_TEMPLATE_URL = 'https://github.com/jyterencekim/hey-mgmt';
+export const DISCLOSURE_MODES = new Set(['ask-sensitive', 'outcomes-only', 'open']);
+export const DEFAULT_DISCLOSURE_MODE = 'ask-sensitive';
+
+function renderDisclosureSection(disclosure = DEFAULT_DISCLOSURE_MODE) {
+  if (disclosure === 'outcomes-only') {
+    return [
+      '## Disclosure Policy',
+      '',
+      '- Mode: `outcomes-only` (prompts and conversational follow-ups are private by default; sharing is opt-in per case via `--consent`; work outcomes and neutral task updates may be recorded without quoting private conversation).',
+    ].join('\n');
+  }
+  if (disclosure === 'open') {
+    return [
+      '## Disclosure Policy',
+      '',
+      '- Mode: `open` (mgmt is a team-public document interface; work context and passive insights sync openly while credentials/keys remain blocked and explicitly flagged confidential items still ask first).',
+    ].join('\n');
+  }
+  return [
+    '## Disclosure Policy',
+    '',
+    '- Mode: `ask-sensitive` (mgmt is a team-public document interface; sensitive personal or confidential-looking items require explicit ask-and-permit confirmation case by case before recording to shared files).',
+  ].join('\n');
+}
+
+function upsertDisclosureInProfile(rawProfile, disclosure) {
+  const section = renderDisclosureSection(disclosure);
+  const sectionRe = /##\s*Disclosure Policy\b[\s\S]*?(?=\n##\s+|$)/i;
+  if (sectionRe.test(rawProfile)) {
+    return rawProfile.replace(sectionRe, section).trimEnd() + '\n';
+  }
+  return `${rawProfile.trimEnd()}\n\n${section}\n`;
+}
 
 export function isUpstreamTemplateRemote(remote) {
   const raw = String(remote ?? '').trim();
@@ -886,6 +919,7 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
           { key: 'language', default: status.env.language || 'ko', note: 'en, ko, ja, zh, ...' },
           { key: 'tone', default: status.env.tone || 'balanced', note: 'concise | balanced | coaching' },
           { key: 'tz', default: status.env.timezone || status.detected_timezone || 'UTC', note: 'IANA timezone' },
+          { key: 'disclosure', default: DEFAULT_DISCLOSURE_MODE, note: 'ask-sensitive (default: ask & permit case-by-case for sensitive/confidential items) | outcomes-only | open' },
           { key: 'git_author', default: status.tools.git.identity_configured ? `${status.tools.git.user_name} <${status.tools.git.user_email}>` : 'auto-set locally', note: 'Prevents commit author errors for first-time Git users' },
           { key: 'areas', default: existingAreas.join(','), note: 'Work areas (init mode)' },
           { key: 'prune_starters', default: entryMode === 'init', note: 'Remove starter lead/member fixtures on new desk' },
@@ -895,10 +929,11 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
           { key: 'member', label_ko: '내 호칭 / 짧은 영문 ID', default_ko: status.env.member || '직접 입력 (예: jimin)', options_ko: '영문 소문자 ID 자동 추천' },
           { key: 'git_author', label_ko: '문서 변경 기록자 이름·이메일', default_ko: status.tools.git.identity_configured ? `${status.tools.git.user_name} <${status.tools.git.user_email}>` : '내 이름과 기본 이메일로 자동 설정', options_ko: '변경 이력에 표시될 이름과 이메일' },
           { key: 'language_and_tone', label_ko: '대화 언어 & AI 말투', default_ko: `${status.env.language || 'ko'} · 균형 잡힌 비서 톤`, options_ko: '핵심만 짧게 | 균형 잡힌 비서 톤 | 친절한 코칭 톤' },
+          { key: 'disclosure', label_ko: '공용 문서함 공개 기준', default_ko: '민감·기밀 사안은 건별로 먼저 묻고 허용 (권장 기본값)', options_ko: '민감·기밀은 건별 확인 후 공개(기본) | 업무 결과만 공개(대화·질문 비공개) | 업무 맥락 전체 공개' },
           { key: 'tz', label_ko: '시간대', default_ko: status.env.timezone || status.detected_timezone || 'UTC', options_ko: '컴퓨터 시간 자동 감지' },
           { key: 'areas', label_ko: '주요 업무 분야', default_ko: existingAreas.join(', '), options_ko: '예: 기획, 운영, 마케팅 (예시 문서는 자동 정리)' },
         ],
-        commands: [`./hey setup apply --mode ${entryMode} --member <id> --lang <lang> --tone <tone> --tz "<iana>"${entryMode === 'init' ? ' --areas "<csv>" --prune-starters --sync-repos-vocab' : ''} --json`],
+        commands: [`./hey setup apply --mode ${entryMode} --member <id> --lang <lang> --tone <tone> --tz "<iana>" --disclosure <ask-sensitive|outcomes-only|open>${entryMode === 'init' ? ' --areas "<csv>" --prune-starters --sync-repos-vocab' : ''} --json`],
       },
       {
         stage: 3,
@@ -1324,7 +1359,16 @@ function reassignStarterReferences(repoRoot, member) {
   return updatedArtifacts;
 }
 
-function scaffoldMemberWorkspace(repoRoot, { member, role, scanSiblings }) {
+function scaffoldMemberWorkspace(
+  repoRoot,
+  {
+    member,
+    role,
+    disclosure = DEFAULT_DISCLOSURE_MODE,
+    explicitDisclosure = false,
+    scanSiblings,
+  },
+) {
   const wsRoot = resolve(repoRoot, 'workspace', member);
   const dirs = [
     wsRoot,
@@ -1357,13 +1401,20 @@ function scaffoldMemberWorkspace(repoRoot, { member, role, scanSiblings }) {
     created.push(`workspace/${member}/README.md`);
   }
 
+  const profilePath = resolve(wsRoot, 'profile.md');
   if (
     writeIfMissing(
-      resolve(wsRoot, 'profile.md'),
-      `# ${label}\n\n## Role\n\n${role || 'Team Member'}\n\n## Domains\n\n- Add your primary product/engineering areas here\n\n## Repos\n\n| Repo | Role |\n| ---- | ---- |\n| ${basename(repoRoot)} | Owner |\n`,
+      profilePath,
+      `# ${label}\n\n## Role\n\n${role || 'Team Member'}\n\n## Domains\n\n- Add your primary product/engineering areas here\n\n${renderDisclosureSection(disclosure)}\n\n## Repos\n\n| Repo | Role |\n| ---- | ---- |\n| ${basename(repoRoot)} | Owner |\n`,
     )
   ) {
     created.push(`workspace/${member}/profile.md`);
+  } else if (explicitDisclosure) {
+    const existingProfile = readFileSync(profilePath, 'utf8');
+    const updatedProfile = upsertDisclosureInProfile(existingProfile, disclosure);
+    if (updatedProfile !== existingProfile) {
+      writeFileSync(profilePath, updatedProfile, 'utf8');
+    }
   }
 
   if (
@@ -1631,6 +1682,13 @@ export function applySetup(repoRoot, options = {}) {
   }
 
   const lang = String(options.lang ?? 'en').trim().toLowerCase() || 'en';
+  const explicitDisclosure = options.disclosure !== undefined && options.disclosure !== null && String(options.disclosure).trim() !== '';
+  const disclosure = explicitDisclosure
+    ? String(options.disclosure).trim().toLowerCase()
+    : DEFAULT_DISCLOSURE_MODE;
+  if (!DISCLOSURE_MODES.has(disclosure)) {
+    throw new Error(`Invalid disclosure '${options.disclosure}'. Valid: ${[...DISCLOSURE_MODES].join(', ')}.`);
+  }
   const before = inspectSetupStatus(root, {
     scanParent: options.scanSiblings !== false,
     skipRemoteCheck: true,
@@ -1696,6 +1754,8 @@ export function applySetup(repoRoot, options = {}) {
   const scaffold = scaffoldMemberWorkspace(root, {
     member,
     role: options.role ? String(options.role).trim() : null,
+    disclosure,
+    explicitDisclosure,
     scanSiblings: options.scanSiblings !== false,
   });
 
@@ -1748,6 +1808,7 @@ export function applySetup(repoRoot, options = {}) {
         language: lang,
         tone,
         timezone,
+        disclosure,
       },
       null,
       2,
@@ -1848,6 +1909,7 @@ export function applySetup(repoRoot, options = {}) {
     language: lang,
     tone,
     timezone,
+    disclosure,
     pruned_starters: pruneStarters,
     pruned_encoded_orphans: prunedEncodedOrphans,
     synced_repos_vocab: syncedRepos,

@@ -40,6 +40,11 @@ const FORBIDDEN_PATH_PATTERNS = [
     test: (p) => /(?:^|\/)\.npmrc$/i.test(p),
     message: '.npmrc may contain registry auth tokens and must not be tracked in Git.',
   },
+  {
+    id: 'LOCAL_PRIVATE_ENCLAVE',
+    test: (p) => /^workspace\/[^/]+\/local(?:\/|$)/i.test(p),
+    message: 'Local undisclosed enclave workspace/<member>/local/ must never be tracked in Git.',
+  },
 ];
 
 const BUILTIN_SECRET_RULES = [

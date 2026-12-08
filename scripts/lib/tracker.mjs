@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { loadManifest } from './indexer.mjs';
 import { parseArtifact, writeArtifact } from './content-io.mjs';
+import { assertArtifactUnlockedForActor } from './artifact-lock.mjs';
 
 export class MarkdownTracker {
   constructor({
@@ -49,13 +50,14 @@ export class MarkdownTracker {
   }
 
   /** Update task status in frontmatter. */
-  updateIssueState(issueId, newState) {
+  updateIssueState(issueId, newState, { by = null } = {}) {
     const manifest = this._loadManifest();
     const entry = manifest.find(m => m.id === issueId);
     if (!entry) throw new Error(`Task not found: ${issueId}`);
 
     const filePath = resolve(this.repoRoot, entry.path);
     const artifact = parseArtifact(filePath, this.contentRoot);
+    assertArtifactUnlockedForActor(this.repoRoot, artifact, { actor: by ?? process.env.MEMBER ?? 'agent' });
     artifact.frontmatter.status = newState;
     artifact.frontmatter.updated_at = new Date().toISOString().slice(0, 10);
     writeArtifact(filePath, artifact.frontmatter, artifact.body);
@@ -88,13 +90,14 @@ export class MarkdownTracker {
   }
 
   /** Append a comment under ## Agent Log in the task body. */
-  createComment(issueId, comment) {
+  createComment(issueId, comment, { by = null } = {}) {
     const manifest = this._loadManifest();
     const entry = manifest.find(m => m.id === issueId);
     if (!entry) throw new Error(`Task not found: ${issueId}`);
 
     const filePath = resolve(this.repoRoot, entry.path);
     const artifact = parseArtifact(filePath, this.contentRoot);
+    assertArtifactUnlockedForActor(this.repoRoot, artifact, { actor: by ?? process.env.MEMBER ?? 'agent' });
     const timestamp = new Date().toISOString();
     const logEntry = `\n### ${timestamp}\n${comment}\n`;
 

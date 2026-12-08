@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: skill:tacit-distill
 source_path: skills/tacit-distill/SKILL.md
-source_sha256: sha256:8675b37e9a1d0672d051054c1685a0836738409a907340c22143cce66cac0cf9
+source_sha256: sha256:a698fc269db8ff1655419cc1a3c3deecc2ff73bb94287dbb56af83b31cd73f61
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: Always-on passive loop that captures tacit preferences, repeated corrections, and engineering taste, deduplicates against the existing catalog, distills into personal rules, skills, ADRs, or deterministic guards, and evaluates drift weekly.

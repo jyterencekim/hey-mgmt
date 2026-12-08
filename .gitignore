@@ -15,6 +15,7 @@ apps/*/node_modules
 apps/*/dist/
 apps/*/.astro/
 workspace/*/.omc/
+workspace/*/local/
 workspace/*/memory/last-uploaded.json
 workspace/*/repos.yml
 .omc/

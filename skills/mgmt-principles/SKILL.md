@@ -16,12 +16,14 @@ Designed and established by Charlie as the core operating principles, writing st
 
 - **System of Record**: Plain Markdown + YAML frontmatter + Git. Canonical artifacts live strictly in `content/` (shared) and `workspace/{member}/` (personal). Never hand-edit derived indexes (`index/`, `.hey/`).
 - **7 Artifact Types Only**: `task`, `decision`, `meeting`, `playbook`, `note`, `initiative`, `goal`.
-- **Operating Philosophy (OP1–OP5)**:
+- **Operating Philosophy (OP1–OP7)**:
   - **OP1 — Shared Ledger, Personal Agents**: Everyone and every agent reads and writes the same git-backed markdown ledger as a minimal style-agnostic protocol, keeping Layer 1 core (7 types), Layer 2–3 ledgers/KG, and Dogma vs Know-how distinct.
   - **OP2 — Fixed Cadence, Three-Tier Work Model**: Outcome (`goal`, human-set), Strategy (`initiative`, `contributes_to` goal), and Execution (`task`, 1-week `iteration: YYYY-WNN`, `child_of` initiative) stay separate, paired with the 3-layer timeline (`due_date`, `iteration`, `x_planned_date`).
   - **OP3 — Inbox-First Chaos Containment**: Raw intake goes to `workspace/{member}/inbox/`. Triage, classify, tag, and link before promoting to canonical `content/` or discarding.
   - **OP4 — Instructing the Repo Is Teaching Ourselves**: Improving an artifact teaches the entire team. Guard against Context Poisoning Asymmetry by updating governing artifacts in the same commit (`playbook_governing-artifact-maintenance`), recording a Hemingway-bridge next action at `/night`, and patching rules on `>= 2`-week carryovers.
   - **OP5 — Deterministic Floor, Human Judgment Ceiling**: Automate machine-checkable validation, lints, tests, invariants, and secret guards as the floor; reserve human bandwidth for judgment and irreversible change authority.
+  - **OP6 — Command-Free Execution**: Retire direct human CLI or slash-command invocation so personal AI agents invoke `./hey` behind the scenes, periodic external/team jobs run on a shared always-on agent cron, and situational local rules run as always-on passive skills.
+  - **OP7 — Public Document Ledger (Ask-Then-Permit & Public-Good Artifacts)**: `mgmt` is an always-public team document interface without RBAC read walls; gate sensitive personal or confidential-looking details by asking and permitting case by case (`ask-sensitive` default, keeping undisclosed drafts in gitignored `workspace/<member>/local/`), and treat shared artifacts as public goods editable freely unless frontmatter explicitly declares `x_lock: owner-only` or `x_lock: human-only`.
 
 ---
 

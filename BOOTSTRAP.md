@@ -97,13 +97,14 @@ Present the `[Stage 2/5]` card (`plain_fields` in `plain` mode; `fields` in `dev
 1. **Your `MEMBER` ID & role:** Lowercase handle (auto-suggest if they give a Korean/full name, e.g. `지민` → `jimin`) + role label.
 2. **Git Author Name & Email (`--git-name`, `--git-email`):** If `preflight.git_identity_configured === false`, ask for their display name and email (or confirm `<Name>` + `<member>@users.noreply.local` for local-only use). This guarantees `git commit` never fails with `Author identity unknown`.
 3. **Language & tone:** `LANGUAGE` (`ko` | `en` | `ja` | `zh`) and `HEY_TONE` (`concise` | `balanced` | `coaching`, default: `balanced`).
-4. **Timezone (`--tz`):** Auto-detected from `preflight.detected_timezone` (show friendly label like `서울/한국 시간 (Asia/Seoul)` in `plain` mode).
-5. **Work `areas` (`init` only):** Default `Product,Core,App,Infra,Team` (or customized plain list like `기획,운영,마케팅,Team`). Starter `lead`/`member` sample workspaces are pruned automatically (`--prune-starters`).
-6. **Sibling repos (`--sync-repos-vocab`):** Only show in `plain` mode when `sibling_git_repos.length > 0`.
+4. **Disclosure policy (`--disclosure`, default `ask-sensitive`):** Explain clearly that `mgmt` is a team-public shared document interface without per-folder read locks, and ask which disclosure default to write into `workspace/<id>/profile.md`: `ask-sensitive` (default — ask first and permit case by case before recording sensitive personal info or confidential-looking details), `outcomes-only` (prompts/conversations private by default; `--consent` required), or `open`. Unpermitted notes stay in gitignored `workspace/<id>/local/`.
+5. **Timezone (`--tz`):** Auto-detected from `preflight.detected_timezone` (show friendly label like `서울/한국 시간 (Asia/Seoul)` in `plain` mode).
+6. **Work `areas` (`init` only):** Default `Product,Core,App,Infra,Team` (or customized plain list like `기획,운영,마케팅,Team`). Starter `lead`/`member` sample workspaces are pruned automatically (`--prune-starters`).
+7. **Sibling repos (`--sync-repos-vocab`):** Only show in `plain` mode when `sibling_git_repos.length > 0`.
 
 *Execute after user reply:*
 ```bash
-./hey setup apply --mode init --member <id> --role "<role>" --lang <lang> --tone <tone> --tz "<iana>" --git-name "<name>" --git-email "<email>" --areas "<csv>" --teammates "<id:role,...>" --prune-starters --sync-repos-vocab --json
+./hey setup apply --mode init --member <id> --role "<role>" --lang <lang> --tone <tone> --disclosure <ask-sensitive|outcomes-only|open> --tz "<iana>" --git-name "<name>" --git-email "<email>" --areas "<csv>" --teammates "<id:role,...>" --prune-starters --sync-repos-vocab --json
 ```
 *(In `join` mode, omit `--areas`, `--prune-starters`, `--sync-repos-vocab`, and `--teammates`.)*
 

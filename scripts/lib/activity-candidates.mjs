@@ -10,6 +10,8 @@ import { materializeDistillCandidate, readRawSourceText } from './activity-disti
 import { processReflectionDecisions, classifyReflection } from './activity-reflection.mjs';
 import { writeObservation } from './activity-observations.mjs';
 import { resolveRepoTimezone, todayInTz } from './timezone.mjs';
+import { assertArtifactUnlockedForActor } from './artifact-lock.mjs';
+import { resolveSystemMember } from './members.mjs';
 
 function stableHash(value) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
@@ -328,6 +330,7 @@ export function applyContentUpdateCandidate({ repoRoot, config, candidateId }) {
 
   const artifact = readArtifacts(resolve(repoRoot, 'content')).find((entry) => entry.id === candidate.artifact_id);
   if (!artifact) throw new Error(`artifact not found: ${candidate.artifact_id}`);
+  assertArtifactUnlockedForActor(repoRoot, artifact, { actor: resolveSystemMember(repoRoot) });
 
   const originalRaw = readFileSync(artifact.filePath, 'utf8');
   const nextFrontmatter = { ...artifact.frontmatter, updated_at: todayKst(repoRoot) };
@@ -770,6 +773,7 @@ export function finalizeReflectionDecisions({ repoRoot, config, decisions }) {
         const artifact = readArtifacts(resolve(repoRoot, 'content')).find(a => a.id === promo.artifact_id);
         if (!artifact) throw new Error(`Artifact not found: ${promo.artifact_id}`);
         if (artifact && promo.update_draft?.has_new_info) {
+          assertArtifactUnlockedForActor(repoRoot, artifact, { actor: resolveSystemMember(repoRoot) });
           const originalRaw = readFileSync(artifact.filePath, 'utf8');
           const nextFrontmatter = { ...artifact.frontmatter, updated_at: todayKst(repoRoot) };
           const fakeCandidate = {

@@ -45,6 +45,7 @@ export const PRIORITY_VALUES = new Set(['do', 'plan', 'routine', 'drop']);
 
 // decision_adr-product-initiative-kickoff D1.
 export const INITIATIVE_KIND_VALUES = new Set(['product', 'business', 'marketing', 'ops']);
+export const ARTIFACT_LOCK_VALUES = new Set(['owner-only', 'human-only']);
 
 const COMMON_FIELDS = new Set([
   'id',
@@ -244,5 +245,17 @@ export function validateFrontmatterSchema(artifact, issues) {
     !(isDateOnly(fm.x_planned_date) || isIsoDateTime(fm.x_planned_date))
   ) {
     pushIssue(issues, artifact, 'x_planned_date must be YYYY-MM-DD');
+  }
+
+  if ('x_lock' in fm && fm.x_lock !== null && fm.x_lock !== undefined) {
+    if (typeof fm.x_lock !== 'string' || !ARTIFACT_LOCK_VALUES.has(fm.x_lock)) {
+      pushIssue(issues, artifact, `x_lock must be one of: ${[...ARTIFACT_LOCK_VALUES].join(', ')}`);
+    }
+  }
+
+  if ('x_lock_reason' in fm && fm.x_lock_reason !== null && fm.x_lock_reason !== undefined) {
+    if (typeof fm.x_lock_reason !== 'string' || fm.x_lock_reason.trim() === '') {
+      pushIssue(issues, artifact, 'x_lock_reason must be a non-empty string');
+    }
   }
 }

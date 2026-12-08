@@ -17,7 +17,7 @@ content/              # Canonical markdown artifacts (7 types)
   notes/              # note_*.md (specs, findings, reports, iteration logs, change contracts)
   vocab/              # Controlled vocabularies (members, areas, repos, tags, entities)
   policies/           # Governance rules (min_refs, ingestion & activity policies)
-workspace/{member}/   # Per-member worklogs, notes, inbox, focus/events-*.jsonl, and ideas
+workspace/{member}/   # Per-member worklogs, notes, inbox, focus/events-*.jsonl, local/ (gitignored), and ideas
 scripts/hey.mjs       # CLI: validate, new, search, index, db, graph, inbox, work, loop
 scripts/kg.mjs        # Knowledge Graph CLI (also integrated via ./hey graph)
 scripts/lib/          # Core library (content-io, indexer, validate, scaffold, tracker, etc.)
@@ -54,4 +54,4 @@ Before adding anything to this repository, check:
 
 1. **Can this be a `note`, `playbook`, `task`, `initiative`, or `goal` instead of a new type or directory?** (Almost always yes.)
 2. **Does it require a running server or external service to read/write artifacts?** If yes, it belongs in optional periphery, never in the core workflow.
-3. **Are new frontmatter fields needed?** Core fields are fixed (`id`, `type`, `title`, `created_at`, `updated_at`, `status`, `owner`, `area`, `priority`, `tags`, `entities`, `relations`, `sources`, `due_date`, `iteration`, `target_date`). Extension-only fields MUST use the `x_*` namespace.
+3. **Are new frontmatter fields needed?** Core fields are fixed (`id`, `type`, `title`, `created_at`, `updated_at`, `status`, `owner`, `area`, `priority`, `tags`, `entities`, `relations`, `sources`, `due_date`, `iteration`, `target_date`). Extension-only fields MUST use the `x_*` namespace (e.g. opt-in `x_lock: owner-only | human-only` and `x_lock_reason` when an exception lock is needed on an otherwise public-good artifact).

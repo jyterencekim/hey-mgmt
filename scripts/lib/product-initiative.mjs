@@ -4,6 +4,7 @@ import { loadManifest } from './indexer.mjs';
 import { parseArtifact, writeArtifact } from './content-io.mjs';
 import { sendInboxItem } from './inbox.mjs';
 import { resolveMemberAlias } from './members.mjs';
+import { assertArtifactUnlockedForActor } from './artifact-lock.mjs';
 import {
   ALERT_RESEND_DAYS,
   DROPPED_STATUSES,
@@ -180,6 +181,7 @@ export function kickoffInitiative(repoRoot, initiativeId, options = {}) {
 
   const filePath = resolve(root, entry.path);
   const artifact = parseArtifact(filePath, resolve(root, 'content'));
+  assertArtifactUnlockedForActor(root, artifact, { actor: options.by ?? process.env.MEMBER ?? 'agent' });
   const frontmatter = {
     ...artifact.frontmatter,
     status: artifact.frontmatter.status === 'plan' ? 'active' : artifact.frontmatter.status,

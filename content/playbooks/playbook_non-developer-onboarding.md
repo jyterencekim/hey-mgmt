@@ -3,8 +3,8 @@ id: playbook_non-developer-onboarding
 type: playbook
 title: 'Playbook: Non-Developer & First-Time User Onboarding'
 created_at: '2026-12-07'
-updated_at: '2026-12-07'
-playbook_version: 0.2.0
+updated_at: '2026-12-08'
+playbook_version: 0.3.0
 owner: team
 status: active
 tags:
@@ -51,6 +51,13 @@ Before inviting non-developer teammates on GitHub:
 2. **Pre-approve `GitHub CLI` and `Git Credential Manager`:** Under `Organization Settings → Third-party Access → OAuth application policy`, mark **`GitHub CLI`** (and `Git Credential Manager` if used) as **Approved**. Without this, non-developers often miss the small `Grant` button during sign-in and hit `403/404` on private team repos.
 3. **Invite via work Google/Microsoft email:** Send GitHub Organization / Collaborator invitations to the teammate's work email first so clicking **"Continue with Google"** merges account signup, email verification, and login into one step.
 4. **4-Layer Local Secret Protection + Free Personal Push Protection:** `.gitignore`, `.githooks/pre-commit`, `.githooks/pre-push`, and inbox/activity redaction block private keys, seed phrases, `.env` files, and API tokens before they reach GitHub. For an extra server-side safety net on free plans, each member can enable *Push protection for yourself* at `https://github.com/settings/security_analysis`.
+
+## 2.2 Public Team Interface & Sensitive-Item Confirmation
+
+`hey-mgmt` stays a plain shared document folder without complex per-folder read walls:
+1. **Always-Public Team Space:** Everything committed to `content/` or tracked `workspace/` is visible to teammates who have access to the repository.
+2. **Ask-Then-Permit by Case (`ask-sensitive` default):** During Stage 2 onboarding, choose how your AI assistant handles sensitive personal info or confidential-looking details. Under the default `ask-sensitive` setting, the assistant asks you case by case before writing potentially sensitive items to shared files; anything kept private stays in gitignored `workspace/<member>/local/`.
+3. **Public-Good Artifacts & Opt-In Lock (`x_lock`):** Shared tasks and notes are public goods that teammates can update and improve freely. Only when a specific file requires restricted edits does its frontmatter declare `x_lock: owner-only` or `x_lock: human-only`.
 
 ## 3. Three Daily Operating Patterns for Non-Repo Users
 

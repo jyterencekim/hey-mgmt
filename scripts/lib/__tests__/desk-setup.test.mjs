@@ -248,14 +248,21 @@ describe('desk-setup', () => {
     assert.equal(statusAfter.is_starter_state, false);
     assert.equal(statusAfter.mode_recommendation, 'join');
     assert.equal(statusAfter.env.timezone, 'America/New_York');
+    assert.match(readFileSync(resolve(repo, 'workspace', 'mina', 'profile.md'), 'utf8'), /Mode: `ask-sensitive`/);
 
-    // Preserve a secret across a join setup
+    // Stage 2 wizard surfaces ask-sensitive as the default disclosure policy
+    const wizard = buildSetupWizardSpec(repo, { scanParent: false, skipRemoteCheck: true });
+    const stage2Field = wizard.stages?.[1]?.fields?.find((f) => f.key === 'disclosure');
+    assert.equal(stage2Field?.default, 'ask-sensitive');
+
+    // Preserve a secret across a join setup and honor explicit --disclosure outcomes-only
     upsertEnvVariables(resolve(repo, '.env'), { NOTION_TOKEN: 'ntn-keep-me' });
     const joinRes = applySetup(repo, {
       mode: 'join',
       member: 'liam',
       lang: 'en',
       tone: 'terse',
+      disclosure: 'outcomes-only',
       scanSiblings: false,
       runUpgrade: true,
     });

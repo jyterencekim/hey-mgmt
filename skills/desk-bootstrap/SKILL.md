@@ -3,7 +3,7 @@ name: desk-bootstrap
 description: Interactive, command-free onboarding and setup wizard for hey-mgmt across any AI agent runtime.
 owner: team
 applies_to: [hey-mgmt, onboarding, setup, upgrade]
-updated: '2026-12-07'
+updated: '2026-12-08'
 ---
 
 # Desk Bootstrap Wizard
@@ -29,7 +29,7 @@ Guide the member through cloning, re-homing, and setting up a Git-backed `hey-mg
    - If `state.day2_mode === true` (and the user did not ask to re-run setup or onboard a teammate), exit `BOOTSTRAP.md` immediately and route to `AGENTS.md`.
    - If `entry_mode === "join"`, skip Stage 1 remote re-homing and start at `[Stage 2/5]` (`--mode join`).
 2. **`[Stage 1/5]` Clone, GitHub Login & Re-home:** Confirm folder name, destination, sharing choice (`./hey setup github-auth --complete --json` if GitHub auth or invite acceptance is needed, then `--create-gh` / `--origin` / `--local-only`), and optional initial teammates; run `./hey setup rehome ... --json`.
-3. **`[Stage 2/5]` Profile, Git Author, Taxonomy & Sibling Repos:** Confirm `member`, `role`, Git author `--git-name`/`--git-email` (when `git_identity_configured === false`), `language`, `tone`, `tz`, `areas`, `--teammates`, `--prune-starters`, and `--sync-repos-vocab`; run `./hey setup apply ... --json`.
+3. **`[Stage 2/5]` Profile, Git Author, Disclosure, Taxonomy & Sibling Repos:** Confirm `member`, `role`, Git author `--git-name`/`--git-email` (when `git_identity_configured === false`), `language`, `tone`, `--disclosure` (`ask-sensitive` default — explain that `mgmt` is a team-public document interface and sensitive/confidential details are asked and permitted case by case), `tz`, `areas`, `--teammates`, `--prune-starters`, and `--sync-repos-vocab`; run `./hey setup apply ... --json`.
 4. **`[Stage 3/5]` Connectors & Search:** Offer connectors via `.agents/skills/desk-connectors/SKILL.md` (preferring `--mode agent-mcp`, or `./hey connector secret <source> --web --json` for `api-token`), optional `./hey upgrade --with-optional` (`qmd`), and advance with `./hey setup wizard --complete-stage 3 --json` (or `--skip-stage 3 --json`).
 5. **`[Stage 4/5]` Schedule, Global Desk Link & Surrounding Repos:** Offer session-start catch-up vs `./hey cron render --job all --member $MEMBER --json`, and offer `./hey setup global-link --apply --json` (recommended in `plain` mode so non-repo users can chat from any window without opening the folder). Only offer `docs/CROSS_REPO_BRIDGE.md` wiring when `sibling_git_repos.length > 0` (or in `developer` mode). Advance with `./hey setup wizard --complete-stage 4 --json` (or `--skip-stage 4 --json`).
 6. **`[Stage 5/5]` Verify, Initial Commit/Push & Invite Card:** Run `./hey validate --with-kg`, run `./hey setup wizard --complete-stage 5 --json`, commit/push initial desk (never `.env`), print the **Completion & Team Invite Card** (`teammate_join_prompt.onboarding_message_ko/en` + `teammate_join_prompt.admin_checklist_ko/en` when the team remote is a GitHub Org), and open the first desk via `.agents/skills/desk-daily/SKILL.md` (`./hey loop digest --member $MEMBER --record`).

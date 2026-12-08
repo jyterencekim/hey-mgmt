@@ -4,7 +4,7 @@ type: playbook
 title: "Operating Philosophy: Why This System Exists"
 created_at: '2026-03-06'
 updated_at: '2026-12-08'
-playbook_version: 2.1.0
+playbook_version: 2.2.0
 owner: team
 status: active
 tags:
@@ -113,3 +113,12 @@ Humans forget or abandon workflows that require memorizing CLI flags or slash co
 - **Retire Direct Human Command Invocation (`MUST`):** Humans state intent in natural language; personal AI agents invoke `./hey` commands behind the scenes as the deterministic substrate (`AGENTS.md`).
 - **Route Periodic External & Team Jobs to Shared Agent Cron (`MUST`):** Time-scheduled jobs that monitor external channels or run team-wide routines (external activity ingestion, morning/night briefings, periodic index/KG sweeps) run as scheduled cron jobs on a shared always-on agent (e.g., an `agent-runtime` host), outside the static `mgmt` core.
 - **Enact Situational Local Rules as Passive Skills (`MUST`):** Local session behaviors triggered by context (`where-am-i`, `explanatory-integrity`, `tacit-distill`, `upstream-questions`, `update-task-tree`, `doc-sync-gate`) run automatically as always-on **passive skills** without manual invocation.
+
+## Principle 7: Public Document Ledger — Case-by-Case Sensitive Disclosure and Public-Good Artifacts
+
+> Keep the repository a plain shared document space; gate sensitive context before commit and lock artifacts only by exception.
+
+`mgmt` is a plain document bundle (`Markdown + Git`). Entangling RBAC or read-wall security apparatus into the repository turns a lightweight, replaceable document template into a rigid centralized software product.
+
+- **Always-Public Shared Interface & Case-by-Case Sensitive Disclosure (`MUST`):** Everything committed to `mgmt` is readable across the team. During onboarding (`BOOTSTRAP.md` Stage 2), members confirm their disclosure mode (`ask-sensitive` default). Whenever input looks like sensitive personal data, private DMs/conversations, or confidential material, agents MUST ask first and record only what is explicitly permitted case by case (`--consent`), keeping unpermitted notes in gitignored `workspace/<member>/local/` while `./hey security check` blocks secrets.
+- **Public-Good Artifacts & Explicit Lock by Exception (`MUST`):** Shared `content/` artifacts are team public goods (`owner` denotes accountability, never an implicit edit barrier). Teammates and agents MAY update unlocked artifacts freely; restrict edits ONLY when frontmatter explicitly sets `x_lock: owner-only` or `x_lock: human-only` (alongside human-set `goal`s).

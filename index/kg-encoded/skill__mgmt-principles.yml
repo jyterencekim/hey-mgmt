@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: skill:mgmt-principles
 source_path: skills/mgmt-principles/SKILL.md
-source_sha256: sha256:e84f61350d08583ea3ec1c1faef43424e445f3c3542759ec2fd0ccbf750e1759
+source_sha256: sha256:7445749f789cb87b99c1622350a5482b1126d4d2232f8a0b72deef7fbdb50d1a
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: Always-on authoring and review checklist enforcing hey-mgmt architecture (OP1-OP5), style guides, Golden Principles (GP1-GP7), QMD/deps-check gate, and task validation.

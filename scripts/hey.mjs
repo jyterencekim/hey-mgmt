@@ -13,6 +13,7 @@ import { WorkflowLoader } from './lib/workflow-loader.mjs';
 import { WorkspaceManager } from './lib/workspace-mgr.mjs';
 import { parseExtraFields } from './lib/field-parser.mjs';
 import { parseArtifact, writeArtifact } from './lib/content-io.mjs';
+import { assertArtifactUnlockedForActor } from './lib/artifact-lock.mjs';
 import { acknowledgeInboxItem, captureInboxItem, sendInboxItem, listInboxItems, getInboxItem, discardInboxItem, promoteInboxItem, replyToInboxItem } from './lib/inbox.mjs';
 import { currentIteration } from './lib/iteration.mjs';
 import { validatePlannedDate } from './lib/task-plan.mjs';
@@ -1701,15 +1702,16 @@ task
       const filePath = resolve(repoRoot, entry.path);
       const contentRoot = resolve(repoRoot, 'content');
       const artifact = parseArtifact(filePath, contentRoot);
+      const by = options.by ?? process.env.MEMBER ?? 'agent';
+      assertArtifactUnlockedForActor(repoRoot, artifact, { actor: by });
       artifact.frontmatter.status = 'doing';
       artifact.frontmatter.iteration = artifact.frontmatter.iteration ?? currentIteration();
       artifact.frontmatter.updated_at = new Date().toISOString().slice(0, 10);
       writeArtifact(filePath, artifact.frontmatter, artifact.body);
 
       const tracker = new MarkdownTracker({ repoRoot });
-      const by = options.by ?? process.env.MEMBER ?? 'agent';
       const note = options.note ? `: ${options.note}` : '';
-      tracker.createComment(options.task, `Claimed by ${by}${note}`);
+      tracker.createComment(options.task, `Claimed by ${by}${note}`, { by });
       buildIndexes(repoRoot);
 
       console.log(JSON.stringify({
@@ -1730,6 +1732,7 @@ task
   .requiredOption('--task <taskId>', 'Task ID to plan')
   .option('--date <date>', 'Weekday to schedule (YYYY-MM-DD), must fall inside the task\'s iteration')
   .option('--clear', 'Remove x_planned_date, returning the task to the iteration\'s unplanned pool')
+  .option('--by <member>', 'Member making the change (defaults to $MEMBER)')
   .action((options) => {
     try {
       if (!options.clear && !options.date) {
@@ -1747,6 +1750,7 @@ task
       const filePath = resolve(repoRoot, entry.path);
       const contentRoot = resolve(repoRoot, 'content');
       const artifact = parseArtifact(filePath, contentRoot);
+      assertArtifactUnlockedForActor(repoRoot, artifact, { actor: options.by ?? process.env.MEMBER ?? 'agent' });
       const previous = artifact.frontmatter.x_planned_date ?? null;
 
       if (options.clear) {
@@ -1800,6 +1804,8 @@ task
       const filePath = resolve(repoRoot, entry.path);
       const contentRoot = resolve(repoRoot, 'content');
       const artifact = parseArtifact(filePath, contentRoot);
+      const by = options.by ?? process.env.MEMBER ?? 'agent';
+      assertArtifactUnlockedForActor(repoRoot, artifact, { actor: by });
       const previous = artifact.frontmatter.status ?? null;
       if (previous === options.to) {
         console.log(JSON.stringify({ changed: false, task_id: options.task, status: previous }, null, 2));
@@ -1815,9 +1821,8 @@ task
       writeArtifact(filePath, artifact.frontmatter, artifact.body);
 
       const tracker = new MarkdownTracker({ repoRoot });
-      const by = options.by ?? process.env.MEMBER ?? 'agent';
       const note = options.note ? `: ${options.note}` : '';
-      tracker.createComment(options.task, `Status ${previous ?? 'none'} -> ${options.to} by ${by}${note}`);
+      tracker.createComment(options.task, `Status ${previous ?? 'none'} -> ${options.to} by ${by}${note}`, { by });
       buildIndexes(repoRoot);
 
       console.log(JSON.stringify({
@@ -3186,6 +3191,7 @@ setupCmd
   .option('--lang <code>', 'Preferred response language (en, ko, ja, zh, ...)', 'en')
   .option('--tone <tone>', 'Interaction tone (concise|terse, balanced, coaching|warm)', 'balanced')
   .option('--tz <iana>', 'IANA timezone (e.g. America/New_York, Europe/London, Asia/Seoul)')
+  .option('--disclosure <mode>', 'Disclosure policy: ask-sensitive (default) | outcomes-only | open')
   .option('--areas <csv>', 'Comma-separated domain areas (init mode)')
   .option('--teammates <csv>', 'Optional comma-separated teammate id[:role] pairs to scaffold')
   .option('--git-name <name>', 'Git commit author name (auto-set locally if unset)')
@@ -3209,6 +3215,7 @@ setupCmd
         lang: options.lang,
         tone: options.tone,
         tz: options.tz,
+        disclosure: options.disclosure,
         areas: options.areas,
         teammates: options.teammates,
         gitName: options.gitName,

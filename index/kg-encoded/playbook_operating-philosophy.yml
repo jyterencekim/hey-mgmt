@@ -1,10 +1,10 @@
 schema: kg-encoded/v1
 source_id: mgmt:playbook_operating-philosophy
 source_path: content/playbooks/playbook_operating-philosophy.md
-source_sha256: sha256:5aeb32a04bae5e50c1ac61e583b67eca8e504e76efc5d64630889f531435503d
+source_sha256: sha256:14155d16322ac498d2fc2b5ef93639dd56b8af32f729ae88a89026f8f23ba122
 encoded_by: member:lead
 encoded_at: 2026-12-08
-summary: "Core operating philosophy (v2.1) built on six principles: a shared Markdown+git ledger across 3 clean layers with personal agent freedom, fixed 1-week cadence with a 3-tier work model and 3-layer timeline, inbox-first chaos containment, context-poisoning-aware doc maintenance with closed-loop retros, a deterministic verification floor paired with a human judgment ceiling, and command-free execution via agent delegation, external cron, and passive skills."
+summary: "Core operating philosophy (v2.2) built on seven principles: a shared Markdown+git ledger across 3 clean layers with personal agent freedom, fixed 1-week cadence with a 3-tier work model and 3-layer timeline, inbox-first chaos containment, context-poisoning-aware doc maintenance with closed-loop retros, a deterministic verification floor paired with a human judgment ceiling, command-free execution via agent delegation, external cron, and passive skills, and an always-public document ledger with case-by-case sensitive disclosure and public-good artifacts (opt-in x_lock)."
 propositions:
   - id: prop_shared_ledger_three_layers
     kind: invariant
@@ -48,6 +48,15 @@ propositions:
     when: Designing or executing operational workflows across human desks and shared runtimes.
     must_not: Require humans to memorize manual commands for routine workflows, embed external polling daemons inside static mgmt, or rely on manual triggers for always-on local discipline.
     verify: Humans interact in natural language, periodic ingestion/briefings run on shared agent crons, and local cross-cutting rules execute as passive skills.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: public_ledger_ask_sensitive_and_explicit_lock
+    kind: rule
+    statement: "Keep mgmt an always-public team document interface without RBAC read walls; ask and permit sensitive personal or confidential-looking details case by case from onboarding (`ask-sensitive` default, undisclosed drafts in gitignored `workspace/<member>/local/`), and treat shared artifacts as public goods editable freely unless frontmatter explicitly declares `x_lock: owner-only` or `x_lock: human-only`."
+    when: Onboarding members, capturing workspace/shared context, or mutating canonical artifacts.
+    must_not: Bolt RBAC read-control apparatus onto the document ledger, commit unpermitted sensitive personal details, or block teammate edits on unlocked artifacts.
+    verify: Stage 2 onboarding records disclosure mode, `workspace/*/local/` stays gitignored and blocked by secret-guard, and `hey` enforces `x_lock` only when explicitly set.
     severity: required
     governs:
       - vocab:repo:hey-mgmt

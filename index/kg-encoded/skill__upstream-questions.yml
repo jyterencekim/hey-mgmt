@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: skill:upstream-questions
 source_path: skills/upstream-questions/SKILL.md
-source_sha256: sha256:7ad5cbb1ddb717078c0ba7a2a9d27780075b2a5c9e8a003a4f4c8323a371baee
+source_sha256: sha256:6cb09b1a5a6fa017fdc887a188f58facc9ad85c20c4ef5a27528dad8677289d0
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: Coupled passive-capture and weekly-ritual protocol that logs substantive human questions with their upstream background context to an append-only ledger while honoring prompt privacy, then curates and promotes them weekly.

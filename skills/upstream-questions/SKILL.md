@@ -3,7 +3,7 @@ name: upstream-questions
 description: Always-on passive capture for substantive member questions and weekly context-origin curation.
 owner: team
 applies_to: [hey-mgmt, passive capture, weekly ritual, weekly-report]
-updated: '2026-12-07'
+updated: '2026-12-08'
 ---
 
 # Upstream Questions (`upstream-questions`)
@@ -34,6 +34,7 @@ Before logging any question, check `workspace/<member>/profile.md`:
 - If the member has **Prompt Privacy** enabled (`private by default; sharing is opt-in`), **MUST NOT** run `./hey question log` passively.
 - `./hey question log` enforces this mechanically and rejects writes without `--consent`. Pass `--consent` ONLY when that member explicitly authorizes recording that specific question to the shared repository.
 - Never quote or reconstruct an opt-in private member's unconsented prompts in weekly rituals or reports.
+- **Case-by-Case Sensitive Disclosure (`OP7`):** Even when `outcomes-only` (`#prompt-privacy`) is not set, if a question contains sensitive personal information or confidential-looking details, ask first and record only what is explicitly permitted case by case (keeping undisclosed drafts in gitignored `workspace/<member>/local/`).
 
 ---
 

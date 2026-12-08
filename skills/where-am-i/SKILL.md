@@ -3,7 +3,7 @@ name: where-am-i
 description: Always-on passive rule adding a one-line cause/result summary and logging it to today's daily log.
 owner: team
 applies_to: [hey-mgmt, focus, planning, coding, ops]
-updated: '2026-12-07'
+updated: '2026-12-08'
 ---
 
 # Where Am I (`where-am-i`)
@@ -28,7 +28,7 @@ Do **NOT** output a detailed multi-bullet status tree passively on every respons
    - Never mutate `workspace/<member>/focus/` navigation events or canonical `content/` files.
 3. **Record the exact same summary under `## Log` (without `Snap:` prefix):**
    - Every `where-am-i` run records `- HH:MM — <원인·목적> → <결과·효과>` under `## Log` in `workspace/<member>/logs/YYYY-MM-DD.md` (auto-enabled when `--cause`, `--result`, or `--summary` is passed; consecutive identical entries within 5 minutes are deduplicated).
-   - **Privacy guardrail (`#prompt-privacy`):** Check `workspace/<member>/profile.md`. Never copy private prompt quotes into the daily log — use neutral work/task labels or pass `--no-snap`.
+   - **Privacy & case-by-case disclosure guardrail (`#prompt-privacy` / `OP7`):** Check `workspace/<member>/profile.md`. Never copy private prompt quotes for `outcomes-only` (`#prompt-privacy`) members, and for any member, ask and obtain explicit case-by-case permission before recording sensitive personal or confidential-looking details into shared logs (keeping undisclosed notes in gitignored `workspace/<member>/local/` or passing `--no-snap`).
    - **Git hygiene:** Do not auto-commit on every passive turn; let the daily log accumulate entries and commit/push during `/snap`, `/night`, or end-of-task closeout.
 
 ## How to Generate, Manage `## Plan`, & Log

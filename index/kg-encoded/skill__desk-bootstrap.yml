@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: skill:desk-bootstrap
 source_path: skills/desk-bootstrap/SKILL.md
-source_sha256: sha256:348f6a86c22c7d1fb52e1a12421f10f4a2503c8547bae7651fcb942dc1a93f1c
+source_sha256: sha256:142d58fc8772b2e232796db9a7d0a054679105408025144c703fcc60c909d8e6
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: 5-stage interactive onboarding wizard for cloning, re-homing, configuring, and validating a hey-mgmt desk via ./hey setup commands.
