@@ -1,0 +1,97 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_agent-session-conventions
+source_path: content/playbooks/playbook_agent-session-conventions.md
+source_sha256: sha256:784e11107283c6b6450aa42be526cb4a5e1a3b5ddbaa9713d17680c916816c7a
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Core cross-repo session conventions: resolve repo shorthand immediately via repos.yml, plan from the task ledger joined to runs rather than raw run state, notify members via hey inbox capture, route shared-runner crons to @operator, use HTTP API in the auditor repo, and report using member names and task titles."
+propositions:
+  - id: prop_resolve_repo_shorthand
+    kind: rule
+    statement: Resolve repo shorthand immediately using `content/vocab/repos.yml` and `./hey repos resolve` without asking the user which repo is meant.
+    when: A user refers to a repo by shorthand such as `frontend` or `backend`.
+    must_not: Pause to ask for clarification when `repos.yml` defines an unambiguous alias.
+    verify: Run `./hey repos resolve` or check `content/vocab/repos.yml`.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_plan_from_task_ledger
+    kind: rule
+    statement: Plan and infer in-flight work from task status joined to `./hey work runs` and `claimed_at`, not from the raw run ledger alone.
+    when: Checking active work or generating daily/session plans.
+    must_not: Treat unclosed `in_progress` runs in the claim ledger as proof of live work without checking task status.
+    verify: Join `./hey work runs` with task `status` in `./hey db query`.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_notify_via_inbox
+    kind: rule
+    statement: Notify members via `./hey inbox capture` (or `send`) per member workspace; route shared-runner cron registration steps to `@operator`.
+    when: A workflow or blocker requires notifying another member.
+    must_not: Post to Slack instead of inbox unless explicitly asked, or send shared-runner cron tasks to `@lead`.
+    verify: Check target workspace and recipient role before sending.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_use_member_names_and_titles
+    kind: rule
+    statement: Use canonical member names (e.g., `@lead`, `@operator`) rather than git author names, and lead with task titles rather than task IDs.
+    when: Writing logs, reports, or member-facing summaries.
+    must_not: Display raw git author handles or lead with `task_...` IDs.
+    verify: Confirm all member references match `content/vocab/members.yml` and tasks show titles first.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Start agent session
+    - id: resolve_shorthand
+      kind: check
+      title: Resolve repo shorthand via repos.yml
+    - id: plan_from_tasks
+      kind: check
+      title: Plan from task ledger joined to work runs
+    - id: do_work
+      kind: action
+      title: Execute work and claim committed items
+    - id: notify
+      kind: action
+      title: Notify relevant members via inbox
+    - id: report
+      kind: action
+      title: Report using member names and task titles
+    - id: end
+      kind: end
+      title: Session conventions applied
+  edges:
+    - src: start
+      rel: leads_to
+      dst: resolve_shorthand
+      guidance: Resolve any repo shorthand immediately via `content/vocab/repos.yml` and `./hey repos resolve`.
+    - src: resolve_shorthand
+      rel: leads_to
+      dst: plan_from_tasks
+      guidance: Infer in-flight work from `do`-priority tasks, recent commits, and `./hey work runs` joined to task status and `claimed_at`.
+    - src: plan_from_tasks
+      rel: leads_to
+      dst: do_work
+      guidance: Claim tasks with `./hey work claim` when the member commits to them; in the auditor repo use HTTP routes rather than MCP tools.
+    - src: do_work
+      rel: leads_to
+      dst: notify
+      guidance: If someone must be told, use `./hey inbox capture --workspace <member>` (route shared-runner cron steps to `@operator`).
+    - src: do_work
+      rel: leads_to
+      dst: report
+      guidance: If nobody else needs notifying, proceed directly to reporting.
+    - src: notify
+      rel: leads_to
+      dst: report
+      guidance: Proceed to final reporting after inbox notifications are sent.
+    - src: report
+      rel: leads_to
+      dst: end
+      guidance: Report using canonical member names (mapping git authors) and lead with task titles rather than IDs.

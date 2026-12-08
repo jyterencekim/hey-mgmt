@@ -1,0 +1,35 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-retire-letter-grade-audit
+source_path: content/decisions/decision_adr-retire-letter-grade-audit.md
+source_sha256: sha256:4d33fa0e70385d43b54f10ea15c3a515b5bfe97074a1cee736837695eab684a8
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Retires the 9-point letter-grade entropy audit (./hey audit and scripts/lib/audit.mjs) wholesale, consolidating quality signals onto ./hey validate, the loop board undated pile, and session-start overdue triage.
+propositions:
+  - id: retire-hey-audit-command
+    kind: rule
+    statement: The letter-grade entropy audit (./hey audit and scripts/lib/audit.mjs) is retired and MUST NOT be invoked or referenced by ceremonies or agent docs.
+    when: Updating ceremonies (/clean, /sync, /validate, /assess) or repository documentation
+    must_not: Reintroduce letter-grade frontmatter scoring or reference ./hey audit.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: actionable-quality-surfaces
+    kind: invariant
+    statement: "Artifact quality enforcement stays consolidated on surfaces with forced action: ./hey validate for structural correctness, the loop board undated pile, and session-start overdue triage."
+    when: Reviewing repository health or running /assess Health
+    must_not: Add unactionable aggregate quality scores without a named consumer.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: partial-supersession-slug-ids
+    kind: claim
+    statement: This decision partially supersedes decision_slug-ids-and-letter-grades by retiring its letter-grade section while keeping slug-based IDs and task-scoped staleness (isStalenessExempt) in force.
+    when: Checking governance of artifact ID formats or staleness rules
+    must_not: Treat slug-based IDs or task-scoped staleness as retired.
+    verify: ./hey validate
+    severity: info
+    governs:
+      - vocab:repo:hey-mgmt

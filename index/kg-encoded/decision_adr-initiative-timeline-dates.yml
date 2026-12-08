@@ -1,0 +1,26 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-initiative-timeline-dates
+source_path: content/decisions/decision_adr-initiative-timeline-dates.md
+source_sha256: sha256:a48ef91c318f27e01f05ad85f0284408ebfea5d351082b41768a951571bd6165
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Operationalizes x_timeline_start and x_timeline_end on initiatives as indexed timeline_start/timeline_end fields, classifying initiatives with x_timeline_end as Scheduled and those without as Backlog without adding due_date or a backlog status.
+propositions:
+  - id: promote_timeline_fields_to_index
+    kind: invariant
+    statement: x_timeline_start (optional) and x_timeline_end (target/launch date) are normalized and promoted to timeline_start and timeline_end in manifest.jsonl, SQLite items, and board ManifestEntry, while initiatives continue to forbid due_date and iteration.
+    when: Indexing, querying, or validating initiative timeline fields
+    must_not: Reintroduce due_date or target_date on initiatives or invert x_timeline_start > x_timeline_end
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: scheduled_vs_backlog_by_target_presence
+    kind: rule
+    statement: An initiative with explicit x_timeline_end is Scheduled (rendered as a bar if x_timeline_start is set, or milestone point otherwise); an initiative without x_timeline_end is Backlog and MAY show a derived child-task max due_date only as a greyed hint, never as a timeline bar.
+    when: Rendering or classifying initiatives on roadmaps and timeline views
+    must_not: Auto-write x_timeline_end from child tasks or render Backlog initiatives as committed timeline bars
+    verify: ./hey db query "SELECT id, timeline_start, timeline_end FROM items WHERE type='initiative' LIMIT 5"
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

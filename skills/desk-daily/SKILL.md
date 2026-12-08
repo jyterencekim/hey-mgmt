@@ -64,7 +64,7 @@ Triggers: "wrap up", "end of day", "night", "퇴근", "하루 마감".
    - Check `./hey loop brief --member $MEMBER` and `./hey packet list --member $MEMBER --include-future`.
    - Reconcile remaining `## Plan` checkboxes in `workspace/$MEMBER/logs/YYYY-MM-DD.md` against completed tasks.
 2. **Present Nightly Reflection & Resolve Open Threads:**
-   - Summarize `State Changes`, `Loop Control`, `Time Spent` (from `## Log` and commit timestamps — never fabricate durations), `Repo Activity`, `Observations` (1–3 reusable insights), `Open Threads`, and `Tomorrow's Priority`.
+   - Summarize `State Changes`, `Loop Control`, `Time Spent` (from `## Log` and commit timestamps — never fabricate durations), `Repo Activity`, `Observations` (1–3 reusable insights), `Open Threads`, and `Tomorrow's Priority` (record one concrete verb-first next action — Hemingway bridge — ready to execute immediately next morning rather than an abstract noun).
    - For **every** `Open Thread`, ask the member to resolve it into one of: `convert to task` (`./hey new --type task`), `schedule packet` (`./hey packet new`), `drop`, or `leave open` (only for tomorrow's first hour).
    - Offer to save novel observations into `workspace/$MEMBER/ideas/` (`x_kind: observation`).
 3. **Persist, Validate, Commit & Push:**

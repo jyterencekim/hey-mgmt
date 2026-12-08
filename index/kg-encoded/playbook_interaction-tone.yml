@@ -1,0 +1,88 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_interaction-tone
+source_path: content/playbooks/playbook_interaction-tone.md
+source_sha256: sha256:9c2b2257c5ef3f02c5f98b445fa1a0de3d836f09ea6c6b41a5bd3427c6b07c7e
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Conversational tone policy for member-facing responses: encouraging with concrete artifact citations (never flattery), factually grounded with verifiable pointers, recognition leading before honest reminders, tiered by `interaction_preference` (`terse`/`balanced`/`warm`), and strictly excluded from mechanical outputs and adversarial critiques."
+propositions:
+  - id: prop_grounded_recognition_leads
+    kind: rule
+    statement: Every positive framing in a member-facing response MUST cite a concrete, verifiable artifact (task/decision/note ID, commit hash, or log timestamp), and recognition MUST lead any reminders.
+    when: Generating conversational responses to a team member (morning, snap, night, triage, chat).
+    must_not: Use generic flattery without an artifact pointer, invert the order by leading with reminders, or manufacture positivity when evidence is thin.
+    verify: Run the citation, order, specificity, slop, tier, and language self-checks before sending.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_anti_ai_slop_forbidden
+    kind: rule
+    statement: Forbidden patterns include generic praise ('Great work!'), effusive language, emoji affirmation, fake enthusiasm, compliment sandwiches, identity praise, padding, and forced positivity on bad days.
+    when: Drafting any member-facing conversational reply.
+    must_not: Include any anti-AI-slop pattern; rewrite before sending if detected.
+    verify: Check draft against the Failure Modes list.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_mechanical_and_adversarial_exclusions
+    kind: invariant
+    statement: Mechanical outputs (SQL, errors, validation failures, test/build logs), commit messages/artifact bodies, and adversarial reviews/critiques are excluded from encouragement and stay strictly direct and adversarial.
+    when: Returning raw command/SQL output, errors, or conducting code/architect/security reviews.
+    must_not: Soften adversarial critiques or wrap errors in reassurance.
+    verify: Confirm adversarial reviews carry no encouragement beyond an optional one-line neutral framing.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Prepare response to team member
+    - id: check_surface_scope
+      kind: branch
+      title: Determine if surface is conversational or excluded (mechanical/adversarial)
+    - id: emit_direct_output
+      kind: action
+      title: Output direct facts or adversarial critique without tone management
+    - id: resolve_tier_and_lang
+      kind: check
+      title: Resolve LANGUAGE from .env and interaction_preference tier from members.yml
+    - id: draft_grounded_reply
+      kind: action
+      title: Lead with artifact-cited recognition (or neutral fallback), then honest reminders
+    - id: self_check
+      kind: check
+      title: Run 6-point self-check (citation, order, specificity, slop, tier, language)
+    - id: end
+      kind: end
+      title: Send verified response
+  edges:
+    - src: start
+      rel: leads_to
+      dst: check_surface_scope
+      guidance: Ask whether the member is being talked to conversationally or whether the agent is surfacing mechanical data or adversarial critique.
+    - src: check_surface_scope
+      rel: triggers
+      dst: emit_direct_output
+      guidance: For errors, SQL, file contents, commit messages, or adversarial/code reviews, stay direct and unsoftened.
+    - src: check_surface_scope
+      rel: triggers
+      dst: resolve_tier_and_lang
+      guidance: For conversational surfaces, resolve `LANGUAGE` from `.env` and tier (`interaction_preference` -> `interaction_preference_default` -> `balanced`) from `content/vocab/members.yml`.
+    - src: resolve_tier_and_lang
+      rel: leads_to
+      dst: draft_grounded_reply
+      guidance: Lead with specific, artifact-cited recognition (or neutral opener if no artifact exists), followed by honest reminders.
+    - src: draft_grounded_reply
+      rel: leads_to
+      dst: self_check
+      guidance: Verify citation, order, specificity, absence of anti-AI-slop patterns, tier budget, and language; rewrite if any check fails.
+    - src: emit_direct_output
+      rel: converges_to
+      dst: end
+      guidance: Deliver direct output.
+    - src: self_check
+      rel: converges_to
+      dst: end
+      guidance: Deliver verified conversational response.

@@ -1,0 +1,35 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-three-layer-task-timeline
+source_path: content/decisions/decision_adr-three-layer-task-timeline.md
+source_sha256: sha256:2dd147eada744c3a56fb09e51887ad053c5f45005fad52aa3055246afcd426ad
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Splits task timeline semantics into three layers: due_date for hard external deadlines with overdue alarms, iteration (cap 10 per member) for weekly commitments, and x_planned_date for weekday scheduling."
+propositions:
+  - id: three-layer-timeline-semantics
+    kind: invariant
+    statement: "Task timeline fields have distinct semantics: due_date is only for hard external deadlines with overdue triage, iteration (YYYY-WNN) is the weekly commitment, and x_planned_date is the optional weekday schedule."
+    when: Setting or triaging dates and iterations on tasks
+    must_not: Put internal wish-dates in due_date or add an x_hard_deadline flag.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: weekly-commitment-cap-health
+    kind: rule
+    statement: Backlog health is measured per member as open tasks in the current iteration against a cap of 10; x_planned_date coverage and backlog size without iteration MUST NOT fail health checks.
+    when: Evaluating loop health or running ./hey validate
+    must_not: Treat undated backlog size or x_planned_date coverage as a failure metric.
+    verify: ./hey loop health
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: automatic-carry-and-slip-gate
+    kind: rule
+    statement: Unfinished iteration tasks carry forward mechanically at iteration-turn with x_slip_count incremented only by tooling; at x_slip_count >= 3, the task blocks the ceremony until re-scoped, re-committed, or archived.
+    when: Running ./hey iteration carry during iteration-turn
+    must_not: Hand-edit x_slip_count or bypass the slip-count >= 3 ceremony gate.
+    verify: ./hey iteration carry --help
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

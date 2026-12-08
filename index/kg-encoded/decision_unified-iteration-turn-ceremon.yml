@@ -1,0 +1,26 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_unified-iteration-turn-ceremon
+source_path: content/decisions/decision_unified-iteration-turn-ceremon.md
+source_sha256: sha256:318d46e23f7350955b3946bed852f83e13a303f54e37fb3a8c49ab2be931dc59
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Introduces /iteration-turn to close the previous iteration and open or merge into the new iteration in a single ceremony, while preserving standalone /iteration-close and /iteration-open for edge cases.
+propositions:
+  - id: unified-iteration-turn-ceremony
+    kind: rule
+    statement: Weekly iteration transitions MUST use /iteration-turn as the standard ceremony, inlining close logic using the target log's x_iteration field, closing unclosed iterations oldest-first, and merging carry-forward into existing logs.
+    when: Transitioning between weekly iterations or running /morning step 5
+    must_not: Silently drop carry-forward items when the target week log already exists or derive close target from today's date.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: preserve-standalone-open-close
+    kind: rule
+    statement: Standalone /iteration-close and /iteration-open remain available for edge cases, with /iteration-open warning when unclosed previous iterations exist.
+    when: Invoking /iteration-open or /iteration-close outside weekly turn
+    must_not: Allow /iteration-open to silently ignore unclosed prior iterations.
+    verify: ./hey validate
+    severity: recommended
+    governs:
+      - vocab:repo:hey-mgmt

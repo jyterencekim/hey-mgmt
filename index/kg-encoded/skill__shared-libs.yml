@@ -1,0 +1,64 @@
+schema: kg-encoded/v1
+source_id: skill:shared-libs
+source_path: skills/shared-libs/SKILL.md
+source_sha256: sha256:89ae183463a112b048a6748317bdc19a4538f5d4f2d43bb75399dc373e51f778
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Workflow for discovering, reusing, or extracting cross-repo shared utilities via the shared-libraries repo using 3-hop lookup and import/vendor modes.
+propositions:
+  - id: keep_mgmt_snippet_free
+    kind: invariant
+    statement: "Keep mgmt free of per-module catalogs and code snippets; all capability cards, modules, and shared test vectors live in the repo marked role: shared-libraries."
+    severity: required
+    governs:
+      - skill:shared-libs
+  - id: three_hop_lookup_before_coding
+    kind: rule
+    statement: "Before writing shared helper logic, locate the shared-libraries repo via content/vocab/repos.yml and perform 3-hop discovery: INDEX.md, 1-2 matched catalog cards, then language source and vectors.json."
+    severity: required
+    governs:
+      - skill:shared-libs
+  - id: clean_consumption_and_extraction
+    kind: rule
+    statement: "Consume via native import or zero-dep vendor with '// @shared-lib: <slug>@<commit>' header; when extracting, separate conflicting invariants, strip env/DI, and test against specs/<slug>/vectors.json."
+    severity: required
+    governs:
+      - skill:shared-libs
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Locate shared-libraries repo checkout
+      tool: ./hey repos resolve
+    - id: hop_1_index
+      kind: action
+      title: Read <libs-repo>/INDEX.md in full
+      tool: read_file
+    - id: hop_2_card
+      kind: check
+      title: Inspect 1-2 matched catalog cards for Invariants and Do NOT Use When
+      tool: read_file
+    - id: hop_3_consume_or_extract
+      kind: branch
+      title: Import/vendor extracted module, inspect in-situ source, or extract into libs repo
+    - id: end
+      kind: end
+      title: Shared capability reused or extracted with passing vectors.json tests
+  edges:
+    - src: start
+      rel: leads_to
+      dst: hop_1_index
+      guidance: Resolve local checkout via workspace/$MEMBER/repos.yml or ../<local_dir|name>; stop and ask user to clone if missing.
+    - src: hop_1_index
+      rel: leads_to
+      dst: hop_2_card
+      guidance: Match task intent and failure modes against INDEX.md entries before opening any catalog card.
+    - src: hop_2_card
+      rel: leads_to
+      dst: hop_3_consume_or_extract
+      guidance: If extracted, import or vendor with provenance stamp without silent forks; if extracting, strip env/DI and add specs/<slug>/vectors.json.
+    - src: hop_3_consume_or_extract
+      rel: leads_to
+      dst: end
+      guidance: Run all language test suites and catalog validation inside <libs-repo>.

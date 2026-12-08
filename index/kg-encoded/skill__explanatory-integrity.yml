@@ -1,0 +1,48 @@
+schema: kg-encoded/v1
+source_id: skill:explanatory-integrity
+source_path: skills/explanatory-integrity/SKILL.md
+source_sha256: sha256:e5d5e4382738012f621dc0a375cf8576a07653ef8b184a21f7bc2db358ab63bb
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Always-on rule closing substantive responses with a 2-4 sentence plain-language summary that translates mechanisms and preserves real constraints without oversimplifying.
+propositions:
+  - id: closing_plain_summary
+    kind: rule
+    statement: End every substantive response with a 2-4 sentence plain-language summary block in the response language; skip only for one-line acks, raw dumps, or trivial yes/no answers.
+    severity: required
+    governs:
+      - skill:explanatory-integrity
+  - id: precision_without_jargon_or_eli7
+    kind: invariant
+    statement: Translate technical jargon into real-world cause-and-effect for an intelligent non-specialist, keep concrete numbers and unverified caveats, and avoid childish metaphors or false happy endings.
+    severity: required
+    governs:
+      - skill:explanatory-integrity
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Prepare closing block for substantive response
+    - id: check_applicability
+      kind: branch
+      title: Check if response is substantive (not trivial ack/raw dump)
+    - id: translate_mechanism
+      kind: action
+      title: Write 2-4 sentences explaining cause, mechanism, numbers, and remaining caveat
+    - id: end
+      kind: end
+      title: Response closed with plain-language summary
+  edges:
+    - src: start
+      rel: leads_to
+      dst: check_applicability
+      guidance: Determine whether the reply is substantive across coding, writing, ops, analysis, decisions, or planning.
+    - src: check_applicability
+      rel: leads_to
+      dst: translate_mechanism
+      guidance: Replace unexplained acronyms/jargon with what the mechanism actually does, and state any unverified step or trade-off honestly.
+    - src: translate_mechanism
+      rel: leads_to
+      dst: end
+      guidance: Place the summary at the very end in the response language under the standard heading.

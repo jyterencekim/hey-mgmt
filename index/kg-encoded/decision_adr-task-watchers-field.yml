@@ -1,0 +1,35 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-task-watchers-field
+source_path: content/decisions/decision_adr-task-watchers-field.md
+source_sha256: sha256:b6243db3f8d7524f79a94b6eacd0cdc7e7864e9b50fc5703db1f4031f088cc59
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Adds the canonical watchers frontmatter field (array of member names) to COMMON_FIELDS so loop boards surface tasks to watchers without transferring ownership or replacing event-based inbox notifications.
+propositions:
+  - id: watchers-field-schema
+    kind: rule
+    statement: The canonical watchers field is an optional array of member names validated against content/vocab/members.yml; non-array values are a schema error and unknown members emit a warning.
+    when: Authoring or validating watchers in artifact frontmatter
+    must_not: Use an unvalidated x_cc extension field or pass non-array values to watchers.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: watchers-surface-without-ownership
+    kind: invariant
+    statement: Loop boards and briefs MUST surface a task when a member is either owner or listed in watchers, while keeping accountability, by_owner indexing, and owner-only overdue triage bound solely to owner.
+    when: Computing loop scope or rendering task cards
+    must_not: Transfer ownership duties or overdue triage responsibility to watchers.
+    verify: pnpm test
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: watchers-complement-inbox-send
+    kind: claim
+    statement: watchers expresses a standing association whereas ./hey inbox send provides one-time event notification; active pings still require inbox send.
+    when: Looping a non-owner member into a task
+    must_not: Expect adding a member to watchers to trigger an immediate inbox notification.
+    verify: ./hey validate
+    severity: info
+    governs:
+      - vocab:repo:hey-mgmt

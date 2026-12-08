@@ -1,0 +1,26 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_slug-ids-and-letter-grades
+source_path: content/decisions/decision_slug-ids-and-letter-grades.md
+source_sha256: sha256:d99f6f55d3c60c561ba200047eb03b8b99c2bf74b675b5cfb72b7a9cf494a5c6
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Replaces ULID artifact IDs with human-readable {prefix}_{slug} IDs (max 30 slug chars, unique with -2/-3 suffixes); the letter-grade audit section was later superseded by decision_adr-retire-letter-grade-audit.
+propositions:
+  - id: slug-based-artifact-ids
+    kind: invariant
+    statement: Artifact IDs MUST follow {prefix}_{slug} with a lowercase alphanumeric and hyphen slug up to 30 characters, filename {id}.md, and uniqueness enforced by appending -2/-3 on collision.
+    when: Generating or validating artifact IDs and filenames
+    must_not: Use ULID-based IDs or duplicate the slug in filenames.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: letter-grade-section-superseded
+    kind: claim
+    statement: The letter-only audit grades section of this decision is superseded by decision_adr-retire-letter-grade-audit and no longer governs tooling, while slug-based IDs remain active.
+    when: Interpreting governance scope of decision_slug-ids-and-letter-grades
+    must_not: Enforce retired letter-grade audit rules from this document.
+    verify: ./hey validate
+    severity: info
+    governs:
+      - vocab:repo:hey-mgmt

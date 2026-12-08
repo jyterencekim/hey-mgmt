@@ -1,0 +1,35 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-mgmt-self-contained-knowledge-graph
+source_path: content/decisions/decision_adr-mgmt-self-contained-knowledge-graph.md
+source_sha256: sha256:60c90b64cfd1b3c1915a4b52ce2d3728e953a03e24a03a3e0c03664a893ef88f
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Establishes the self-contained Knowledge Graph (v3): removes external repo coupling and inline x_procedure_graph, projects 12 native namespaces (including AI-encoded rule:* and proc:* from index/kg-encoded/*.yml) into disposable .kg/graph.sqlite, and wires validation and all consumers."
+propositions:
+  - id: no_external_coupling_or_inline_proc_graph
+    kind: rule
+    statement: External-repo static JSONL imports and inline x_procedure_graph YAML blocks in playbooks are retired; operational procedures live in plain Markdown playbooks/skills and AI-encoded index/kg-encoded/*.yml.
+    when: Authoring playbooks, skills, or knowledge graph adapters
+    must_not: Add x_procedure_graph frontmatter to playbooks or couple KG builds to external repo checkouts
+    verify: ./hey graph validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: twelve_native_namespaces_derived_store
+    kind: invariant
+    statement: ".kg/graph.sqlite and .kg/graph.jsonl are disposable, gitignored derived projections (<0.5s) over 12 native namespaces (mgmt, skill, vocab, question, tacit, mem, ext, src, rule, proc, concept, frame), enforcing #prompt-privacy across questions, tacit, and mem."
+    when: Rebuilding or querying the knowledge graph
+    must_not: Commit .kg/graph.sqlite or project unconsented private member prompts
+    verify: ./hey graph build && ./hey graph stats
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: ai_encoded_ir_and_deterministic_stamp
+    kind: rule
+    statement: AI agents encode active playbooks, owned skills, accepted decisions, and contract notes into index/kg-encoded/<key>.yml (kg-encoded/v1) without external LLM calls from ./hey; programmatic code computes metadata-resilient source_sha256 and enforces schema, secrets, and DAG reachability.
+    when: Maintaining index/kg-encoded/*.yml or running ./hey validate
+    must_not: Parse prose into YAML programmatically via external LLM calls inside ./hey
+    verify: ./hey graph validate --strict
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

@@ -1,0 +1,26 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-relocate-connectors-to-wor
+source_path: content/decisions/decision_adr-relocate-connectors-to-wor.md
+source_sha256: sha256:7e586d8f1986857ffa4da46be68d38af5808cefe3f3ad77b6e151f828a84472d
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Introduces system as an agent-runtime team member and relocates the external-activity runtime and config from top-level connectors/ into workspace/system/, keeping canonical policies in content/policies/ and shared CLI pipeline logic in scripts/lib/.
+propositions:
+  - id: relocate_runtime_to_workspace_system
+    kind: invariant
+    statement: Optional external-activity runtime code and config live under workspace/system/ (not a top-level connectors/ directory or gitignored .hey/.runtime/), while canonical policies stay in content/policies/ and shared CLI helpers stay in scripts/lib/.
+    when: Adding, modifying, or referencing external-activity runtime code or configuration
+    must_not: Recreate a top-level connectors/ directory or move canonical policies out of content/policies/
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: system_agent_member_identity
+    kind: invariant
+    statement: "system is registered in content/vocab/members.yml with role: agent-runtime and maintains its own workspace/system/ (README, profile, logs) like other members."
+    when: Attributing always-on host collector runs, deliveries, or runtime events
+    must_not: Conflate the always-on runtime host identity (system) with general automation (agent)
+    verify: ./hey validate
+    severity: info
+    governs:
+      - vocab:repo:hey-mgmt

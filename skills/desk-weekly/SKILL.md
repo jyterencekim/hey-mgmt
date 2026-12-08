@@ -23,7 +23,7 @@ Triggers: "weekly sync", "close this week", "start next week's iteration", "주�
    - Check active roadmaps (`./hey search "" --status plan`), blocked tasks (`./hey search "" --type task --status blocked`), recently done tasks, and `./hey validate`.
 3. **Close Outgoing Iteration Log (if active `YYYY-WNN` exists):**
    - Read `content/notes/**/note_iteration-log-*.md` for the outgoing week.
-   - Summarize accomplishments against `## Goals`, list incomplete tasks (`carry_over` vs `drop`), capture retro observations, and update `status: done`.
+   - Summarize accomplishments against `## Goals`, list incomplete tasks (`carry_over` vs `drop`), capture retro observations, verbalize root causes for any task carried `>= 2` weeks (`x_slip_count >= 2` or repeated across 2+ iteration logs) and patch 1–2 governing rules/playbooks or file `./hey inbox flag-gap` (`OP4` closed loop), and update `status: done`.
 4. **Capture Sync Meeting (team desks):**
    - Create meeting artifact via `./hey new --type meeting --title "Weekly sync YYYY-WNN"`, fill `attendees`, `start_at`, `end_at`, discussion notes, and action items, then notify team members (`./hey meeting notify <id>`).
 5. **Open Next Iteration Log & Reassign Planned Tasks:**
@@ -49,5 +49,6 @@ Triggers: "hygiene check", "clean up backlog", "백로그 정리".
    - Stale hygiene signals (`./hey hygiene check`).
    - Change-contract candidates updated in the last 14 days (`ChangeImpact` / `x_change_contract`).
    - Repo registry drift against `content/vocab/repos.yml`.
+   - Upstream engine drift via `./hey upgrade --from-upstream --dry-run --json` (when `upstream` remote is configured).
 3. Present findings, get explicit approval before mutating shared files, apply fixes, and re-run `./hey validate` before committing.
    - Note: Never auto-flip `done` tasks to `archived` based on age (`decision_adr-task-done-vs-archived-lif`).

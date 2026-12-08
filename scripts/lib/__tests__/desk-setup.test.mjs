@@ -192,6 +192,12 @@ describe('desk-setup', () => {
     const sibling = resolve(sandboxDir, 'core-api');
     buildStarterFixture(repo);
     mkdirSync(resolve(sibling, '.git'), { recursive: true });
+    mkdirSync(resolve(repo, 'index', 'kg-encoded'), { recursive: true });
+    writeFileSync(
+      resolve(repo, 'index', 'kg-encoded', 'task_archived-starter-orphan.yml'),
+      'schema: kg-encoded/v1\nsource_id: mgmt:task_archived-starter-orphan\nsource_path: content/tasks/2026/01/task_archived-starter-orphan.md\nsource_sha256: placeholder\nencoded_by: member:lead\nencoded_at: 2026-12-08\nsummary: "Orphan starter IR"\n',
+      'utf8',
+    );
 
     const res = applySetup(repo, {
       mode: 'init',
@@ -211,6 +217,8 @@ describe('desk-setup', () => {
     assert.equal(res.tone, 'coaching');
     assert.equal(res.timezone, 'America/New_York');
     assert.equal(res.synced_repos_vocab, true);
+    assert.deepEqual(res.pruned_encoded_orphans, ['index/kg-encoded/task_archived-starter-orphan.yml']);
+    assert.equal(existsSync(resolve(repo, 'index', 'kg-encoded', 'task_archived-starter-orphan.yml')), false);
     assert.equal(res.validation.errors, 0);
     assert.equal(res.validation.warnings, 0);
     assert.equal(existsSync(resolve(repo, 'workspace', 'lead')), false);

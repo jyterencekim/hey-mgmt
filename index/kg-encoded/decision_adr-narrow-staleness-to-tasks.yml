@@ -1,0 +1,26 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-narrow-staleness-to-tasks
+source_path: content/decisions/decision_adr-narrow-staleness-to-tasks.md
+source_sha256: sha256:91747c1b5aa76f8bd03152c290ab88175a2ca60090ad6b3c494dae6819a695cd
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Narrows the 90-day GP3 staleness warning in validateFreshness() strictly to non-terminal tasks (excluding done, archived, cancelled) without x_evergreen: true, keeping notes, decisions, meetings, initiatives, and playbooks exempt."
+propositions:
+  - id: staleness_applies_only_to_active_tasks
+    kind: invariant
+    statement: GP3's 90-day staleness check fires ONLY when artifact.type === 'task', status is NOT in {done, archived, cancelled}, and x_evergreen !== true.
+    when: Running ./hey validate freshness checks on repository artifacts
+    must_not: "Flag notes, decisions, meetings, initiatives, playbooks, terminal tasks, or x_evergreen: true tasks as stale"
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: no_age_based_archival_to_silence_warnings
+    kind: rule
+    statement: "Frozen reference material and finished tasks MUST NOT be relabeled done -> archived solely to silence staleness warnings; long-running active tasks use x_evergreen: true instead."
+    when: Triaging stale task warnings or reviewing long-running multi-quarter tasks
+    must_not: "Flip finished or active reference artifacts to status: archived purely because of age"
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

@@ -58,29 +58,16 @@ describe('capabilities registry', () => {
 });
 
 describe('intelligenceStatus', () => {
-  // The graph is gitignored in the sibling, so a fresh clone is "not ready" until
-  // installed and built; each missing stage names the next step apply() takes.
-  it('walks clone → install → build and reports the stage that is missing', () => {
+  it('checks internal .kg/graph.sqlite build state', () => {
     const base = mkdtempSync(join(tmpdir(), 'hey-cap-'));
     const mgmt = join(base, 'hey-mgmt');
-    const sib = join(base, 'hey-intelligence');
     mkdirSync(mgmt);
-    const prev = process.env.KG_INTELLIGENCE_ROOT;
-    delete process.env.KG_INTELLIGENCE_ROOT;
-    try {
-      assert.equal(intelligenceStatus(mgmt).missing, 'clone');
-      mkdirSync(join(sib, 'bin'), { recursive: true });
-      writeFileSync(join(sib, 'bin/kg.mjs'), '');
-      assert.equal(intelligenceStatus(mgmt).missing, 'install');
-      mkdirSync(join(sib, 'node_modules'));
-      assert.equal(intelligenceStatus(mgmt).missing, 'build');
-      mkdirSync(join(sib, 'build'));
-      writeFileSync(join(sib, 'build/graph.jsonl'), '');
-      const s = intelligenceStatus(mgmt);
-      assert.equal(s.ok, true);
-      assert.match(s.detail, /^built \d{4}-\d{2}-\d{2}/);
-    } finally {
-      if (prev !== undefined) process.env.KG_INTELLIGENCE_ROOT = prev;
-    }
+    assert.equal(intelligenceStatus(mgmt).missing, 'build');
+    assert.equal(intelligenceStatus(mgmt).ok, false);
+    mkdirSync(join(mgmt, '.kg'), { recursive: true });
+    writeFileSync(join(mgmt, '.kg/graph.sqlite'), '');
+    const s = intelligenceStatus(mgmt);
+    assert.equal(s.ok, true);
+    assert.match(s.detail, /^built \d{4}-\d{2}-\d{2}/);
   });
 });

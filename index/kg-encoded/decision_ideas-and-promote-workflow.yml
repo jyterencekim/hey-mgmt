@@ -1,0 +1,26 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_ideas-and-promote-workflow
+source_path: content/decisions/decision_ideas-and-promote-workflow.md
+source_sha256: sha256:66d1c9112e0ef82ad76d329d59f49cc75ac3d9ea8d84006261c6f3bd518e0174
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Replaces the /think and /memo personal capture paths with a unified two-stage workflow: /idea writes personal drafts to workspace/$MEMBER/ideas/ and /promote moves mature artifacts into content/."
+propositions:
+  - id: single-personal-idea-capture
+    kind: rule
+    statement: Personal subjective capture MUST route through /idea into workspace/$MEMBER/ideas/ as YYYY-MM-DD-[kind]-slug.md with x_kind in concern, idea, observation, or position.
+    when: Capturing personal thoughts, concerns, observations, or standing positions
+    must_not: Write to deprecated workspace/$MEMBER/thoughts/, memo/, or docs/ directories.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: deliberate-promote-to-content
+    kind: rule
+    statement: Shared team knowledge MUST enter content/ (tasks, notes, playbooks, or decisions) via a deliberate /promote step rather than maintaining a parallel personal docs ontology.
+    when: Promoting a personal idea to a shared team artifact
+    must_not: Maintain parallel team documentation outside content/.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

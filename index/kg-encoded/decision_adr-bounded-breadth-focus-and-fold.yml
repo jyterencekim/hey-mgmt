@@ -1,0 +1,44 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-bounded-breadth-focus-and-fold
+source_path: content/decisions/decision_adr-bounded-breadth-focus-and-fold.md
+source_sha256: sha256:e74e4bf8467f229795ad3d955f73a431e30d36d53c5d3c900e05f7d3ae49a210
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Bounds cognitive breadth to B=2 across separate work and inbox planes, introduces non-destructive personal fold_<ulid> envelopes following canonical ontology, and tracks objective DFS traversal locus in an append-only git-tracked JSONL ledger.
+propositions:
+  - id: dual_bounded_planes
+    kind: invariant
+    statement: "Execution (work: task_*, initiative_*, goal_*) and intake (inbox: inbox_*) MUST operate on separate planes, each bounded by configurable max breadth B (default 2 in members.yml, overrideable in 1..8), with cross-plane jumps recorded as bridge frames."
+    when: Rendering focus views, loop projections, or diving/bridging across work and inbox items
+    must_not: Mix work and inbox items into a single unbounded fan-out list
+    verify: ./hey focus status --json
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: symmetric_slots_and_outer_frame_alerts
+    kind: rule
+    statement: At every depth, Slot 1..B act as equal peer branches while remaining candidates sit on a collapsed Folded Shelf with Bubble-Up urgency signals; at depth >= 1, root parallel_slots, outer-frame preemption_alerts, and focused_leaf landmarks MUST remain visible.
+    when: Projecting focus state at root or nested depths in ./hey focus or ./hey where
+    must_not: Render an empty screen on leaf dive or hide urgent outer-frame alerts when zoomed in
+    verify: ./hey where --tree
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: non_destructive_human_fold_and_ontology_rollup
+    kind: rule
+    statement: Personal folds (fold_<ulid>) and navigation events MUST NOT mutate canonical content/ or inbox/ files, and default rollups MUST follow canonical ontology (Goal -> Initiative -> Area -> Parent Task -> Subtask) rather than heuristic weights.
+    when: Grouping, folding, unfolding, or rolling up tasks and inbox threads in focus projections
+    must_not: Mutate canonical markdown artifacts for fold state or apply magic heuristic weights outside non-binding ./hey focus suggest
+    verify: git status --short content/
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: append_only_focus_ledger
+    kind: invariant
+    statement: Personal navigation and fold events append to workspace/<member>/focus/events-YYYY-MM.jsonl with union merge, while .hey/focus/<member>/state.json remains a disposable derived cache.
+    when: Recording or projecting focus state and objective drift_status (at_root|aligned|detour)
+    must_not: Treat .hey/focus/<member>/state.json as canonical source of truth
+    verify: ./hey focus status --json
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

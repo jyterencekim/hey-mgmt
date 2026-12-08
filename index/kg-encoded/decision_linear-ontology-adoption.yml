@@ -1,0 +1,35 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_linear-ontology-adoption
+source_path: content/decisions/decision_linear-ontology-adoption.md
+source_sha256: sha256:ad451731ed1d4b2160ea381319733566f375447a01da17056e30b1f8aad89725
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Adopts a two-tier work model by adding initiative as the 6th artifact type (with required definition_of_done and forbidden iteration/due_date) and parent_of/child_of relations linking tasks directly to initiatives.
+propositions:
+  - id: two-tier-initiative-task-model
+    kind: invariant
+    statement: "Work modeling uses a strict two-tier hierarchy: initiatives represent multi-month strategic intent under content/initiatives/YYYY/MM/ and tasks represent bounded deliverables linked directly via child_of/parent_of."
+    when: Structuring multi-task strategic efforts
+    must_not: Introduce a mid-level project type, nest initiatives under initiatives, or nest tasks via parent_of.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: initiative-schema-constraints
+    kind: rule
+    statement: An initiative MUST define definition_of_done and MUST NOT set iteration or due_date; a task may have at most one child_of relation to an initiative, and orphan tasks remain valid.
+    when: Creating or validating an initiative or task-initiative relation
+    must_not: Add iteration or due_date to initiatives, or assign multiple child_of initiative parents to one task.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: initiative-noun-vs-task-verb-titles
+    kind: rule
+    statement: Initiative titles SHOULD be noun phrases naming the strategic effort, while task titles SHOULD be verb phrases naming a bounded deliverable or action.
+    when: Naming a new initiative or task artifact
+    must_not: Use action-verb deliverable titles for initiatives when a noun phrase is expected.
+    verify: ./hey validate
+    severity: recommended
+    governs:
+      - vocab:repo:hey-mgmt

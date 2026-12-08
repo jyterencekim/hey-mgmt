@@ -1,0 +1,26 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-qmd-local-retrieval-backend
+source_path: content/decisions/decision_adr-qmd-local-retrieval-backend.md
+source_sha256: sha256:983eb8fbcb2b7e4243a659d057c8eb38fa222025ade29dbd337887e2e845d424
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Adopts tobi/qmd as the per-developer optional local semantic retrieval backend behind ./hey search (hybrid BM25 + embeddinggemma-300M-Q8_0 vector fused via RRF, no reranker or query-expansion, silent lexical fallback on failure).
+propositions:
+  - id: qmd_read_only_derived_hybrid_backend
+    kind: invariant
+    statement: qmd is a read-only, derived local retrieval layer installed per-developer in gitignored .hey/qmd/runtime/ with index at .hey/qmd/index.sqlite; Markdown + frontmatter + git remain the sole source of truth.
+    when: Building or querying local semantic search via ./hey index build --qmd or ./hey search
+    must_not: Commit qmd runtime/index files to git, write to the corpus from qmd, or use query-time LLM expansion/reranking
+    verify: ./hey search "test"
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: artifact_only_corpus_and_lexical_fallback
+    kind: rule
+    statement: qmd indexes only canonical artifacts (excluding workspace/**/logs/** and **/inbox/**), post-filters results against the manifest, and falls back to lexical search on any failure while logging diagnostics to stderr.
+    when: Indexing or resolving qmd chunk hits in retrieval.mjs
+    must_not: Surface non-artifact logs/inbox items in artifact search or break ./hey search on machines without qmd installed
+    verify: ./hey search --retrieval lexical "test"
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

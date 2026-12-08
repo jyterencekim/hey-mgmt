@@ -1,0 +1,57 @@
+schema: kg-encoded/v1
+source_id: skill:doc-sync-gate
+source_path: skills/doc-sync-gate/SKILL.md
+source_sha256: sha256:84bbb70b6c4e7ed1e7246698e2f2ee8c02f9700a8a8ed5bbf058ade6939e361a
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Always-on DoD check to sync repo docs, mgmt links, playbooks, KG freshness, and external-exposure sanitization after code or infra changes.
+propositions:
+  - id: sync_docs_and_kg
+    kind: rule
+    statement: After code, schema, API, or infra changes, sync target repo docs, mgmt links (./hey deps check), playbooks, deprecation markers, and KG (./hey graph build && ./hey validate --with-kg).
+    severity: required
+    governs:
+      - skill:doc-sync-gate
+  - id: external_sanitization_gate
+    kind: invariant
+    statement: Before committing or publishing external docs/bundles, strip unapproved internal/partner names, block internal config/approval/.env artifacts, and check locale parity.
+    severity: required
+    governs:
+      - skill:doc-sync-gate
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Trigger DoD doc-sync check after change
+    - id: sync_docs_and_links
+      kind: action
+      title: Update repo README/API docs, mgmt pointers, playbooks, and deprecation notices
+      tool: ./hey deps check
+    - id: check_kg_freshness
+      kind: check
+      title: Rebuild and validate KG when governing artifacts change
+      tool: ./hey graph build && ./hey validate --with-kg
+    - id: sanitize_external
+      kind: check
+      title: Strip internal names/artifacts and verify locale parity
+    - id: end
+      kind: end
+      title: Documentation and external surface verified
+  edges:
+    - src: start
+      rel: leads_to
+      dst: sync_docs_and_links
+      guidance: Verify OpenAPI/API unit-explicit descriptions, workspace/content pointers, and canonical deprecation links.
+    - src: sync_docs_and_links
+      rel: leads_to
+      dst: check_kg_freshness
+      guidance: Run ./hey graph build && ./hey validate --with-kg and stamp index/kg-encoded/*.yml if playbooks, ADRs, skills, or contracts changed.
+    - src: check_kg_freshness
+      rel: leads_to
+      dst: sanitize_external
+      guidance: Confirm no internal partner names, internal approval files, or .env secrets leak into public builds and check all doc locales.
+    - src: sanitize_external
+      rel: leads_to
+      dst: end
+      guidance: Proceed to commit or publish once all checks pass.

@@ -1,0 +1,72 @@
+schema: kg-encoded/v1
+source_id: skill:desk-daily
+source_path: skills/desk-daily/SKILL.md
+source_sha256: sha256:030a1bf8ebfbfaeda6a780dbaddcb7b3e042a70ed01e0f90cbccb85aa6a04a6c
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Command-free daily desk workflow covering morning open (sync, digest, plan), mid-day flow (status, snap, claim, standup), and evening close (scaffold, reflection, push).
+propositions:
+  - id: title_first_and_tone
+    kind: rule
+    statement: Always display task title before id and follow recognition-leads-reminders interaction tone; route to desk-bootstrap if MEMBER or LANGUAGE is missing.
+    severity: required
+    governs:
+      - skill:desk-daily
+  - id: preserve_marker_blocks
+    kind: invariant
+    statement: "When updating workspace/$MEMBER/logs/YYYY-MM-DD.md, merge ## Plan, ## Log, and ## Reflection around system:digest and system:scaffold markers without overwriting them."
+    severity: required
+    governs:
+      - skill:desk-daily
+  - id: explicit_open_thread_triage
+    kind: rule
+    statement: At end-of-day close, resolve every Open Thread into task, scheduled packet, drop, or tomorrow-first-hour open, and record one verb-first Hemingway bridge priority.
+    severity: required
+    governs:
+      - skill:desk-daily
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Detect daily mode (open, flow, or close)
+    - id: mode_open
+      kind: action
+      title: "Open: pull git, catch up stale connectors, build index, compile digest/brief/horizon, confirm ## Plan"
+      tool: ./hey loop digest --member $MEMBER --record --json
+    - id: mode_flow
+      kind: branch
+      title: "Flow: run status check, snap progress, claim next task, or format standup"
+      tool: ./hey work current
+    - id: mode_close
+      kind: action
+      title: "Close: rebuild, scaffold log, resolve open threads, write ## Reflection, validate and push"
+      tool: ./hey log scaffold --member $MEMBER
+    - id: end
+      kind: end
+      title: Daily log and git state updated
+  edges:
+    - src: start
+      rel: leads_to
+      dst: mode_open
+      guidance: "Trigger on morning/start-of-day or when today's log lacks ## Plan; resolve overdue hard deadlines before confirming plan."
+    - src: start
+      rel: leads_to
+      dst: mode_flow
+      guidance: Trigger on status check, snap, what's next, or standup; check ./hey work current before claiming a new task.
+    - src: start
+      rel: leads_to
+      dst: mode_close
+      guidance: Trigger on wrap-up/night; summarize only observed timestamps/commits and never fabricate durations.
+    - src: mode_open
+      rel: converges_to
+      dst: end
+      guidance: "Confirm today's ## Plan in workspace/$MEMBER/logs/YYYY-MM-DD.md."
+    - src: mode_flow
+      rel: converges_to
+      dst: end
+      guidance: For snap/complete, stage only changed files by name, run ./hey validate, commit, and push if origin exists.
+    - src: mode_close
+      rel: converges_to
+      dst: end
+      guidance: Run ./hey validate, commit nightly reflection, rebase safely, and push to origin main if configured.

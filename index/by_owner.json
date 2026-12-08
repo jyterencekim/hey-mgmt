@@ -1,7 +1,9 @@
 {
   "lead": [
+    "decision_adr-mgmt-self-contained-knowledge-graph",
     "goal_team-os-adoption",
     "initiative_team-workspace-onboarding",
+    "note_kg-propositional-procedural-encoding",
     "task_complete-team-onboarding"
   ],
   "none": [

@@ -1,0 +1,26 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-track-dev-task-phase-as-ex
+source_path: content/decisions/decision_adr-track-dev-task-phase-as-ex.md
+source_sha256: sha256:3e7237bb294511726d30da69d9c1c0147a924756ae18b82eaefc2ee7a7fb7452
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Tracks development task delivery handoff state via optional frontmatter field x_phase rather than adding new status values, artifact types, or ceremonies.
+propositions:
+  - id: x-phase-allowed-values
+    kind: rule
+    statement: Dev and deployment tasks MAY track delivery handoff state using optional frontmatter x_phase with values implementation, awaiting_review, awaiting_deployment, awaiting_prod_release, or verifying_release.
+    when: Recording delivery handoff state on a development task
+    must_not: Encode review, deployment, or release handoff states into task status or tags.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: status-authoritative-over-x-phase
+    kind: invariant
+    statement: Task status remains authoritative for lifecycle; when waiting on a concrete dependency, set status to blocked with a blocked_by relation and keep x_phase only to indicate the delivery lane.
+    when: A task in a delivery phase becomes blocked on a dependency
+    must_not: Replace lifecycle status blocked with x_phase values.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

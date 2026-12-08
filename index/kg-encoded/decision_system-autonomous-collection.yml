@@ -1,0 +1,26 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_system-autonomous-collection
+source_path: content/decisions/decision_system-autonomous-collection.md
+source_sha256: sha256:3d2a84e5b8dc073cfd0720525985f736058a7fbbafc249aa4bbb495fd06ae1cd
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Replaces per-candidate approval DMs in the system activity pipeline with autonomous collection, a two-pass AI reflection gate, workspace/system/observations/ staging, and twice-daily batched digests with human veto (revoke/delete).
+propositions:
+  - id: autonomous-collection-reflection-gate
+    kind: rule
+    statement: The system activity pipeline MUST use autonomous collection with a two-pass AI reflection gate (raw events -> observations -> auto-promoted team knowledge) instead of per-candidate Slack approval DMs.
+    when: Running or modifying the system activity collection and promotion pipeline
+    must_not: Send per-candidate approval DMs or reintroduce approve/reject candidate JSON files.
+    verify: pnpm test
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: batched-digest-veto-model
+    kind: rule
+    statement: Human oversight shifts from opt-in approval to opt-out veto via twice-daily batched digests supporting Revoke (demotes promoted item to observation without auto-rollback) and Delete (removes observation).
+    when: Delivering activity digests or handling human feedback on promoted items
+    must_not: Auto-rollback content edits on Revoke or send unbatched candidate notifications.
+    verify: pnpm test
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

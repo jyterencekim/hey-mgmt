@@ -1,0 +1,17 @@
+schema: kg-encoded/v1
+source_id: mgmt:note_frontmatter-schema-change-contract
+source_path: content/notes/dependencies/note_frontmatter-schema-change-contract.md
+source_sha256: sha256:c329d24bdeaaa6f4376c0c348c798503a4810493ff621cfcc45c2f0875603fe2
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Change contract requiring any update to canonical frontmatter fields, artifact types, or content/vocab/ to synchronize scripts/lib/frontmatter-schema.mjs, validate.mjs, indexer.mjs, catalog-db.mjs, and apps/board/ loaders.
+propositions:
+  - id: sync-frontmatter-schema-and-indexer
+    kind: rule
+    statement: Any change to canonical frontmatter fields, artifact types, or content/vocab/ MUST update scripts/lib/frontmatter-schema.mjs and scripts/lib/validate.mjs together, rebuild derived indexes and catalog DB, and verify apps/board/ loaders and tests.
+    when: Modifying frontmatter fields, validation rules, manifest fields, or controlled vocabularies
+    must_not: Edit schema validation without synchronizing indexer, catalog DB, and board loaders.
+    verify: ./hey validate && pnpm test
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

@@ -3,11 +3,11 @@ id: playbook_product-initiative-kickoff
 type: playbook
 title: Product Initiative Kickoff
 created_at: '2026-11-03'
-updated_at: '2026-11-03'
+updated_at: '2026-12-08'
 area: Team
 owner: team
 status: active
-playbook_version: 1.0.0
+playbook_version: 1.1.0
 tags:
   - Product
   - Operations
@@ -36,6 +36,13 @@ progress against the plan and any change of scope. Rules:
 
 Applies to initiatives with `x_initiative_kind: product`. Business, marketing
 and ops initiatives do not use this playbook yet.
+
+## Risk-Proportional Spec-First Prep
+
+Match pre-execution specification depth to **irreversibility** and **cross-repo blast radius** rather than a fixed time ratio:
+
+- **High irreversibility or cross-repo impact (`MUST`):** Confirm target deliverable (noun phrase), constraints, decision rationale, and testable `definition_of_done` (plus PRD and kickoff gate for `product` initiatives) before execution.
+- **Routine fixes or emergency containment:** Use a minimal checklist and execute immediately without heavy spec ceremony.
 
 ## Steps
 

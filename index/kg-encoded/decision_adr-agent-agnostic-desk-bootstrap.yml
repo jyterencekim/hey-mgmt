@@ -1,0 +1,44 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-agent-agnostic-desk-bootstrap
+source_path: content/decisions/decision_adr-agent-agnostic-desk-bootstrap.md
+source_sha256: sha256:3a66c1919ef3fb9ad6f205af500ce43633a03b658100e69c2b194054dd63a3ff
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Establishes an agent-agnostic desk architecture: deterministic non-TTY CLI subcommands for state mutations, command-free cross-agent skills under .agents/skills/, init vs join onboarding detection, two-track (agent-mcp and api-token) ingestion, and agent-managed crons instead of OS daemons."
+propositions:
+  - id: deterministic_cli_mutations
+    kind: rule
+    statement: All state inspection, atomic file edits, key-level .env upserts, and smoke tests MUST live in deterministic non-TTY JSON/flag ./hey CLI subcommands rather than interactive TUI wizards or raw LLM markdown rewrites.
+    when: Implementing or running desk bootstrap, connector configuration, cron rendering, or activity ingestion
+    must_not: Use interactive TTY prompts or overwrite existing .env secrets during setup
+    verify: ./hey setup status --no-scan --skip-remote --json
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: command_free_cross_agent_skills
+    kind: rule
+    statement: Core desk workflows MUST be routed through cross-agent skills under .agents/skills/{desk-bootstrap,desk-daily,desk-connectors,desk-weekly}/SKILL.md, AGENTS.md intent routing, and .githooks/pre-commit validation rather than Claude-only slash commands.
+    when: Adding, modifying, or routing daily, weekly, connector, or bootstrap desk workflows
+    must_not: Depend exclusively on runtime-specific slash commands or hooks for core desk flows
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: agent_managed_cron_over_os_daemons
+    kind: rule
+    statement: Personal member desks MUST register recurring schedules via ./hey cron render inside the user's AI agent scheduler with ./hey cron preflight cooldowns, never via OS launchd or crontab daemons.
+    when: Configuring recurring activity sync, morning prep, or evening scaffold jobs on a personal desk
+    must_not: Install OS-level launchd plists or crontab entries for personal desk automation
+    verify: ./hey cron preflight
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: two_track_ingestion_and_init_join_split
+    kind: invariant
+    statement: Desk onboarding auto-detects starter fixtures (init mode) vs active team repos (join mode), and external ingestion supports both zero-token agent-mcp bridges (./hey activity push-events --stdin) and api-token collectors (./hey connector).
+    when: Bootstrapping a new desk or connecting external activity sources
+    must_not: Conflate starter fixture pruning with joining an active repository
+    verify: ./hey connector status --json
+    severity: recommended
+    governs:
+      - vocab:repo:hey-mgmt

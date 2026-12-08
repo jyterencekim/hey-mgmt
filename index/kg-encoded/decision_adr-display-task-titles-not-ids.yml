@@ -1,0 +1,26 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-display-task-titles-not-ids
+source_path: content/decisions/decision_adr-display-task-titles-not-ids.md
+source_sha256: sha256:19f28d592673f14f271f3ed3005497d284bece6e5960a1f8216ef72b2579980b
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Requires all member-facing surfaces (daily plans, ceremonies, search summaries, inbox listings, chat replies) to lead with the human-readable task title and place the slug id in backticks afterward when needed for disambiguation or navigation.
+propositions:
+  - id: lead_with_title_on_member_surfaces
+    kind: rule
+    statement: On all member-facing surfaces (daily plans, ceremonies, /whatnext, /check, /search summaries, inbox listings, Slack blocks, and chat replies), display MUST lead with the task title, followed by the id in backticks/parentheses only for disambiguation or navigation.
+    when: Formatting task or initiative references for human readers in CLI output, chat, logs, or notifications
+    must_not: Display bare truncated slug IDs (e.g. task_... (`do`)) without the human-readable title
+    verify: ./hey task list
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: machine_and_git_exclusions
+    kind: invariant
+    statement: Title-first display does NOT apply to mechanical machine output (raw JSON queries, validator errors, test logs), frontmatter cross-artifact link targets (relations, depends_on), or commit messages.
+    when: Emitting raw JSON, validator diagnostics, frontmatter relations, or git commit messages
+    must_not: Replace canonical IDs with titles in frontmatter relation targets or machine-readable JSON keys
+    verify: ./hey validate
+    severity: info
+    governs:
+      - vocab:repo:hey-mgmt

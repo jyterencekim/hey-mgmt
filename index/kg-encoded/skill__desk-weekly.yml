@@ -1,0 +1,66 @@
+schema: kg-encoded/v1
+source_id: skill:desk-weekly
+source_path: skills/desk-weekly/SKILL.md
+source_sha256: sha256:3b2797b6d8fde6c7b44d5a8556611b581f7a91e2f9ee579954b2339555dedeeb
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Weekly desk cadence for iteration sync/rotation, roadmap and initiative assessment, and backlog hygiene cleanup.
+propositions:
+  - id: slip_root_cause_loop
+    kind: rule
+    statement: When closing an iteration, verbalize root causes for any task carried >= 2 weeks and patch 1-2 governing rules/playbooks or file ./hey inbox flag-gap.
+    severity: required
+    governs:
+      - skill:desk-weekly
+  - id: approve_shared_mutations
+    kind: invariant
+    statement: In weekly hygiene cleanup, present findings and obtain explicit approval before mutating shared files, and never auto-flip done tasks to archived by age.
+    severity: required
+    governs:
+      - skill:desk-weekly
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Identify weekly workflow (sync, roadmap, or clean)
+    - id: iteration_sync
+      kind: action
+      title: Rebuild index, prepackage iteration, close outgoing log, record sync meeting, open next log
+      tool: ./hey iteration prepackage
+    - id: roadmap_assess
+      kind: action
+      title: Assess board, loop health, initiative kickoff gates, and overdue deadlines
+      tool: ./hey assess
+    - id: hygiene_clean
+      kind: check
+      title: Audit unowned ready tasks, system inbox, missing blocked_by, hygiene, and drift
+      tool: ./hey hygiene check
+    - id: end
+      kind: end
+      title: Weekly cadence validated and committed
+  edges:
+    - src: start
+      rel: leads_to
+      dst: iteration_sync
+      guidance: Run ./hey index build && ./hey db build, prepackage, close outgoing YYYY-WNN log, notify meeting, and open next YYYY-WNN log.
+    - src: start
+      rel: leads_to
+      dst: roadmap_assess
+      guidance: Run ./hey loop board, loop health, initiative check/alert, and ./hey assess.
+    - src: start
+      rel: leads_to
+      dst: hygiene_clean
+      guidance: Query unowned ready tasks, system inbox, missing blocked_by relations, 14-day ChangeImpact items, and repo/upstream drift.
+    - src: iteration_sync
+      rel: converges_to
+      dst: end
+      guidance: Run ./hey validate, stage changed files by name, commit, and push.
+    - src: roadmap_assess
+      rel: converges_to
+      dst: end
+      guidance: Surface initiative kickoff gaps and overdue due_date items for decision.
+    - src: hygiene_clean
+      rel: converges_to
+      dst: end
+      guidance: Apply approved fixes and re-run ./hey validate before committing.

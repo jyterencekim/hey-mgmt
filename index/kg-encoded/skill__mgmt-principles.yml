@@ -1,0 +1,63 @@
+schema: kg-encoded/v1
+source_id: skill:mgmt-principles
+source_path: skills/mgmt-principles/SKILL.md
+source_sha256: sha256:e84f61350d08583ea3ec1c1faef43424e445f3c3542759ec2fd0ccbf750e1759
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Always-on authoring and review checklist enforcing hey-mgmt architecture (OP1-OP5), style guides, Golden Principles (GP1-GP7), QMD/deps-check gate, and task validation.
+propositions:
+  - id: operating_philosophy_and_types
+    kind: invariant
+    statement: Canonical artifacts live only in content/ and workspace/{member}/ using the 7 artifact types; follow OP1-OP5 and never hand-edit index/ or .hey/.
+    severity: required
+    governs:
+      - skill:mgmt-principles
+  - id: golden_principles_checklist
+    kind: rule
+    statement: "Enforce GP1-GP7: cite sources on claims, use content/vocab/, review >90d stale tasks, keep one concern per artifact, link via relations instead of duplicating, complete source chains, and reuse canonical vocab."
+    severity: required
+    governs:
+      - skill:mgmt-principles
+  - id: deps_check_and_degraded_recall
+    kind: invariant
+    statement: Run ./hey deps check before cross-component change-intent work, fulfill ChangeImpact obligations, and explicitly surface any degraded-recall warning when QMD is unavailable.
+    severity: required
+    governs:
+      - skill:mgmt-principles
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Author, modify, or review hey-mgmt artifact or change
+    - id: deps_gate
+      kind: check
+      title: Run ./hey deps check for change-intent work and check QMD status
+      tool: ./hey deps check
+    - id: review_gp_and_style
+      kind: check
+      title: Verify OP1-OP5, GP1-GP7, style guide, and content/vocab/ compliance
+    - id: validate_gate
+      kind: check
+      title: Update task status in real time and run ./hey validate
+      tool: ./hey validate
+    - id: end
+      kind: end
+      title: Artifact validated with zero errors
+  edges:
+    - src: start
+      rel: leads_to
+      dst: deps_gate
+      guidance: For update/deploy/migrate/rename/remove/integrate/refactor intents, run ./hey deps check and surface any degraded-recall notice.
+    - src: deps_gate
+      rel: leads_to
+      dst: review_gp_and_style
+      guidance: Check concise active style, RFC 2119 keywords, x_* custom fields, sources citations, and relations links.
+    - src: review_gp_and_style
+      rel: leads_to
+      dst: validate_gate
+      guidance: Verify acceptance criteria before marking done, bump updated_at immediately, and run ./hey validate.
+    - src: validate_gate
+      rel: leads_to
+      dst: end
+      guidance: Commit only after ./hey validate reports zero errors.

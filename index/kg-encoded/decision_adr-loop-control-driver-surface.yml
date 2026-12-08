@@ -1,0 +1,35 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-loop-control-driver-surface
+source_path: content/decisions/decision_adr-loop-control-driver-surface.md
+source_sha256: sha256:a8b0cc123c76d48fea7c47a9754ab57bd3d70943f677c2e2cfb461979704d0f3
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Establishes ./hey loop (brief, board, horizon) as a stateless projection over canonical ledgers (tasks, notes, inbox, logs, packets, git), deriving four driver attention lanes without storing separate state or turning scheduled packets into tasks.
+propositions:
+  - id: stateless_loop_projections
+    kind: invariant
+    statement: The loop surface (./hey loop brief, board, horizon) is a stateless, recomputed projection over canonical ledgers (manifest, inbox, packets, run attempts) and MUST store no durable state of its own.
+    when: Implementing or running loop projections (brief, board, horizon)
+    must_not: Create a separate loop.db, attention.json, or checkpoint file as source of truth
+    verify: ./hey loop brief
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: derived_attention_lanes
+    kind: rule
+    statement: The four driver attention lanes (Needs decision, Needs unblock, Needs review, Needs attention) MUST be derived deterministically from status, phase, blocked_by relations, due dates, and run state; if a lane misclassifies, fix the ledger or derivation rule rather than adding manual override fields.
+    when: Classifying tasks or runs into attention lanes in ./hey loop board
+    must_not: Add manual x_attention override fields to artifacts
+    verify: ./hey loop board
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: packets_vs_tasks_boundary
+    kind: rule
+    statement: Scheduled action packets carry future prompts/reminders and MAY point to a task, but MUST NOT replace a task; substantive future work belongs in a task artifact committed to an iteration (or due_date for hard external deadlines).
+    when: Deciding whether to create a scheduled action packet or a task artifact
+    must_not: Use scheduled action packets as a second task system for substantive deliverables
+    verify: ./hey loop horizon
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

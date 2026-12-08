@@ -3,8 +3,8 @@ id: playbook_loop-control-usage-guide
 type: playbook
 title: Loop Control Usage Guide
 created_at: '2026-05-07'
-updated_at: '2026-08-25'
-playbook_version: 0.2.0
+updated_at: '2026-12-08'
+playbook_version: 0.3.0
 status: active
 owner: team
 area: Team
@@ -249,6 +249,12 @@ Write it where the next reader will look:
 - Do not ask the human to read every run transcript.
 - Do not let two writer agents edit the same files without explicit scope.
 - Do not close a loop pass without updating the task, note, packet, log, or commit that carries the state forward.
+
+## Async Batch Verification over Live Agent Watching
+
+- **Background execution by default (`SHOULD`):** Delegate agent execution asynchronously; completed outputs land in `inbox/` and `loop` lanes for batched review rather than live-watching parallel agent turns.
+- **Interrupt only on preemption alerts (`MUST`):** Reserve real-time interruptions for `preemption_alerts` (operational incidents, irreversible execution approvals, and imminent hard `due_date` deadlines).
+- **Attention budget pairing:** Pair `B=2` focus slots with `1 Active Deep + 1 Async/Low-load` interleaving so background progress never fragments deep framing.
 
 ## Troubleshooting
 

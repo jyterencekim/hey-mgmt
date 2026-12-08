@@ -5,10 +5,10 @@ title: >-
   ADR: Knowledge Graph v2 operating decisions — procedure representation, gate
   policy, agent identity, links_to deprecation, auditor export, registry upkeep
 created_at: '2026-09-14'
-updated_at: '2026-09-14'
+updated_at: '2026-12-08'
 owner: team
 status: active
-decision_status: accepted
+decision_status: superseded
 owners:
   - team
 tags:
@@ -22,6 +22,8 @@ relations:
     target: decision_ideas-and-promote-workflow
   - type: supports
     target: decision_deflate-ontology
+  - type: superseded_by
+    target: decision_adr-mgmt-self-contained-knowledge-graph
 sources:
   - kind: doc
     ref: workspace/member/notes/note_2026-09-14-knowledge-graph-v2-design.md

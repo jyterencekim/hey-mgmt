@@ -1,0 +1,17 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_no-separate-kb-dir
+source_path: content/decisions/decision_no-separate-kb-dir.md
+source_sha256: sha256:1fdea172db6c49ce51d6f0f7bd1544066ef76df0cf68ade3f89138631f315e9f
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Forbids creating a separate top-level kb/ or knowledge/ directory, routing specs and findings to content/notes/, runbooks to content/playbooks/, decisions to content/decisions/, and external protocol docs to docs/references/.
+propositions:
+  - id: no-separate-kb-directory
+    kind: rule
+    statement: A separate top-level kb/, knowledge/, or docs/specs/ directory MUST NOT be created; team-authored knowledge routes through content/notes/, content/playbooks/, and content/decisions/, while external docs live in docs/references/.
+    when: Deciding where to place specs, findings, runbooks, or reference docs
+    must_not: Create a competing canonical knowledge directory outside content/ and docs/references/.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

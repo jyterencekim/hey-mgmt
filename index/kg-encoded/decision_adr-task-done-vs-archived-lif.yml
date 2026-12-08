@@ -1,0 +1,44 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-task-done-vs-archived-lif
+source_path: content/decisions/decision_adr-task-done-vs-archived-lif.md
+source_sha256: sha256:429e50248c8afb77a0ec0752c1d5f1fccd4274bc2ed8f1802a5964802b9196f7
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Defines done, archived, and cancelled as semantically distinct terminal task outcomes rather than age-based labels, forbidding age-driven relabeling from done to archived.
+propositions:
+  - id: distinct-terminal-task-outcomes
+    kind: invariant
+    statement: "Terminal task statuses encode distinct outcomes: done means all DoDs met, archived means closed without completion, and cancelled means withdrawn before meaningful work or duplicate."
+    when: Transitioning a task to a terminal status
+    must_not: Treat done and archived as interchangeable age-based labels.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: no-age-based-relabeling
+    kind: rule
+    statement: Completed tasks with status done MUST NOT be relabeled to archived based on age.
+    when: Running hygiene cleanups or /clean checklists
+    must_not: Flip done tasks to archived solely because updated_at is old.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: record-reason-on-archive
+    kind: rule
+    statement: When closing a task without completion as archived, the reason MUST be recorded in the iteration log entry, the task body Progress section, or both.
+    when: Setting a task status to archived
+    must_not: Archive an incomplete task without documenting why it was closed.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: preserve-status-across-iteration-carry
+    kind: rule
+    statement: Carrying a task across iteration turns MUST update only the iteration field (and x_phase when applicable), never its terminal lifecycle status.
+    when: Carrying tasks at iteration boundaries
+    must_not: Mutate terminal status during iteration carry.
+    verify: ./hey validate
+    severity: recommended
+    governs:
+      - vocab:repo:hey-mgmt

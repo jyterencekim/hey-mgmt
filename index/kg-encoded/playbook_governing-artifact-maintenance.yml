@@ -1,0 +1,68 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_governing-artifact-maintenance
+source_path: content/playbooks/playbook_governing-artifact-maintenance.md
+source_sha256: sha256:3369834ca4d89e0f3e316d929d7c64cd155a8b02503956d029214e465899c35f
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Input and output maintenance hooks ensuring governing artifacts (`content/playbooks/`, `content/decisions/`, `ARCHITECTURE.md`, `docs/`, `AGENTS.md`) are updated in the same change whenever system behavior, routing, schemas, or workflows change.
+propositions:
+  - id: prop_same_work_sync
+    kind: invariant
+    statement: When a change alters a rule, route, convention, schema, CLI behavior, or operating procedure, the governing artifact describing it MUST be updated in the same work.
+    when: Planning or completing change-intent work.
+    must_not: Ship behavior first and defer governing-doc updates to later, or update only a local log instead of the canonical governing artifact.
+    verify: Run the Input Hook before editing and Output Hook before declaring completion.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_output_hook_gate
+    kind: rule
+    statement: If behavior changed and no governing artifact was updated, completion SHOULD be blocked until the artifact is updated, the behavior is reverted, or the change explicitly records why no update is required.
+    when: Reviewing completion of a behavior-changing task.
+    must_not: Leave stale routing or workflow guidance in one artifact while another reflects new behavior.
+    verify: Check all trigger classes (CLI, validation, routing, ceremony, lifecycle, schema, ownership) and run `./hey validate`.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Begin change-intent work
+    - id: input_hook
+      kind: check
+      title: "Input Hook: identify governing artifacts affected by planned change"
+    - id: implement_and_update
+      kind: action
+      title: Implement behavior change and update governing artifacts together
+    - id: output_hook
+      kind: check
+      title: "Output Hook: verify all changed behavior is reflected in governing docs"
+    - id: review_and_validate
+      kind: action
+      title: Run principles review and ./hey validate
+    - id: end
+      kind: end
+      title: Behavior and governing artifacts synchronized
+  edges:
+    - src: start
+      rel: leads_to
+      dst: input_hook
+      guidance: Ask what behavior/rule/route will change and which governing artifacts describe it; add any affected artifact to the planned write set.
+    - src: input_hook
+      rel: leads_to
+      dst: implement_and_update
+      guidance: Implement the change and update `playbook`, `decision`, `ARCHITECTURE.md`, `docs/`, or `AGENTS.md` according to the routing rules.
+    - src: implement_and_update
+      rel: leads_to
+      dst: output_hook
+      guidance: Verify what behavior actually changed and confirm the governing artifacts were updated in the same change (or explicitly record why none was needed).
+    - src: output_hook
+      rel: leads_to
+      dst: review_and_validate
+      guidance: Run principles review against Golden Principles and Operating Philosophy, then run `./hey validate`.
+    - src: review_and_validate
+      rel: leads_to
+      dst: end
+      guidance: Ensure zero stale guidance remains before finishing.

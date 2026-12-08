@@ -1,0 +1,81 @@
+schema: kg-encoded/v1
+source_id: skill:desk-bootstrap
+source_path: skills/desk-bootstrap/SKILL.md
+source_sha256: sha256:348f6a86c22c7d1fb52e1a12421f10f4a2503c8547bae7651fcb942dc1a93f1c
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: 5-stage interactive onboarding wizard for cloning, re-homing, configuring, and validating a hey-mgmt desk via ./hey setup commands.
+propositions:
+  - id: protect_upstream_template
+    kind: invariant
+    statement: Never push team or personal data to the upstream template repository; run ./hey setup rehome so upstream has pushurl=DISABLED and origin points to the team repo or local-only.
+    severity: required
+    governs:
+      - skill:desk-bootstrap
+  - id: zero_in_chat_secrets
+    kind: invariant
+    statement: Never ask users to paste tokens or secrets in chat, never pass secrets via --set-env, and never configure OS launchd/crontab; use ./hey connector secret <source> --web --json.
+    severity: required
+    governs:
+      - skill:desk-bootstrap
+  - id: adaptive_plain_language
+    kind: rule
+    statement: In plain mode for non-developers, hide Git/CLI jargon and handle GitHub auth, cloning, and commits via ./hey setup commands.
+    severity: recommended
+    governs:
+      - skill:desk-bootstrap
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Run silent preflight and ./hey setup wizard --next-only --json
+      tool: ./hey setup wizard --next-only --json
+    - id: stage_1_rehome
+      kind: branch
+      title: "Stage 1: Clone, GitHub auth, and re-home (skip if join or day2_mode)"
+      tool: ./hey setup rehome
+    - id: stage_2_profile
+      kind: action
+      title: "Stage 2: Apply member profile, git author, taxonomy, and repos"
+      tool: ./hey setup apply
+    - id: stage_3_connectors
+      kind: action
+      title: "Stage 3: Configure connectors and optional search"
+      tool: ./hey setup wizard --complete-stage 3 --json
+    - id: stage_4_schedule
+      kind: action
+      title: "Stage 4: Configure agent-managed schedule and global desk link"
+      tool: ./hey setup wizard --complete-stage 4 --json
+    - id: stage_5_verify
+      kind: check
+      title: "Stage 5: Validate with KG, complete stage 5, commit/push, and open desk"
+      tool: ./hey validate --with-kg
+    - id: end
+      kind: end
+      title: Desk initialized and ready
+  edges:
+    - src: start
+      rel: leads_to
+      dst: stage_1_rehome
+      guidance: Check git/node/pnpm/gh; exit immediately to AGENTS.md if day2_mode is true and re-setup was not requested.
+    - src: stage_1_rehome
+      rel: leads_to
+      dst: stage_2_profile
+      guidance: Complete GitHub auth if needed and re-home origin/upstream, or skip Stage 1 when entry_mode is join.
+    - src: stage_2_profile
+      rel: leads_to
+      dst: stage_3_connectors
+      guidance: Confirm member, role, language, tone, timezone, areas, and sibling repos via ./hey setup apply.
+    - src: stage_3_connectors
+      rel: leads_to
+      dst: stage_4_schedule
+      guidance: Prefer agent-mcp mode or local web UI secret flow for connectors; advance or skip Stage 3.
+    - src: stage_4_schedule
+      rel: leads_to
+      dst: stage_5_verify
+      guidance: Render agent-managed cron jobs, offer global-link, and wire cross-repo bridge only when sibling repos exist or in developer mode.
+    - src: stage_5_verify
+      rel: leads_to
+      dst: end
+      guidance: Run ./hey validate --with-kg, complete Stage 5, commit/push excluding .env, print invite card, and run initial loop digest.

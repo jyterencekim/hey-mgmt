@@ -1,0 +1,49 @@
+schema: kg-encoded/v1
+source_id: skill:update-task-tree
+source_path: skills/update-task-tree/SKILL.md
+source_sha256: sha256:c23b7639dc083ae07ada8dc046ff5bdeb4e10eb4e2736592a13945568a42f3e3
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Always-on 4-step protocol that verifies anchor task Definition of Done against concrete evidence, updates status, walks connected tasks to unblock or archive, rolls up to parent initiatives without mutating goals, and validates.
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Trigger on task completion, status transition, or session closeout
+    - id: verify_anchor
+      kind: check
+      title: Verify anchor task definition_of_done against concrete evidence
+    - id: walk_connected
+      kind: action
+      title: Query and walk connected tasks (blocks, follows, supersedes) with cycle guard
+    - id: walk_initiative
+      kind: check
+      title: Walk up to parent initiative and evaluate child rollup and kickoff rules
+    - id: validate_report
+      kind: action
+      title: Run ./hey validate, rebuild index/db, and report Task Tree Update
+    - id: end
+      kind: end
+      title: Task and initiative tree synchronized and validated
+  edges:
+    - src: start
+      rel: leads_to
+      dst: verify_anchor
+      guidance: Inspect the anchor task file's status, definition_of_done, relations, and acceptance criteria.
+    - src: verify_anchor
+      rel: leads_to
+      dst: walk_connected
+      guidance: Transition anchor task to done, doing, blocked, or archived based on verified evidence (never intent), bump updated_at, and query all incoming/outgoing relations.
+    - src: walk_connected
+      rel: leads_to
+      dst: walk_initiative
+      guidance: Unblock downstream tasks whose blockers are all done/archived, notify different owners via ./hey inbox send, archive superseded tasks, and recurse with a visited set.
+    - src: walk_initiative
+      rel: leads_to
+      dst: validate_report
+      guidance: Check sibling tasks and x_baseline_tasks/kickoff fields; mark initiative done only when all child tasks and initiative DoD are satisfied, while keeping goal_* links read-only.
+    - src: validate_report
+      rel: leads_to
+      dst: end
+      guidance: Run ./hey validate and ./hey index build && ./hey db build, then output the Task Tree Update block leading with artifact titles before IDs.

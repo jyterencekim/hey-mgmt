@@ -1,0 +1,17 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_plans-as-tasks
+source_path: content/decisions/decision_plans-as-tasks.md
+source_sha256: sha256:e153ac2b81956204734ab803fb5653d1b20fb4344b800730ff5dd5f30f5bcbbd
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Models execution plans as task artifacts with status plan, using standard definition_of_done, relations (blocks/implements), and Progress Log sections so plans flow through standard validation and indexing.
+propositions:
+  - id: execution-plans-are-plan-tasks
+    kind: rule
+    statement: "Execution plans for discrete multi-step deliverables MUST be authored as task artifacts with status plan, using definition_of_done, blocks/implements relations, and a ## Progress Log section."
+    when: Creating or tracking an execution plan
+    must_not: Create a dedicated plan type or a separate plans/ markdown directory.
+    verify: ./hey search --status plan
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

@@ -1,0 +1,26 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_simplify-frontmatter
+source_path: content/decisions/decision_simplify-frontmatter.md
+source_sha256: sha256:76c50de0bfa9c8b73b0f5d3c5ef62d1e83fb0b2c3925b6233c0e426d3d752348
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Drops unused required frontmatter fields sensitivity and retention_class, adds optional iteration for sprint grouping, and promotes due_date visibility.
+propositions:
+  - id: remove-sensitivity-and-retention-class
+    kind: rule
+    statement: Frontmatter validation and CLI tooling MUST NOT require sensitivity or retention_class, and context compilation MUST NOT filter by sensitivity.
+    when: Validating artifact frontmatter or building CLI options
+    must_not: Re-require sensitivity or retention_class on standard artifacts.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: optional-iteration-field-on-tasks
+    kind: rule
+    statement: Tasks MAY specify an optional iteration string field (indexed in the manifest and SQLite catalog) for sprint/week grouping via --iteration.
+    when: Grouping tasks into weekly iterations or sprints
+    must_not: Require iteration on all artifacts.
+    verify: ./hey validate
+    severity: recommended
+    governs:
+      - vocab:repo:hey-mgmt

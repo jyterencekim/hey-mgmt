@@ -1,0 +1,84 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_product-initiative-kickoff
+source_path: content/playbooks/playbook_product-initiative-kickoff.md
+source_sha256: sha256:2372b61f2049e2bceb36fe6a2bde2c687980f7f23cc57e4e9ff2fe8cb2cd121b
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Lifecycle playbook for `x_initiative_kind: product` initiatives: match spec depth to irreversibility/blast radius, create initiative in `plan`, share PRD (`x_prd_doc`, `x_components`), set `x_timeline_start`/`x_timeline_end`, create dated component tasks, freeze baseline via `./hey initiative kickoff`, and track gaps/scope changes via `check`/`alert`."
+propositions:
+  - id: prop_product_initiative_kickoff_gate
+    kind: rule
+    statement: A `product` initiative starts in `plan` and becomes `active` only via `./hey initiative kickoff`, which requires `x_prd_doc`, `x_components`, `x_timeline_start`, `x_timeline_end`, and component tasks, freezing `x_baseline_tasks`.
+    when: "Starting or activating a `x_initiative_kind: product` initiative."
+    must_not: Manually flip a product initiative to `active` without kickoff, or re-run kickoff to hide post-kickoff scope changes.
+    verify: Run `./hey initiative check` and `./hey initiative kickoff initiative_<id> --dry-run`.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_component_task_metadata
+    kind: rule
+    statement: Create one task per reviewable component deliverable (putting sub-steps in `definition_of_done`), carrying `child_of`, `x_component`, `x_start_date`, and `x_target_date`; reserve `due_date` for external commitments.
+    when: Breaking a product initiative into tasks.
+    must_not: Split sub-steps into separate tasks or invent dates/components/retrospective baselines when backfilling.
+    verify: Confirm every task's `x_component` matches `x_components` on the parent initiative.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_risk_proportional_spec_prep
+    kind: rule
+    statement: "Match pre-execution specification depth to irreversibility and cross-repo blast radius: high-impact work requires confirmed deliverable, constraints, rationale, and testable DoD before execution, whereas routine fixes use a minimal checklist."
+    when: Preparing to execute work under a product initiative or routine fix.
+    must_not: Skip spec-first prep on high-irreversibility/cross-repo changes or over-ceremonialize emergency containment.
+    verify: Check that high-impact work has a testable `definition_of_done` before execution.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Start a product initiative
+    - id: create_in_plan
+      kind: action
+      title: Create initiative in plan with x_initiative_kind=product
+    - id: share_prd_and_dates
+      kind: action
+      title: Write/share PRD and set x_prd_doc, x_components, and timeline dates
+    - id: create_component_tasks
+      kind: action
+      title: Create one dated task per component deliverable
+    - id: kickoff_baseline
+      kind: action
+      title: Run ./hey initiative kickoff to freeze baseline and activate
+    - id: monitor_and_close
+      kind: check
+      title: Track gaps and scope changes via check/alert until all tasks close
+    - id: end
+      kind: end
+      title: Product initiative completed
+  edges:
+    - src: start
+      rel: leads_to
+      dst: create_in_plan
+      guidance: Run `./hey new --type initiative --title "<title>" --owner <member> --field "x_initiative_kind=product"`.
+    - src: create_in_plan
+      rel: leads_to
+      dst: share_prd_and_dates
+      guidance: Share the PRD (Goal, Why, Scope, Components, Task plan), link `x_prd_doc`, copy `x_components`, and set `x_timeline_start`/`x_timeline_end`.
+    - src: share_prd_and_dates
+      rel: leads_to
+      dst: create_component_tasks
+      guidance: Create one task per component deliverable with `child_of`, `x_component`, `x_start_date`, `x_target_date`, and sub-steps in `definition_of_done`.
+    - src: create_component_tasks
+      rel: leads_to
+      dst: kickoff_baseline
+      guidance: Run `./hey initiative kickoff initiative_<id>` to record `x_kickoff_date`, freeze `x_baseline_tasks`, and move status to `active`.
+    - src: kickoff_baseline
+      rel: leads_to
+      dst: monitor_and_close
+      guidance: Monitor gaps/slips/scope changes with `./hey initiative check` and `./hey initiative alert`; explain post-kickoff additions/archives in weekly reports.
+    - src: monitor_and_close
+      rel: leads_to
+      dst: end
+      guidance: Close initiative when every baseline task and shown scope-change task is `done` or `archived` with a reason.

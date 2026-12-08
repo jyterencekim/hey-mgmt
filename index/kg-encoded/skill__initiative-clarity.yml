@@ -1,0 +1,54 @@
+schema: kg-encoded/v1
+source_id: skill:initiative-clarity
+source_path: skills/initiative-clarity/SKILL.md
+source_sha256: sha256:61b9663cf69aba3a11685b77bff61311862de00edf0002ed09eccca9b47f14a8
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Always-on passive protocol enforcing the 5-element clarity contract (Why Now, Objective/Goal, How/Scope, Timeline/Kind, Testable DoD) on initiatives.
+propositions:
+  - id: five_element_clarity_contract
+    kind: invariant
+    statement: Every active or kicking-off initiative MUST state Why Now (with numbers/sources), Objective with contributes_to goal_* link, How/Scope with Out of Scope, x_initiative_kind + timeline honesty, and 2-4 receipt-verifiable DoD criteria.
+    severity: required
+    governs:
+      - skill:initiative-clarity
+  - id: product_kickoff_fields
+    kind: rule
+    statement: For product initiatives, enforce x_timeline_start, x_timeline_end, x_prd_doc, x_components, x_kickoff_date, x_baseline_tasks, and child x_component/x_start_date/x_target_date without conflating targets with due_date.
+    severity: required
+    governs:
+      - skill:initiative-clarity
+  - id: passive_smell_check_coaching
+    kind: rule
+    statement: When an initiative fails any of the 5 checks, lead with verified recognition, surface an Initiative Clarity Gap callout, backfill proven facts, and ask the owner before setting undecided dates or commitments.
+    severity: recommended
+    governs:
+      - skill:initiative-clarity
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Detect initiative create, edit, kickoff, walk-up, or review
+    - id: audit_five_elements
+      kind: check
+      title: Check Why Now, Objective/Goal, How/Scope, Timeline/Kind, and DoD/Body freshness
+    - id: surface_gap_or_backfill
+      kind: branch
+      title: Backfill sourced facts or surface Initiative Clarity Gap to owner
+    - id: end
+      kind: end
+      title: Initiative clarity verified or gaps surfaced
+  edges:
+    - src: start
+      rel: leads_to
+      dst: audit_five_elements
+      guidance: Inspect all 5 elements and check for contradicted body text whenever architecture or status changes.
+    - src: audit_five_elements
+      rel: leads_to
+      dst: surface_gap_or_backfill
+      guidance: Never edit human-set goal_* files; purge stale body text and ask owner before inventing undecided dates or x_initiative_kind.
+    - src: surface_gap_or_backfill
+      rel: leads_to
+      dst: end
+      guidance: Lead with grounded recognition and state any remaining clarity gap with artifact path.

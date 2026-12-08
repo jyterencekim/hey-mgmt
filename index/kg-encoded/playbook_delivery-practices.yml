@@ -1,0 +1,77 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_delivery-practices
+source_path: content/playbooks/playbook_delivery-practices.md
+source_sha256: sha256:471eca7c8c802de79f0ad1e5c6b09da47c3cba5a76a5447fdf774fea7cbccd1e
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Evidence-backed delivery practices: visualize work in the repo with optional `x_phase` handoff states, cap WIP at 7 active tasks per person per 1-week iteration, use staged prioritization rather than a single score, keep ceremonies focused on unblocking, and measure DORA flow metrics."
+propositions:
+  - id: prop_wip_limit_seven
+    kind: rule
+    statement: Cap active tasks at 7 per person per 1-week iteration; finish, defer, or delegate before pulling new work.
+    when: Planning a 1-week iteration or pulling additional tasks.
+    must_not: Exceed 7 active tasks per member in an iteration without deferring or delegating.
+    verify: Count active tasks per owner in the current iteration during `/sync` and `/morning`.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_x_phase_handoff_tracking
+    kind: rule
+    statement: Track dev/deploy handoff state in optional `x_phase` (`implementation`, `awaiting_review`, `awaiting_deployment`, `awaiting_prod_release`, `verifying_release`) while keeping `status` as the lifecycle field.
+    when: Updating delivery state on dev or deployment tasks.
+    must_not: "Overload `status` with handoff-only phases or drop `blocked_by` when `status: blocked`."
+    verify: Check `x_phase` and `status` in task frontmatter.
+    severity: recommended
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_staged_prioritization
+    kind: claim
+    statement: Prioritization uses different criteria per lifecycle stage (value/risk/strategy at weekly replenishment; readiness/blocking/size/due dates at daily execution) rather than a single priority score or Eisenhower matrix.
+    when: Triaging backlog or selecting daily tasks.
+    must_not: Collapse prioritization into a single-number formula.
+    verify: Use iteration assignment as the commitment signal.
+    severity: recommended
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Enter weekly or daily delivery cycle
+    - id: replenish_iteration
+      kind: action
+      title: "Weekly /sync: replenish 1-week iteration using value, risk, and dependencies"
+    - id: check_wip
+      kind: check
+      title: Enforce WIP limit of 7 active tasks per person
+    - id: execute_daily
+      kind: action
+      title: "Daily /morning: select tasks by readiness, blocking, and due dates"
+    - id: update_phase
+      kind: action
+      title: Update lifecycle status, blocked_by, and optional x_phase
+    - id: end
+      kind: end
+      title: Work visualized and flow maintained
+  edges:
+    - src: start
+      rel: leads_to
+      dst: replenish_iteration
+      guidance: Run weekly `/sync` to commit tasks into the 1-week iteration based on value, risk reduction, dependencies, and strategy alignment.
+    - src: replenish_iteration
+      rel: leads_to
+      dst: check_wip
+      guidance: Verify each member has at most 7 active tasks in the iteration; defer, delegate, or finish excess items.
+    - src: check_wip
+      rel: leads_to
+      dst: execute_daily
+      guidance: Use daily `/morning` to surface blockers and pick today's focus without turning standup into a status report.
+    - src: execute_daily
+      rel: leads_to
+      dst: update_phase
+      guidance: Keep `status` accurate (with `blocked_by` if blocked) and use `x_phase` for review/deployment/verification handoff visibility.
+    - src: update_phase
+      rel: leads_to
+      dst: end
+      guidance: Track flow via lead time, deployment frequency, and iteration throughput rather than raw velocity.

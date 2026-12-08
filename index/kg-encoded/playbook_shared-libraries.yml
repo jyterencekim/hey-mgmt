@@ -1,0 +1,64 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_shared-libraries
+source_path: content/playbooks/playbook_shared-libraries.md
+source_sha256: sha256:5887b47ba9881c38b2f5ad51ee30b11d77e99c70de1a2fdae30fbc15b2b3f586
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Cross-repo shared libraries use a 3-hop LLM semantic router in a dedicated libs repo with two-stage in-situ to extracted lifecycle.
+propositions:
+  - id: single_source_boundary
+    kind: invariant
+    statement: Keep capability cards, code snippets, implementations, and test vectors in the shared-libraries repo; mgmt stores only the repo pointer in content/vocab/repos.yml.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+    must_not: Duplicate module catalogs or code snippets inside mgmt
+  - id: three_hop_disclosure
+    kind: rule
+    statement: "Discover shared utilities via 3 hops: INDEX.md (no code blocks), 1-2 matched catalog/<domain>/<slug>.md cards, then language source and specs/<slug>/vectors.json."
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: extraction_invariants
+    kind: rule
+    statement: Before extracting a capability from in-situ to extracted, build a behavior matrix, strip env/DI coupling, and lock edge cases in shared vectors.json.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Locate shared-libraries repo pointer
+    - id: hop_1_index
+      kind: action
+      title: Read INDEX.md semantic router
+      tool: read_file
+    - id: hop_2_card
+      kind: check
+      title: Verify capability card invariants and Do NOT Use boundaries
+      tool: read_file
+    - id: hop_3_source
+      kind: branch
+      title: Consume extracted module or extract in-situ helper
+    - id: end
+      kind: end
+      title: Utility reused or extracted with vectors.json
+  edges:
+    - src: start
+      rel: leads_to
+      dst: hop_1_index
+      guidance: Resolve the local checkout of the repo with role shared-libraries from content/vocab/repos.yml.
+    - src: hop_1_index
+      rel: leads_to
+      dst: hop_2_card
+      guidance: Match intent semantically against INDEX.md entries and open only 1-2 matching catalog cards.
+    - src: hop_2_card
+      rel: leads_to
+      dst: hop_3_source
+      guidance: Check Invariants and Do NOT Use When; if status is extracted, import or vendor with header stamp, otherwise inspect in-situ source or extract with vectors.json.
+    - src: hop_3_source
+      rel: leads_to
+      dst: end
+      guidance: Verify behavior against specs/<slug>/vectors.json and avoid duplicating helpers in mgmt.

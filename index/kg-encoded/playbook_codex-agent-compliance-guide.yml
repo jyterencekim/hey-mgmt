@@ -1,0 +1,86 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_codex-agent-compliance-guide
+source_path: content/playbooks/playbook_codex-agent-compliance-guide.md
+source_sha256: sha256:99f151aed158340fc0201a10ead8d989a010a6d8968bf6cdeefe7318c4bdec0f
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Execution checklist aligning Codex agent sessions with AGENTS.md: pre-edit dependency and duplicate checks, RP5 retrieval proof, canonical write boundaries, non-destructive git hygiene, and completion self-review plus validation."
+propositions:
+  - id: prop_agents_md_precedence
+    kind: invariant
+    statement: Codex MUST treat `AGENTS.md` as the primary rule source; when this guide and `AGENTS.md` differ, `AGENTS.md` wins.
+    when: Starting or executing any Codex session in the repository.
+    must_not: Override `AGENTS.md` with convenience shortcuts.
+    verify: Read `AGENTS.md` before modifying files.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_pre_change_checks
+    kind: rule
+    statement: Before change-intent work or creating artifacts, run `./hey deps check "<intent>"`, `./hey search "<topic>"`, and verify values against `content/vocab/`.
+    when: Handling update, deploy, migrate, rename, remove, integrate, refactor, or artifact-creation requests.
+    must_not: Create duplicate artifacts or use owners, tags, projects, or entities outside `content/vocab/`.
+    verify: Surface dependency-check obligations in the final response even when none.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_canonical_write_boundaries
+    kind: rule
+    statement: Edit only `content/` and `workspace/` for canonical knowledge, never hand-edit `index/`, `.hey/`, or `.runtime/`, and put custom fields under `x_*`.
+    when: Writing or updating repository files.
+    must_not: Hand-edit derived indexes/databases or duplicate content instead of using `relations`.
+    verify: Run `./hey validate` after edits.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_git_work_preservation
+    kind: rule
+    statement: Check `git status --short --branch` before git mutations, preserve dirty local edits, preserve both sides on conflicts unless told otherwise, and avoid `git reset --hard`.
+    when: Pulling, merging, rebasing, committing, or cleaning up worktrees.
+    must_not: Discard user work or blindly resolve conflicts with `--ours`/`--theirs`.
+    verify: Verify post-deploy merge, primary checkout sync, and worktree/branch cleanup.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Begin Codex session
+    - id: start_checklist
+      kind: check
+      title: Read AGENTS.md, style guide, vocab, and run deps/search checks
+    - id: retrieval_check
+      kind: check
+      title: Apply RP5 retrieval protocol if request is retrieval-intent
+    - id: execute_writes
+      kind: action
+      title: Edit canonical content/workspace files with safe git practices
+    - id: completion_checklist
+      kind: check
+      title: Run principles self-review, ./hey validate, and closeout git sync
+    - id: end
+      kind: end
+      title: Session compliant and verified
+  edges:
+    - src: start
+      rel: leads_to
+      dst: start_checklist
+      guidance: Read `AGENTS.md` and matching style guide; run `./hey deps check` for change-intent and `./hey search` before creating artifacts.
+    - src: start_checklist
+      rel: leads_to
+      dst: retrieval_check
+      guidance: If answering depends on finding prior context or repo state, follow `playbook_retrieval-protocol` and include compressed Retrieval Proof.
+    - src: retrieval_check
+      rel: leads_to
+      dst: execute_writes
+      guidance: Use `./hey new` for new artifacts, restrict edits to `content/` and `workspace/`, use `content/vocab/` values, and protect dirty git state.
+    - src: execute_writes
+      rel: leads_to
+      dst: completion_checklist
+      guidance: Self-review against golden principles, operating philosophy, and ARCHITECTURE.md; run `./hey validate`; surface deps obligations and cleanup state.
+    - src: completion_checklist
+      rel: leads_to
+      dst: end
+      guidance: Report validation results, representative warnings, and post-deployment git cleanup status.

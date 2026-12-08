@@ -1,0 +1,55 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_task-status-lifecycle
+source_path: content/playbooks/playbook_task-status-lifecycle.md
+source_sha256: sha256:5f838b01314bd86f086cbac939a2da49aea08eb3e2ca6c5f93abff27d50b782c
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Defines the canonical task status lifecycle (plan, ready, blocked, doing, done, archived, cancelled), iteration requirements, and distinction from work_runs status.
+propositions:
+  - id: canonical_task_statuses
+    kind: invariant
+    statement: Tasks use plan, ready, blocked, doing, done, archived, or cancelled; ready means committed and unclaimed, doing means actively executing.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+    must_not: Use active or in_progress for task status, or flip ready to doing on mere acknowledgement (use ./hey task ack)
+  - id: execution_iteration_required
+    kind: invariant
+    statement: "Tasks with status in ready, blocked, or doing MUST declare iteration: YYYY-WNN."
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: work_runs_status_separate
+    kind: claim
+    statement: "Non-task artifacts still use status: active, and work_runs records keep status: in_progress/done/failed independently of task status."
+    severity: info
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Create or transition task status
+    - id: check_iteration
+      kind: check
+      title: Verify iteration YYYY-WNN for ready/blocked/doing
+    - id: transition_state
+      kind: branch
+      title: Apply lifecycle transition (plan -> ready -> doing -> done or blocked)
+    - id: end
+      kind: end
+      title: Task status and relations consistent
+  edges:
+    - src: start
+      rel: leads_to
+      dst: check_iteration
+      guidance: "Ensure tasks entering ready, blocked, or doing declare a valid iteration: YYYY-WNN."
+    - src: check_iteration
+      rel: leads_to
+      dst: transition_state
+      guidance: "Keep status: ready on ack; move to doing on claim; add blocked_by/blocks relations if blocked; return to ready on fail."
+    - src: transition_state
+      rel: leads_to
+      dst: end
+      guidance: Match human UI labels (Ready, Doing, Blocked, Done) to frontmatter status and verify DoD before marking done.

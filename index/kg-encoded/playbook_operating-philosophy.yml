@@ -1,0 +1,86 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_operating-philosophy
+source_path: content/playbooks/playbook_operating-philosophy.md
+source_sha256: sha256:53b37c2676e01e7039d8ad40179c0ea966a809c7970c5f137b31ea54bac2f7d7
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Core operating philosophy (v2.0) built on five principles: a shared Markdown+git ledger across 3 clean layers with personal agent freedom, fixed 1-week cadence with a 3-tier work model and 3-layer timeline, inbox-first chaos containment, context-poisoning-aware doc maintenance with closed-loop retros, and a deterministic verification floor paired with a human judgment and irreversible-authority ceiling."
+propositions:
+  - id: prop_shared_ledger_three_layers
+    kind: invariant
+    statement: "Maintain a strict 3-layer boundary: Layer 1 Core Contract (`content/` + `content/vocab/`), Layer 2 Operational Ledgers (`workspace/{member}/`), and Layer 3 Disposable Derived Projections (`index/`, `.hey/catalog.sqlite`, `.kg/graph.sqlite`), separating mandatory team dogma from voluntary personal know-how."
+    when: Reading, writing, or integrating tools with the repository.
+    must_not: Mandate one personal tool/workflow, hand-edit Layer 3 projections, or elevate personal know-how into mandatory dogma.
+    verify: Ensure canonical writes target `content/` or `workspace/` only.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_fixed_cadence_three_tier_model
+    kind: rule
+    statement: Separate `goal` (human-set outcome, non-nesting), `initiative` (multi-month strategy with DoD), and `task` (1-week deliverable), paired with the 3-layer timeline (`due_date`, `iteration` capped at 10 per member with `x_slip_count >= 3` forcing re-scope/archive, and `x_planned_date`).
+    when: Authoring strategic efforts, scoping tasks, or running weekly iterations.
+    must_not: Nest goals, place initiatives directly into weekly iterations, or let tasks slip 3+ times without a scope/archive decision.
+    verify: Check task `iteration`, `x_slip_count`, and `child_of`/`contributes_to` relations.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_inbox_first_and_closed_loop_learning
+    kind: rule
+    statement: Route raw input to `inbox/` for AI triage before `content/`; update governing artifacts in the same work when behavior changes (delegating out-of-scope drift via `./hey inbox flag-gap`), leave a concrete verb-first next action in `/night`, and patch 1–2 rules for tasks carried `>= 2` weeks in `/iteration-close`.
+    when: Handling unstructured intake, changing system behavior, or closing daily/weekly cycles.
+    must_not: Leave stale or contradictory docs that poison AI context.
+    verify: Confirm governing artifacts match behavior and closeout notes include concrete next actions.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_deterministic_floor_human_ceiling
+    kind: invariant
+    statement: Automate machine-checkable verification (`./hey validate`, lints, tests, `./hey security check`) as the deterministic floor, while reserving architecture fit, trade-offs, upstream inquiry, and irreversible change authority (production deploys, financial transfers, external commitments, human-set `goal`s) for human judgment.
+    when: Designing pipelines or executing irreversible actions.
+    must_not: Treat green automated checks as a substitute for human approval on irreversible actions.
+    verify: Verify automated checks pass and obtain explicit human approval before irreversible execution.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Intake work or operational change
+    - id: contain_in_inbox
+      kind: action
+      title: Contain raw input in inbox/ and triage to content/
+    - id: structure_work_and_timeline
+      kind: action
+      title: Align goal/initiative/task hierarchy and 3-layer timeline
+    - id: run_deterministic_floor
+      kind: check
+      title: Run ./hey validate, tests, and ./hey security check
+    - id: human_ceiling_and_retro
+      kind: check
+      title: Obtain human judgment/approval and close feedback loop
+    - id: end
+      kind: end
+      title: Shared ledger updated and learning loop closed
+  edges:
+    - src: start
+      rel: leads_to
+      dst: contain_in_inbox
+      guidance: Send raw requests, bugs, and threads to `inbox/` first so agents classify, tag, and promote or discard them.
+    - src: contain_in_inbox
+      rel: leads_to
+      dst: structure_work_and_timeline
+      guidance: Keep `goal` human-set, link `initiative` via `contributes_to`, and bound `task` to a 1-week `iteration` with `due_date`/`x_planned_date`.
+    - src: structure_work_and_timeline
+      rel: leads_to
+      dst: run_deterministic_floor
+      guidance: Edit only Layer 1/2 files and run deterministic checks (`./hey validate`, lints, tests, `./hey security check`).
+    - src: run_deterministic_floor
+      rel: leads_to
+      dst: human_ceiling_and_retro
+      guidance: Escalate irreversible actions for human approval, sync governing docs in the same work, and record `/night` next actions or `/iteration-close` rule patches.
+    - src: human_ceiling_and_retro
+      rel: leads_to
+      dst: end
+      guidance: Ensure Layer 3 projections can be deterministically rebuilt from the updated canonical ledger.

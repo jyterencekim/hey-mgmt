@@ -1,0 +1,86 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_operating-philosophy-ko
+source_path: content/playbooks/playbook_operating-philosophy.ko.md
+source_sha256: sha256:1dd9fc7e2b1e599e48472f7d7a1338de65a9a60d09d0cc50a9c430dc6f4162f2
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "한국어 운영 철학(v2.0): 마크다운+프런트매터+관계+Git 공유 장부 위에서 개인별 에이전트를 자유롭게 쓰는 3계층 구조, 고정 1주 이터레이션과 3계층 작업 모델(goal/initiative/task), inbox 기반 혼란 격리, 컨텍스트 오염 비대칭성 방어 및 폐루프 회고, 결정론적 자동 검증 하한선과 인간 판단·비가역 승인 상한선 원칙."
+propositions:
+  - id: prop_ko_shared_ledger_three_layers
+    kind: invariant
+    statement: 팀은 단일 도구 대신 `content/`(Layer 1 정본 계약·vocab), `workspace/{member}/`(Layer 2 운영 원장), 재구축 가능한 `index/`·`.hey/`·`.kg/`(Layer 3 파생 투영) 3계층 경계를 지킨다.
+    when: 아티팩트를 읽고 쓰거나 개인 도구를 연결할 때.
+    must_not: 파생 투영을 수동 편집하거나 팀 필수 불변식(Dogma)과 개인 노하우(Know-how)를 혼동하지 않는다.
+    verify: 정본 수정이 `content/` 또는 `workspace/`에 위치하는지 확인한다.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_ko_fixed_cadence_and_timeline
+    kind: rule
+    statement: "`goal`(인간 전용) → `initiative`(전략) → `task`(1주 이터레이션 실행) 3계층 작업 모델과 `due_date`/`iteration`(멤버당 상한 10개, `x_slip_count >= 3` 시 재범위화·아카이브)/`x_planned_date` 3계층 타임라인을 따른다."
+    when: 목표·이니셔티브·태스크를 구조화하거나 주간 이터레이션을 운영할 때.
+    must_not: 목표를 중첩하거나 이니셔티브를 주간 이터레이션에 직접 넣거나, 3회 이상 이월된 태스크를 재검토 없이 방치하지 않는다.
+    verify: 이터레이션 내 태스크 수와 `x_slip_count`, `relations` 연결을 점검한다.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_ko_inbox_and_context_hygiene
+    kind: rule
+    statement: 원시 입력은 `inbox/`로 격리해 에이전트가 분류·승격하고, 동작·정책 변경 시 같은 작업에서 규범 아티팩트를 갱신하며(`/night` 헤밍웨이 브리지, `/iteration-close` 2주 이상 이월 원인 패치), 스코프 밖 드리프트는 `./hey inbox flag-gap`으로 위임한다.
+    when: 새 입력을 처리하거나 동작 변경 및 일간/주간 회고를 수행할 때.
+    must_not: 오래되거나 충돌하는 문서를 방치해 AI 컨텍스트 오염을 유발하지 않는다.
+    verify: 규범 아티팩트 동기화 및 `flag-gap` 등록 여부를 확인한다.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_ko_deterministic_floor_human_ceiling
+    kind: invariant
+    statement: 스키마 검증(`./hey validate`), 린트, 테스트, 시크릿 가드(`./hey security check`)는 결정론적 하한선으로 자동화하고, 아키텍처·트레이드오프·비가역 실행 승인(프로덕션 배포, 자금 이동, 대외 합의, 인간 전용 `goal`)은 인간 판단 상한선으로 남긴다.
+    when: 자동 검증을 설계하거나 비가역 작업을 실행할 때.
+    must_not: 자동 검증 통과를 근거로 비가역 실행에 대한 인간 승인을 생략하지 않는다.
+    verify: 자동 체크 통과 후 비가역 단계에서 명시적 인간 승인을 확인한다.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: 원시 입력 또는 작업 요청 접수
+    - id: contain_in_inbox
+      kind: action
+      title: 원시 입력을 inbox/에 격리하고 에이전트가 분류·승격
+    - id: structure_three_tier_work
+      kind: action
+      title: goal → initiative → 1주 task 및 3계층 타임라인으로 구조화
+    - id: run_deterministic_floor
+      kind: check
+      title: ./hey validate, 테스트, ./hey security check 자동 검증 수행
+    - id: human_judgment_and_closeout
+      kind: check
+      title: 인간 판단·비가역 승인 확인 및 규범 문서·회고 폐루프 갱신
+    - id: end
+      kind: end
+      title: 공유 장부 일관성 및 학습 루프 완료
+  edges:
+    - src: start
+      rel: leads_to
+      dst: contain_in_inbox
+      guidance: 거친 요청·아이디어·스레드는 `inbox/`에 모아 분류 후 `content/`로 승격하거나 폐기한다.
+    - src: contain_in_inbox
+      rel: leads_to
+      dst: structure_three_tier_work
+      guidance: 인간 전용 `goal`, 다월 `initiative`, 1주 단위 `task`와 3계층 타임라인(`due_date`/`iteration`/`x_planned_date`)에 맞춰 배치한다.
+    - src: structure_three_tier_work
+      rel: leads_to
+      dst: run_deterministic_floor
+      guidance: Layer 1/2 정본만 편집하고 `./hey validate`, 린트, 테스트, `./hey security check`를 실행한다.
+    - src: run_deterministic_floor
+      rel: leads_to
+      dst: human_judgment_and_closeout
+      guidance: 비가역 실행은 인간 승인을 받고, 동작 변경 시 규범 문서를 함께 갱신하며 `/night` 다음 행동·주간 회고 패치를 기록한다.
+    - src: human_judgment_and_closeout
+      rel: leads_to
+      dst: end
+      guidance: 파생 투영(`index/`, `.hey/`, `.kg/`)이 정본과 일치하도록 유지한다.

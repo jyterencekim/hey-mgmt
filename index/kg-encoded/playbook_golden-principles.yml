@@ -1,0 +1,86 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_golden-principles
+source_path: content/playbooks/playbook_golden-principles.md
+source_sha256: sha256:a722f945349763c703201ba215ef023f0b332a2eb96bc7a206e91745f5aae530
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Seven golden principles for keeping the repository clean: attribute decision claims with sources, use shared vocabulary, keep active tasks fresh (>90d review, terminal tasks exempt), maintain one concern per artifact, prefer relations over duplication, preserve source chains, and use canonical entities/tags."
+propositions:
+  - id: prop_no_unattributed_claims
+    kind: rule
+    statement: Decision artifacts MUST include `sources`; unsourced claims belong in a `note` with a hypothesis tag.
+    when: Authoring or editing a `decision` artifact.
+    must_not: Commit a `decision` without `sources`.
+    verify: Run `./hey validate` (enforced by `governance.yml` sources policy).
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_shared_vocab_canonical
+    kind: rule
+    statement: Use terms from `content/vocab/entities.yml` and `content/vocab/tags.yml`; add new terms to vocab first and prefer canonical entries over custom ones.
+    when: Assigning tags, entities, owners, or areas in frontmatter.
+    must_not: Use unregistered tags or entities outside `content/vocab/`.
+    verify: Run `./hey validate` (tag and entity vocabulary checks).
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_active_task_freshness
+    kind: rule
+    statement: "Review active tasks stale >90 days (update, close, or set `x_evergreen: true`); non-task artifacts and terminal-status tasks (`done`, `archived`, `cancelled`) are exempt from the staleness clock."
+    when: Maintaining tasks or running weekly `/clean` validation.
+    must_not: "Relabel `done` tasks as `archived` based on age or leave active tasks stale past 90 days without `x_evergreen: true`."
+    verify: Run `./hey validate` (90-day task staleness check).
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_one_concern_and_relations
+    kind: rule
+    statement: Keep one concern per artifact (split tasks exceeding 3 acceptance criteria) and link related artifacts via `relations` instead of copying content.
+    when: Designing or splitting artifacts.
+    must_not: Copy text across artifacts or bundle unrelated topics into one artifact.
+    verify: Run `./hey validate` for relation target integrity and review scope during PR.
+    severity: recommended
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Apply Golden Principles at write or review time
+    - id: check_vocab_and_sources
+      kind: check
+      title: Verify shared vocabulary and decision sources
+    - id: check_scope_and_relations
+      kind: check
+      title: Verify single concern and relation links over duplication
+    - id: check_task_freshness
+      kind: check
+      title: Review active tasks stale >90 days (or mark x_evergreen)
+    - id: run_validate
+      kind: action
+      title: Run ./hey validate and resolve errors/warnings
+    - id: end
+      kind: end
+      title: Repository principles verified
+  edges:
+    - src: start
+      rel: leads_to
+      dst: check_vocab_and_sources
+      guidance: Check `content/vocab/` for canonical tags/entities and ensure every `decision` cites `sources`.
+    - src: check_vocab_and_sources
+      rel: leads_to
+      dst: check_scope_and_relations
+      guidance: Confirm one topic per artifact (<=3 acceptance criteria per task) and link via `relations` rather than duplicating prose.
+    - src: check_scope_and_relations
+      rel: leads_to
+      dst: check_task_freshness
+      guidance: "Triage active tasks stale >90 days (update, close, or set `x_evergreen: true`); leave `done` tasks as `done`."
+    - src: check_task_freshness
+      rel: leads_to
+      dst: run_validate
+      guidance: Run `./hey validate` (and sync governing artifacts via `playbook_governing-artifact-maintenance` if behavior changed).
+    - src: run_validate
+      rel: leads_to
+      dst: end
+      guidance: Fix any validation errors or material warnings before completing.

@@ -1,0 +1,61 @@
+schema: kg-encoded/v1
+source_id: skill:adversarial-design-review
+source_path: skills/adversarial-design-review/SKILL.md
+source_sha256: sha256:897aa97660d96128d628c208c6f4d4542ff4be338203d55eb99230cf4bde69cc
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Literature-first adversarial design review protocol that surfaces hidden assumptions, verifies terminology, and defines scenario checks.
+propositions:
+  - id: zero_sycophancy_posture
+    kind: rule
+    statement: Never rubber-stamp hypotheses, arbitrary weights, or magic thresholds; lead with hidden assumptions, boundary regimes, and unverified trust boundaries.
+    severity: required
+    governs:
+      - skill:adversarial-design-review
+  - id: literature_and_terminology_benchmark
+    kind: rule
+    statement: Search academic/industry literature and canonical sibling implementations before inventing abstractions, and verify domain terminology.
+    severity: required
+    governs:
+      - skill:adversarial-design-review
+  - id: scenario_verification_plan
+    kind: rule
+    statement: Define concrete scenario checks for state invariants, concurrency, partial failure, and idempotency, and state all open risks explicitly.
+    severity: required
+    governs:
+      - skill:adversarial-design-review
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Receive architecture or policy proposal
+    - id: challenge_assumptions
+      kind: check
+      title: Surface hidden assumptions and boundary failure modes
+    - id: benchmark_literature
+      kind: action
+      title: Compare against literature, sibling systems, and domain terms
+    - id: define_scenarios
+      kind: action
+      title: Write scenario checks and list open risks
+    - id: end
+      kind: end
+      title: Adversarial design review complete
+  edges:
+    - src: start
+      rel: leads_to
+      dst: challenge_assumptions
+      guidance: Inspect weights, thresholds, staleness, rate limits, race conditions, and failure recovery paths.
+    - src: challenge_assumptions
+      rel: leads_to
+      dst: benchmark_literature
+      guidance: Verify terminology and check whether established patterns solve the problem without custom abstractions.
+    - src: benchmark_literature
+      rel: leads_to
+      dst: define_scenarios
+      guidance: Specify state-invariant, concurrency, partial-failure, and idempotency checks before approval.
+    - src: define_scenarios
+      rel: leads_to
+      dst: end
+      guidance: Report every remaining unverified assumption or risk explicitly.

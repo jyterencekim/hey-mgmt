@@ -1,0 +1,67 @@
+schema: kg-encoded/v1
+source_id: skill:upstream-questions
+source_path: skills/upstream-questions/SKILL.md
+source_sha256: sha256:7ad5cbb1ddb717078c0ba7a2a9d27780075b2a5c9e8a003a4f4c8323a371baee
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Coupled passive-capture and weekly-ritual protocol that logs substantive human questions with their upstream background context to an append-only ledger while honoring prompt privacy, then curates and promotes them weekly.
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Receive member question or weekly question ritual trigger
+    - id: branch_mode
+      kind: branch
+      title: Route to passive capture or weekly question ritual
+    - id: check_privacy
+      kind: check
+      title: "Check #prompt-privacy in workspace/<member>/profile.md"
+    - id: skip_private
+      kind: end
+      title: Skip passive logging for opt-in private member without --consent
+    - id: filter_signal
+      kind: check
+      title: Filter substantive upstream inquiry from operational commands or lookups
+    - id: log_question
+      kind: action
+      title: Log question, kind, background, and origin via ./hey question log
+    - id: weekly_ritual
+      kind: action
+      title: Pull ./hey question weekly --json, synthesize origins, star, and promote
+    - id: end
+      kind: end
+      title: Question ledger updated and validated
+  edges:
+    - src: start
+      rel: leads_to
+      dst: branch_mode
+      guidance: Determine whether the turn is an everyday substantive question (passive capture) or a weekly ritual review.
+    - src: branch_mode
+      rel: triggers
+      dst: check_privacy
+      guidance: For passive capture, inspect workspace/<member>/profile.md before running ./hey question log.
+    - src: branch_mode
+      rel: triggers
+      dst: weekly_ritual
+      guidance: For weekly ritual, pull deterministic ledger via ./hey question weekly --json and group by shifted premises, inquiry lens, and open questions.
+    - src: check_privacy
+      rel: triggers
+      dst: skip_private
+      guidance: If Prompt Privacy is enabled and explicit --consent was not given for that question, do not log or quote it.
+    - src: check_privacy
+      rel: leads_to
+      dst: filter_signal
+      guidance: When logging is permitted, distinguish substantive inquiry (why, premise, tradeoff, counterfactual, architecture, priority, risk) from polite commands or trivial lookups.
+    - src: filter_signal
+      rel: leads_to
+      dst: log_question
+      guidance: Silently run ./hey question log --source agent-passive with --question, factual --background, and 3-8 word --origin (plus --off-spine or --outcome/--led-to if applicable).
+    - src: log_question
+      rel: converges_to
+      dst: end
+      guidance: Rely on 24-hour deduplication and auto-locus binding without interrupting the user's answer.
+    - src: weekly_ritual
+      rel: converges_to
+      dst: end
+      guidance: Interactively star defining questions, promote strategic ones via ./hey question promote, archive noise, and run ./hey validate.

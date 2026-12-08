@@ -1,0 +1,35 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-goal-as-seventh-type
+source_path: content/decisions/decision_adr-goal-as-seventh-type.md
+source_sha256: sha256:488f6beb0621a12f312f173dd650e211ded70aec82da6a6b379c1123d35b8037
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Adds goal as the 7th artifact type at content/goals/goal_*.md with a narrow schema, linked from initiatives via contributes_to, strictly human-authored only, and with financial current values sourced live rather than hardcoded.
+propositions:
+  - id: goal_seventh_type_and_tree
+    kind: invariant
+    statement: "Goal is the 7th artifact type at content/goals/goal_*.md, completing the three-tier hierarchy task -> (child_of) -> initiative -> (contributes_to) -> goal, with a narrow schema (title, owner, status: active|hit|missed|archived) and forbidding iteration and due_date."
+    when: Validating or traversing goal artifacts and initiative-to-goal contributes_to edges
+    must_not: Allow iteration or due_date fields on goal artifacts (use target_date for timebox)
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: human_only_goal_authoring
+    kind: rule
+    statement: "Goals are strictly human-authored only: agents MAY draft goal text in chat or workspace and suggest contributes_to links, but MUST NEVER create, edit, commit, or /promote files under content/goals/goal_*.md."
+    when: Proposing goals, updating task/initiative trees, or running /promote
+    must_not: Create, modify, or auto-promote goal_*.md files as an AI agent
+    verify: git diff --name-only content/goals/
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: live_financial_goal_metrics
+    kind: rule
+    statement: For financial goals, committed goal prose holds only the target; the live current value MUST NEVER be hardcoded into goal files and MUST be sourced at render time from the live auditor.
+    when: Authoring or rendering financial goal progress
+    must_not: Commit static current TVL, earnings, or APR figures into goal_*.md prose
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

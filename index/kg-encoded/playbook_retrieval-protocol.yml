@@ -1,0 +1,88 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_retrieval-protocol
+source_path: content/playbooks/playbook_retrieval-protocol.md
+source_sha256: sha256:7eb869d120813cc15408111ecfdf1f5151b070aa8db3ed4eff8af26d90ed47a7
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "RP5 retrieval protocol preventing agents from answering from the first plausible hit: parse intent across object/time/owner/lifecycle/clues (RP1), gather >=3 candidates from narrowest sources first (RP2), expand literal and semantic neighbor terms (RP3), run >=2 disconfirming searches on the top candidate (RP4), and output compressed Retrieval Proof (RP5), with an exact-file/ID exception."
+propositions:
+  - id: prop_rp2_candidate_floor
+    kind: rule
+    statement: Collect at least three plausible candidates across narrowest useful source classes before giving a definitive answer, unless the exact-file/ID exception applies or fewer than three exist (state why).
+    when: Answering any retrieval-intent request that depends on locating existing artifacts, prior discussion, git history, or external activity.
+    must_not: Answer from the first plausible search hit without checking alternatives.
+    verify: Include candidate count and checked source classes in Retrieval Proof.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_rp4_disconfirmation_required
+    kind: rule
+    statement: Before presenting a single definitive winner, run at least two searches that could prove the top candidate is wrong.
+    when: Selecting a single authoritative artifact or answer from retrieval candidates.
+    must_not: Present a single definitive answer if RP4 disconfirmation was not performed.
+    verify: Record what wrong paths or competing terms were disconfirmed in Retrieval Proof.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_rp5_compressed_proof
+    kind: rule
+    statement: Always include a compact Retrieval Proof block stating checked candidate count, source classes, disconfirmed terms/paths (or remaining uncertainty), and winning evidence; for low confidence, state what was checked and what to search next rather than claiming 'not found'.
+    when: Delivering the answer to a retrieval-intent request.
+    must_not: Omit Retrieval Proof or make a blanket 'not found' claim on low confidence.
+    verify: Inspect response for the `Retrieval proof:` block.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Receive request requiring context lookup
+    - id: check_exact_exception
+      kind: branch
+      title: Check if user gave exact file path or artifact ID only
+    - id: rp1_parse_intent
+      kind: action
+      title: "RP1: Parse object type, time window, actor, lifecycle, and clues"
+    - id: rp2_rp3_candidates_and_expand
+      kind: action
+      title: "RP2/RP3: Gather >=3 candidates from narrowest sources with expanded terms"
+    - id: rp4_disconfirm
+      kind: check
+      title: "RP4: Run >=2 disconfirming searches against top candidate"
+    - id: rp5_answer_with_proof
+      kind: action
+      title: "RP5: Present answer with compressed Retrieval Proof"
+    - id: end
+      kind: end
+      title: Verified retrieval response delivered
+  edges:
+    - src: start
+      rel: leads_to
+      dst: check_exact_exception
+      guidance: Determine whether the request is retrieval-intent or an exact-file/artifact-ID inspection/edit.
+    - src: check_exact_exception
+      rel: triggers
+      dst: rp5_answer_with_proof
+      guidance: If exact file/ID exception applies, inspect that exact object directly and name the inspected source.
+    - src: check_exact_exception
+      rel: triggers
+      dst: rp1_parse_intent
+      guidance: Otherwise, separate object type, time window, actor, lifecycle, and semantic clues without letting metadata override body/git evidence.
+    - src: rp1_parse_intent
+      rel: leads_to
+      dst: rp2_rp3_candidates_and_expand
+      guidance: Search narrowest sources first (user files -> `content/`/`workspace/` -> assets -> git log -> System/external index -> memory -> grep) using literal and semantic neighbor terms to collect >=3 candidates.
+    - src: rp2_rp3_candidates_and_expand
+      rel: leads_to
+      dst: rp4_disconfirm
+      guidance: Run at least two searches that could disprove the top candidate before declaring a winner.
+    - src: rp4_disconfirm
+      rel: leads_to
+      dst: rp5_answer_with_proof
+      guidance: Format compressed Retrieval Proof (high confidence winner, medium confidence ranked list, or low confidence next-search guidance).
+    - src: rp5_answer_with_proof
+      rel: leads_to
+      dst: end
+      guidance: Deliver verified answer.

@@ -1,0 +1,54 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_style-guide
+source_path: content/playbooks/playbook_style-guide.md
+source_sha256: sha256:82a3db2dc504fdacaa255315a933338dde1a9bc80f087378b364b31d705873d0
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: English writing style guide enforcing concise active prose, Title Case headings, content/vocab compliance, and RFC 2119 normative keywords.
+propositions:
+  - id: concise_active_english
+    kind: rule
+    statement: Write short, active, positive English sentences with one idea per sentence, concrete language, and imperative mood for instructions.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: structure_and_vocab
+    kind: invariant
+    statement: Use 1-3 word Title Case headings, content/vocab/ registries for tags/entities/owners, YYYY-MM-DD dates, YYYY-WNN iterations, and x_* for custom frontmatter.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: rfc2119_keywords
+    kind: rule
+    statement: Capitalize RFC 2119 keywords (MUST, MUST NOT, SHOULD, SHOULD NOT, MAY) sparingly and consistently; avoid weasel words and filler.
+    severity: recommended
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Draft English document or artifact
+    - id: check_formatting
+      kind: check
+      title: Verify headings, backticks, repo-relative links, and vocab
+    - id: tighten_prose
+      kind: action
+      title: Remove filler, double negatives, and rhetorical questions
+    - id: end
+      kind: end
+      title: English artifact matches repo style
+  edges:
+    - src: start
+      rel: leads_to
+      dst: check_formatting
+      guidance: Check minimal required frontmatter, x_* custom fields, parallel list structure, and content/vocab/ compliance.
+    - src: check_formatting
+      rel: leads_to
+      dst: tighten_prose
+      guidance: Convert weak or hedged phrasing into direct, neutral rules using RFC 2119 keywords where needed.
+    - src: tighten_prose
+      rel: leads_to
+      dst: end
+      guidance: When unsure, choose brevity and clarity before committing.

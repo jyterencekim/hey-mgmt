@@ -1,0 +1,26 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_deflate-ontology
+source_path: content/decisions/decision_deflate-ontology.md
+source_sha256: sha256:b17b6ef4356962dd863c88d12d2300fd640c500cefce6f0e7282a1aef2fb0f97
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Reduces the initial 10-type artifact ontology to 5 canonical types (task, decision, meeting, playbook, note) and models execution plans as task artifacts with status plan.
+propositions:
+  - id: canonical-five-type-core
+    kind: rule
+    statement: The core artifact ontology is deflated from 10 types to 5 canonical types (task, decision, meeting, playbook, note) to minimize contributor confusion and validator complexity.
+    when: Selecting an artifact type or reviewing ontology additions
+    must_not: Introduce edge-case artifact types that overlap with the canonical types.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: plans-reuse-task-type
+    kind: invariant
+    statement: Execution plans are not a separate artifact type; they are represented as task artifacts with status plan.
+    when: Creating an execution plan or roadmap item
+    must_not: Create a dedicated plan artifact type.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

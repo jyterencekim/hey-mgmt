@@ -1,0 +1,68 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_non-developer-onboarding
+source_path: content/playbooks/playbook_non-developer-onboarding.md
+source_sha256: sha256:ac35c8ee34a1b74d18cbb647cad2c74048e8b8dfa40c22b04adcd5ecf1c50526
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Onboarding playbook for non-developer teammates: require a local desktop AI app (not browser web chat), complete setup in 3 steps from `Documents` using `BOOTSTRAP.md` and `./hey setup github-auth --complete`, pre-approve GitHub OAuth apps and keep repos private, and adopt one of three daily operating patterns (pinned chat, global-link, or local web board/bot)."
+propositions:
+  - id: prop_desktop_ai_app_required
+    kind: invariant
+    statement: Non-developer members MUST start with a local desktop AI agent app (Claude Desktop Code tab, ChatGPT Codex app, Cursor, or Antigravity) because browser-only web chats cannot access local folders, Git, or Markdown files.
+    when: Onboarding a non-developer teammate or troubleshooting folder/Git access.
+    must_not: Direct non-developer teammates to `chatgpt.com` or `claude.ai` browser chat to run local desk setup.
+    verify: Confirm the teammate is using one of the four supported desktop AI apps.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_admin_private_repo_and_oauth_preapproval
+    kind: rule
+    statement: Keep team and personal desks private by default, pre-approve `GitHub CLI` and `Git Credential Manager` in Organization OAuth policy, and invite teammates via work email before onboarding.
+    when: Preparing a team organization before inviting non-developer members.
+    must_not: Create public team desks without explicit `--allow-public` or skip OAuth app pre-approval.
+    verify: Check repository visibility, org OAuth approvals, and 4-layer local secret protection.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Onboard non-developer teammate
+    - id: admin_presetup
+      kind: check
+      title: "Admin: ensure private repo, OAuth pre-approval, and GitHub invite"
+    - id: install_desktop_app
+      kind: action
+      title: "Teammate: install and sign in to a desktop AI app"
+    - id: open_docs_and_bootstrap
+      kind: action
+      title: Open Documents folder and paste onboarding/join prompt
+    - id: choose_daily_pattern
+      kind: branch
+      title: Select daily operating pattern (pinned chat, global-link, or web board)
+    - id: end
+      kind: end
+      title: Non-developer teammate onboarded and active
+  edges:
+    - src: start
+      rel: leads_to
+      dst: admin_presetup
+      guidance: Keep repos private, pre-approve `GitHub CLI` and `Git Credential Manager` in org OAuth settings, and send GitHub invite to work email.
+    - src: admin_presetup
+      rel: leads_to
+      dst: install_desktop_app
+      guidance: Have the teammate install and sign in to Claude Desktop (Code tab), ChatGPT Codex app, Cursor, or Antigravity.
+    - src: install_desktop_app
+      rel: leads_to
+      dst: open_docs_and_bootstrap
+      guidance: Open `Documents` in the app and paste the bootstrap/join prompt; the agent installs tools, runs `./hey setup github-auth --complete`, and initializes Git.
+    - src: open_docs_and_bootstrap
+      rel: leads_to
+      dst: choose_daily_pattern
+      guidance: Choose Pattern A (pinned chat window), Pattern B (`./hey setup global-link --apply`), or Pattern C (local Web Board / shared chat bot).
+    - src: choose_daily_pattern
+      rel: leads_to
+      dst: end
+      guidance: Confirm secret protection hooks are active and teammate can record daily work.

@@ -14,10 +14,11 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { isQmdInstalled, isQmdIndexBuilt, preflightQmd, buildQmdIndex } from './qmd-backend.mjs';
+import { scanEncodedStatus } from './intelligence/lib/encoded-schema.mjs';
 
 // Bump when a new capability ships. Each capability carries its own `version`
 // (the release it landed in); this is the latest the checkout knows about.
-export const CAPABILITIES_VERSION = 4;
+export const CAPABILITIES_VERSION = 5;
 
 // Human-facing "what's new", newest last. Printed by `hey upgrade --changelog`.
 export const CHANGELOG = [
@@ -25,6 +26,7 @@ export const CHANGELOG = [
   { version: 2, items: ['Local semantic search (qmd) — optional, prompted on upgrade.'] },
   { version: 3, items: ['Tooling-currency check: compares local hey CLI + skills versions against origin/main and nudges to pull.'] },
   { version: 4, items: ['Knowledge graph — integrated into mgmt; builds local SQLite projection (.kg/graph.sqlite); powers hey graph and procedure checks.'] },
+  { version: 5, items: ['Self-contained mgmt Knowledge Graph v3 over artifacts, skills, vocab, questions, tacit, memories, and system activity; integrated into hey validate, index build, retrieval, deps, and board /graph.'] },
 ];
 
 // Each capability:
@@ -71,32 +73,33 @@ export function cmpVersion(a, b) {
   return 0;
 }
 
-// The knowledge-graph projection lives in the sibling checkout
 // The knowledge graph projection lives internally in .kg/graph.sqlite (built via
-// ./hey graph build, see decision_adr-consolidate-intelligence-graph-into-mgmt).
-// Sibling checkout is kept as a fallback if present.
-export const INTELLIGENCE_REPO = 'example-org/hey-intelligence';
-export function intelligenceDir(repoRoot) {
-  return process.env.KG_INTELLIGENCE_ROOT
-    ? resolve(process.env.KG_INTELLIGENCE_ROOT)
-    : resolve(repoRoot, '..', 'hey-intelligence');
-}
+// ./hey graph build or ./hey index build, see decision_adr-mgmt-self-contained-knowledge-graph).
 export function intelligenceStatus(repoRoot) {
   const internalDb = resolve(repoRoot, '.kg/graph.sqlite');
   if (existsSync(internalDb)) {
     const built = statSync(internalDb).mtime.toISOString().slice(0, 16).replace('T', ' ');
+    if (existsSync(resolve(repoRoot, 'index/kg-encoded'))) {
+      const enc = scanEncodedStatus(repoRoot, {});
+      const bad = enc.missing.length + enc.stale.length + enc.invalid.length + enc.orphans.length;
+      if (bad > 0) {
+        return {
+          ok: false,
+          detail: `built ${built}Z, but kg-encoded has ${enc.missing.length} missing, ${enc.stale.length} stale, ${enc.invalid.length} invalid, ${enc.orphans.length} orphan (run ./hey graph pending)`,
+          dir: repoRoot,
+          missing: 'encoded',
+        };
+      }
+      return {
+        ok: true,
+        detail: `built ${built}Z (internal, encoded ${enc.fresh.length}/${enc.targets.length} fresh)`,
+        dir: repoRoot,
+        missing: null,
+      };
+    }
     return { ok: true, detail: `built ${built}Z (internal)`, dir: repoRoot, missing: null };
   }
-  if (existsSync(resolve(repoRoot, 'scripts/kg.mjs'))) {
-    return { ok: false, detail: 'not built (.kg/graph.sqlite missing)', dir: repoRoot, missing: 'build' };
-  }
-  const dir = intelligenceDir(repoRoot);
-  if (!existsSync(resolve(dir, 'bin/kg.mjs'))) return { ok: false, detail: `not cloned (${dir})`, dir, missing: 'clone' };
-  if (!existsSync(resolve(dir, 'node_modules'))) return { ok: false, detail: 'cloned, dependencies missing', dir, missing: 'install' };
-  const graph = resolve(dir, 'build/graph.jsonl');
-  if (!existsSync(graph)) return { ok: false, detail: 'installed, graph not built', dir, missing: 'build' };
-  const built = statSync(graph).mtime.toISOString().slice(0, 16).replace('T', ' ');
-  return { ok: true, detail: `built ${built}Z (${dir})`, dir, missing: null };
+  return { ok: false, detail: 'not built (.kg/graph.sqlite missing)', dir: repoRoot, missing: 'build' };
 }
 
 export const CAPABILITIES = [
@@ -188,7 +191,7 @@ export const CAPABILITIES = [
   {
     id: 'intelligence-graph',
     title: 'Knowledge graph projection (.kg/graph.sqlite: built via ./hey graph build)',
-    version: 4,
+    version: 5,
     kind: 'optional',
     prompt: 'Set up the knowledge graph? builds .kg/graph.sqlite (<1s) for graph exploration, procedure guidance, and export.',
     hint: 'enable later with `./hey graph build` or `./hey upgrade --with-optional`',
@@ -197,37 +200,8 @@ export const CAPABILITIES = [
       return { ok, detail };
     },
     apply(repoRoot, { log }) {
-      const internalKg = resolve(repoRoot, 'scripts/kg.mjs');
-      if (existsSync(internalKg)) {
-        log('node scripts/kg.mjs build');
-        execFileSync(process.execPath, ['scripts/kg.mjs', 'build'], { cwd: repoRoot, stdio: 'inherit' });
-        return;
-      }
-      const { dir, missing } = intelligenceStatus(repoRoot);
-      if (missing === 'clone') {
-        // Same org as this repo, so the URL that reaches mgmt (host alias, SSH or
-        // HTTPS, whichever the member set up) reaches the sibling too. Fall back
-        // to gh (carries GitHub auth), then plain HTTPS.
-        const origin = gitConfig(repoRoot, 'remote.origin.url');
-        const attempts = [];
-        if (/hey-mgmt(\.git)?$/.test(origin)) attempts.push(['git', ['clone', origin.replace(/hey-mgmt(\.git)?$/, 'hey-intelligence$1'), dir]]);
-        attempts.push(['gh', ['repo', 'clone', INTELLIGENCE_REPO, dir]]);
-        attempts.push(['git', ['clone', `https://github.com/${INTELLIGENCE_REPO}.git`, dir]]);
-        const errors = [];
-        for (const [cmd, args] of attempts) {
-          log(`${cmd} ${args.join(' ')}`);
-          try { execFileSync(cmd, args, { stdio: ['ignore', 'inherit', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }); break; }
-          catch (error) { errors.push(`${cmd} ${args[0]}: ${(error.stderr?.toString() || error.message).trim().split('\n').pop()}`); }
-        }
-        if (!existsSync(resolve(dir, 'bin/kg.mjs'))) throw new Error(`could not clone ${INTELLIGENCE_REPO} (need example-org access):\n        - ${errors.join('\n        - ')}`);
-      }
-      if (!existsSync(resolve(dir, 'node_modules'))) {
-        log('npm install (hey-intelligence)');
-        execFileSync('npm', ['install', '--no-fund', '--no-audit'], { cwd: dir, stdio: 'inherit' });
-      }
-      const env = { ...process.env, KG_MGMT_ROOT: process.env.KG_MGMT_ROOT ?? repoRoot };
-      log('node bin/kg.mjs build');
-      execFileSync(process.execPath, ['bin/kg.mjs', 'build'], { cwd: dir, stdio: 'inherit', env });
+      log('node scripts/kg.mjs build');
+      execFileSync(process.execPath, ['scripts/kg.mjs', 'build'], { cwd: repoRoot, stdio: 'inherit' });
     },
   },
   {

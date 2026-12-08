@@ -1,0 +1,35 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-product-initiative-kickoff
+source_path: content/decisions/decision_adr-product-initiative-kickoff.md
+source_sha256: sha256:a099c38bac54a266da5f746d021b7c5f5da37341c114be955e56f799c8c9fe6e
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Defines the kickoff contract for product initiatives (x_initiative_kind: product): requires x_timeline_start, x_timeline_end, x_prd_doc, x_components, x_kickoff_date, and x_baseline_tasks before active, requires component-level child tasks with dates, and tracks scope changes against baseline."
+propositions:
+  - id: product_initiative_kickoff_contract
+    kind: rule
+    statement: "A product initiative (x_initiative_kind: product) MUST start in plan and MUST NOT become active until x_timeline_start, x_timeline_end, x_prd_doc, x_components, x_kickoff_date, and x_baseline_tasks are all present via ./hey initiative kickoff <id>."
+    when: Creating, kicking off, or validating a product initiative
+    must_not: Transition a new product initiative to active without its shared PRD, dates, components, and baseline task list
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: product_task_component_and_dates
+    kind: rule
+    statement: Every task under a product initiative MUST carry child_of, x_component (matching the initiative's x_components), x_start_date, and x_target_date; due_date remains reserved for hard external deadlines.
+    when: Creating or updating tasks under a product initiative
+    must_not: Omit x_component or dates on product initiative tasks, or misuse due_date for internal target dates
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: baseline_scope_and_completion_integrity
+    kind: invariant
+    statement: A product initiative is done only when every task in x_baseline_tasks and any recorded scope-change task is done or explicitly archived with a reason; scope changes are surfaced as a diff against x_baseline_tasks in weekly reports.
+    when: Evaluating product initiative completion or reporting weekly progress
+    must_not: Silently alter scope or mark a product initiative done with unfinished baseline tasks
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

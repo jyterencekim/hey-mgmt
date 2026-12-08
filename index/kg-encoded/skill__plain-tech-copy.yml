@@ -1,0 +1,61 @@
+schema: kg-encoded/v1
+source_id: skill:plain-tech-copy
+source_path: skills/plain-tech-copy/SKILL.md
+source_sha256: sha256:57d2b1ef48526278ee8cc31dc0784ab7a827794e7055a94028e02f3db3159fe1
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Copywriting rules for landing pages, technical/accounting docs, API specs, and external replies: anti-hype, plain Markdown, explicit units, and verified links."
+propositions:
+  - id: anti_hype_and_ban_cliches
+    kind: rule
+    statement: Never use 'is A, not B' or 'not A but B' templates; remove hyperbolic guarantees, repeated emphasis adjectives, unnecessary badges, and redundant commas.
+    severity: required
+    governs:
+      - skill:plain-tech-copy
+  - id: resilient_markdown_and_units
+    kind: rule
+    statement: Reserve formal equations for critical invariants, prefer plain Markdown over fragile TeX or ASCII boxes, and state exact units alongside every API/product field.
+    severity: required
+    governs:
+      - skill:plain-tech-copy
+  - id: verified_external_citations
+    kind: invariant
+    statement: In external replies, use polite direct tone and cite only verified identifiers, live API paths, and direct doc links—never placeholders.
+    severity: required
+    governs:
+      - skill:plain-tech-copy
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Draft or edit landing copy, technical docs, or external reply
+    - id: strip_hype
+      kind: action
+      title: Remove contrast clichés, hype adjectives, and filler
+    - id: format_and_units
+      kind: check
+      title: Convert routine math to prose/tables and verify explicit units
+    - id: verify_links
+      kind: check
+      title: Verify all cited identifiers, API paths, and doc links
+    - id: end
+      kind: end
+      title: Plain, verifiable copy ready
+  edges:
+    - src: start
+      rel: leads_to
+      dst: strip_hype
+      guidance: Rewrite 'not A but B' constructions into direct factual statements without condescending tone.
+    - src: strip_hype
+      rel: leads_to
+      dst: format_and_units
+      guidance: Keep only substantive invariant equations; use plain Markdown tables/bullets and pair every field name with its unit.
+    - src: format_and_units
+      rel: leads_to
+      dst: verify_links
+      guidance: Confirm every identifier, endpoint path, and URL is live and verified with zero placeholders.
+    - src: verify_links
+      rel: leads_to
+      dst: end
+      guidance: Finalize copy in the audience's language.

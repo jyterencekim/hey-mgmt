@@ -1,0 +1,81 @@
+schema: kg-encoded/v1
+source_id: skill:tacit-distill
+source_path: skills/tacit-distill/SKILL.md
+source_sha256: sha256:8675b37e9a1d0672d051054c1685a0836738409a907340c22143cce66cac0cf9
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Always-on passive loop that captures tacit preferences, repeated corrections, and engineering taste, deduplicates against the existing catalog, distills into personal rules, skills, ADRs, or deterministic guards, and evaluates drift weekly.
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Detect generalizable feedback or scheduled mining trigger
+    - id: check_privacy
+      kind: check
+      title: "Check member profile for opt-in #prompt-privacy gate"
+    - id: skip_capture
+      kind: end
+      title: Skip passive capture unless --consent is explicitly authorized
+    - id: check_catalog
+      kind: action
+      title: Query existing tacit catalog for semantic deduplication
+    - id: capture_or_mine
+      kind: action
+      title: Capture, reinforce, or batch-mine tacit items with drift flags
+    - id: branch_graduation
+      kind: branch
+      title: Route distilled pattern to personal rule, skill, ADR, or deterministic guard
+    - id: graduate_guideline
+      kind: action
+      title: Publish personal rule, skill with KG encoding, or team-standard ADR
+    - id: graduate_guard
+      kind: action
+      title: Graduate zero-ambiguity mechanical invariant into validate, tests, or CI
+    - id: weekly_evaluate
+      kind: action
+      title: Run weekly peer evaluation and tighten items with drift_count > 0
+    - id: end
+      kind: end
+      title: Tacit knowledge captured, promoted, and evaluated
+  edges:
+    - src: start
+      rel: leads_to
+      dst: check_privacy
+      guidance: Before any passive capture or batch mining, inspect workspace/<member>/profile.md for prompt privacy settings.
+    - src: check_privacy
+      rel: triggers
+      dst: skip_capture
+      guidance: "If the member has opt-in #prompt-privacy enabled and --consent is not authorized, abort passive capture and mining."
+    - src: check_privacy
+      rel: leads_to
+      dst: check_catalog
+      guidance: When capture is permitted and feedback is generalizable (not one-off task data or typos), run ./hey tacit list --member $MEMBER --json.
+    - src: check_catalog
+      rel: provides_input_for
+      dst: capture_or_mine
+      guidance: Reinforce matching t_<ulid> items via --id instead of duplicating, pass --drift if re-violating a promoted/adopted rule, or run ./hey tacit mine during evening/weekly reviews.
+    - src: capture_or_mine
+      rel: leads_to
+      dst: branch_graduation
+      guidance: Classify the item layer as personal, know-how, team-standard, or zero-ambiguity structural invariant before promotion.
+    - src: branch_graduation
+      rel: triggers
+      dst: graduate_guideline
+      guidance: Keep personal preferences, reusable craft skills, team ADRs, and all prose/rhetoric taste (such as avoiding 'not A but B') as guidelines, never regex lints.
+    - src: branch_graduation
+      rel: triggers
+      dst: graduate_guard
+      guidance: Graduate only zero-ambiguity mechanical invariants (word caps, secret exposure, missing symlinks, schema checks) into ./hey validate, tests, or CI.
+    - src: graduate_guideline
+      rel: converges_to
+      dst: weekly_evaluate
+      guidance: Record promotion via ./hey tacit promote and review promoted know-how and team-standard items in ./hey tacit weekly.
+    - src: graduate_guard
+      rel: converges_to
+      dst: weekly_evaluate
+      guidance: Record deterministic-guard promotion and monitor drift_count > 0 during weekly evaluation.
+    - src: weekly_evaluate
+      rel: leads_to
+      dst: end
+      guidance: Record peer verdicts (adopt|revise|personal-only|reject) and tighten wording or flag gaps for any recurring drift.

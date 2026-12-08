@@ -1,0 +1,61 @@
+schema: kg-encoded/v1
+source_id: skill:ship-verify-retire
+source_path: skills/ship-verify-retire/SKILL.md
+source_sha256: sha256:7c92c7ee31e8b3eea4e38df22d63fbc7b6dc1988e20b2c5a3020e8dfec1d3a8f
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: End-to-end delivery protocol from branch-protected merge and deploy to live surface verification, legacy resource retirement, and git worktree cleanup.
+propositions:
+  - id: respect_release_ownership
+    kind: invariant
+    statement: Respect repo release ownership and branch protection rules before merging, and confirm target environment (qa vs prod) and config/secrets before deploying.
+    severity: required
+    governs:
+      - skill:ship-verify-retire
+  - id: live_surface_verification
+    kind: rule
+    statement: Verify deployed API endpoints, staging/prod URLs, runtime logs, fallback paths, and idempotency after deployment rather than stopping at green unit tests.
+    severity: required
+    governs:
+      - skill:ship-verify-retire
+  - id: explicit_retire_and_git_cleanup
+    kind: rule
+    statement: Retire replaced routes, stale configs, and legacy workers after verification, sync primary checkout to 0 ahead/0 behind, prune worktrees, delete merged branches, and report commit hash.
+    severity: required
+    governs:
+      - skill:ship-verify-retire
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Prepare approved change for release
+    - id: merge_and_deploy
+      kind: action
+      title: Merge respecting release ownership and deploy to target environment
+    - id: verify_live
+      kind: check
+      title: Verify live endpoints, runtime logs, fallbacks, and error handling
+    - id: retire_and_cleanup
+      kind: action
+      title: Retire legacy resources, sync primary checkout, and remove worktrees/branches
+    - id: end
+      kind: end
+      title: Release verified and git state clean
+  edges:
+    - src: start
+      rel: leads_to
+      dst: merge_and_deploy
+      guidance: Check branch protection, release ownership, target environment (qa vs prod), and required secrets/configs.
+    - src: merge_and_deploy
+      rel: leads_to
+      dst: verify_live
+      guidance: Query live endpoints and logs to confirm operational safety and graceful handling of already-processed items.
+    - src: verify_live
+      rel: leads_to
+      dst: retire_and_cleanup
+      guidance: Remove deprecated routes/configs/workers, sync primary checkout (0 ahead / 0 behind), run git worktree remove/prune, and delete merged branches.
+    - src: retire_and_cleanup
+      rel: leads_to
+      dst: end
+      guidance: Report the final commit hash and cleanup status.

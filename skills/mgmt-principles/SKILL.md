@@ -3,7 +3,7 @@ name: mgmt-principles
 description: Always-on passive check enforcing hey-mgmt writing principles, style guide, Golden Principles, and dependency gates.
 owner: team
 applies_to: [hey-mgmt, operations]
-updated: '2026-12-07'
+updated: '2026-12-08'
 ---
 
 # Team Mgmt Principles & Authoring Guide
@@ -16,11 +16,12 @@ Designed and established by Charlie as the core operating principles, writing st
 
 - **System of Record**: Plain Markdown + YAML frontmatter + Git. Canonical artifacts live strictly in `content/` (shared) and `workspace/{member}/` (personal). Never hand-edit derived indexes (`index/`, `.hey/`).
 - **7 Artifact Types Only**: `task`, `decision`, `meeting`, `playbook`, `note`, `initiative`, `goal`.
-- **Operating Philosophy (OP1–OP4)**:
-  - **OP1 — Shared Ledger, Personal Agents**: Everyone and every agent reads and writes the same git-backed markdown ledger. Tooling and interfaces are interchangeable.
-  - **OP2 — Fixed Cadence, Not Flexible Sizing**: Work is fixed to 1-week iterations (`iteration: YYYY-WNN`) for execution (`task`), and multi-month strategic tracking for `initiative`. If a task cannot finish in one week, split it.
+- **Operating Philosophy (OP1–OP5)**:
+  - **OP1 — Shared Ledger, Personal Agents**: Everyone and every agent reads and writes the same git-backed markdown ledger as a minimal style-agnostic protocol, keeping Layer 1 core (7 types), Layer 2–3 ledgers/KG, and Dogma vs Know-how distinct.
+  - **OP2 — Fixed Cadence, Three-Tier Work Model**: Outcome (`goal`, human-set), Strategy (`initiative`, `contributes_to` goal), and Execution (`task`, 1-week `iteration: YYYY-WNN`, `child_of` initiative) stay separate, paired with the 3-layer timeline (`due_date`, `iteration`, `x_planned_date`).
   - **OP3 — Inbox-First Chaos Containment**: Raw intake goes to `workspace/{member}/inbox/`. Triage, classify, tag, and link before promoting to canonical `content/` or discarding.
-  - **OP4 — Instructing the Repo Is Teaching Ourselves**: Improving an artifact teaches the entire team. When behavior or policy changes, update the governing artifact in the same commit (`playbook_governing-artifact-maintenance.md`).
+  - **OP4 — Instructing the Repo Is Teaching Ourselves**: Improving an artifact teaches the entire team. Guard against Context Poisoning Asymmetry by updating governing artifacts in the same commit (`playbook_governing-artifact-maintenance`), recording a Hemingway-bridge next action at `/night`, and patching rules on `>= 2`-week carryovers.
+  - **OP5 — Deterministic Floor, Human Judgment Ceiling**: Automate machine-checkable validation, lints, tests, invariants, and secret guards as the floor; reserve human bandwidth for judgment and irreversible change authority.
 
 ---
 

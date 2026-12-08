@@ -1,0 +1,35 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-task-status-ready-doing
+source_path: content/decisions/decision_adr-task-status-ready-doing.md
+source_sha256: sha256:d0ac502f675caf063e9cc2799de16fa12b4a17e097fda1c1885e6b944b1102dd
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Splits status validation by artifact type: tasks use parallel verb forms ready and doing (replacing active and in_progress), while non-task artifacts retain status active."
+propositions:
+  - id: type-aware-status-values
+    kind: invariant
+    statement: Task status MUST be one of plan, ready, blocked, doing, done, archived, or cancelled; non-task artifacts MUST use active, archived, done, or cancelled.
+    when: Validating frontmatter status in scripts/lib/frontmatter-schema.mjs
+    must_not: Accept active or in_progress on type task, or ready/doing on non-task artifacts.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: hard-cut-no-dual-accept
+    kind: rule
+    statement: Task status validation enforces a hard cut with no dual-accept for legacy active or in_progress values on type task.
+    when: Creating or editing task artifacts
+    must_not: Dual-accept active or in_progress for tasks in frontmatter-schema.mjs.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: work-runs-keep-in-progress
+    kind: claim
+    statement: Agent run records in the work_runs table retain their own status domain including in_progress, independent of task frontmatter status doing.
+    when: Reading or updating agent work_runs records
+    must_not: Conflate work_runs status values with task frontmatter status values.
+    verify: pnpm test
+    severity: info
+    governs:
+      - vocab:repo:hey-mgmt

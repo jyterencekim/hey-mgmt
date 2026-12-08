@@ -1,0 +1,64 @@
+schema: kg-encoded/v1
+source_id: skill:desk-connectors
+source_path: skills/desk-connectors/SKILL.md
+source_sha256: sha256:dc2cd8fa2b1ec04a791e72aebe950f3e539fc6c5dadb0becb653973967f5e519
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Connects external work signals (Slack, Drive, Notion, Gmail, Confluence, GitHub) via agent-mcp or out-of-band api-token and registers agent-managed cron.
+propositions:
+  - id: prefer_agent_mcp_track
+    kind: rule
+    statement: Prefer agent-mcp mode whenever the host agent already has an authenticated MCP or plugin for the target source.
+    severity: recommended
+    governs:
+      - skill:desk-connectors
+  - id: out_of_band_secret_collection
+    kind: invariant
+    statement: Never ask users to paste tokens or client secrets into AI chat; use ./hey connector secret <source> --web --json and verify with --check --json.
+    severity: required
+    governs:
+      - skill:desk-connectors
+  - id: no_os_daemons
+    kind: invariant
+    statement: Never edit macOS launchd plists or system crontab for member desks; register recurring ingestion solely through ./hey cron render and the AI agent scheduler.
+    severity: required
+    governs:
+      - skill:desk-connectors
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Inspect connector status and host MCP tools
+      tool: ./hey connector status --json
+    - id: choose_track
+      kind: branch
+      title: Select agent-mcp (Track A) or api-token (Track B) per source
+    - id: configure_and_test
+      kind: action
+      title: Collect secrets out-of-band if needed, configure, and test connector
+      tool: ./hey connector test
+    - id: register_cron
+      kind: action
+      title: Render stateless prompts and register agent-managed cron
+      tool: ./hey cron render --job all --member $MEMBER --json
+    - id: end
+      kind: end
+      title: External ingestion and agent cron active
+  edges:
+    - src: start
+      rel: leads_to
+      dst: choose_track
+      guidance: Check ./hey connector status --json and host MCP auth; skip shared-host sources when execution_owner is shared-host.
+    - src: choose_track
+      rel: leads_to
+      dst: configure_and_test
+      guidance: For Track A run configure --mode agent-mcp, test, and push 1-3 sample events; for Track B use --web --json secret UI, discover, configure, and test.
+    - src: configure_and_test
+      rel: leads_to
+      dst: register_cron
+      guidance: Avoid duplicate polling of shared Slack/Confluence spaces across multiple laptops without a shared runner.
+    - src: register_cron
+      rel: leads_to
+      dst: end
+      guidance: Create scheduled jobs in the host agent scheduler or output copy-paste UI cards for the user.

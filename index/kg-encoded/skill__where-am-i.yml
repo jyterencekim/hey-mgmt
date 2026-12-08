@@ -1,0 +1,56 @@
+schema: kg-encoded/v1
+source_id: skill:where-am-i
+source_path: skills/where-am-i/SKILL.md
+source_sha256: sha256:e96da0a34bc1e51347afa077da77ac6647a7e4222c813fe29241d2bf18afe13c
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Always-on passive rule that appends a single-line cause-and-result summary to every substantive response below a closing divider and logs that exact line under ## Log in the member's daily log."
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Prepare closing block for a substantive response
+    - id: check_skip
+      kind: check
+      title: Check if response is a trivial one-liner, raw dump, or yes/no answer
+    - id: skip_end
+      kind: end
+      title: Omit where-am-i summary and daily log snap for trivial turns
+    - id: check_privacy
+      kind: check
+      title: "Check #prompt-privacy in member profile before logging"
+    - id: run_where
+      kind: action
+      title: Run ./hey where with response language, cause, result, repo, and --snap
+    - id: format_closing
+      kind: action
+      title: Place --- divider, optional compass line, one-line summary, and plain summary
+    - id: end
+      kind: end
+      title: Response closed with one-line summary and daily log updated
+  edges:
+    - src: start
+      rel: leads_to
+      dst: check_skip
+      guidance: Evaluate whether the turn is substantive across hey-mgmt or sibling repositories.
+    - src: check_skip
+      rel: triggers
+      dst: skip_end
+      guidance: Skip only for one-line mechanical acknowledgments, raw command/SQL dumps, or trivial yes/no answers.
+    - src: check_skip
+      rel: leads_to
+      dst: check_privacy
+      guidance: "For substantive responses, inspect workspace/<member>/profile.md for #prompt-privacy rules."
+    - src: check_privacy
+      rel: leads_to
+      dst: run_where
+      guidance: "Use neutral task labels or --no-snap for private members; otherwise run ./hey where --lang <ko|en> --cause ... --result ... --repo ... --snap (and --plan-* flags if updating ## Plan)."
+    - src: run_where
+      rel: leads_to
+      dst: format_closing
+      guidance: Keep the summary strictly one line (<cause & purpose> -> <result & effect>) matching the response language, and preserve any 🎯/🧭 compass line emitted by ./hey where.
+    - src: format_closing
+      rel: leads_to
+      dst: end
+      guidance: Place the single --- divider at the end of the response with the compass line, one-line summary, and plain-language summary below it without auto-committing.

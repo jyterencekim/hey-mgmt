@@ -1,0 +1,131 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_agent-commit-and-shell-hygiene
+source_path: content/playbooks/playbook_agent-commit-and-shell-hygiene.md
+source_sha256: sha256:545c5f1cbbf7e06d1dc563cf4dd8cfda02bdbef52a4ada8780fae51201735213
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Commit and shell hygiene for shared-tree agents: stage only changed files by name, never echo secret values, handle zsh non-splitting loops, guard git stash pop by checking whether an entry was created, use the hey-mgmt SSH host alias, and clean up worktrees and branches after merge."
+propositions:
+  - id: prop_stage_own_files
+    kind: rule
+    statement: Agents must stage only the specific files they changed by name (`git add <files>`) rather than running `git add -A`.
+    when: Preparing to commit changes in a workspace or shared checkout.
+    must_not: Run `git add -A` or `git add .` when other sessions or untracked evidence directories may exist.
+    verify: Inspect `git diff --cached --name-only` before `git commit`.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_never_echo_secrets
+    kind: invariant
+    statement: Agents must never interpolate a fetched secret into an echo, printf, or log line, even inside `${VAR:+...}`; only `${#VAR}` length checks are safe.
+    when: Checking or debugging environment variables or credentials in shell scripts.
+    must_not: Print secret values or expansion previews to stdout/stderr; any leaked secret must be rotated.
+    verify: Ensure secret-checking commands use `${#VAR}` or exit-status tests only.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_guarded_stash_pop
+    kind: rule
+    statement: Only run `git stash pop` if the preceding `git stash` output printed `Saved working directory`.
+    when: Stashing local changes before `git pull --rebase`.
+    must_not: Unconditionally run `git stash pop` after `No local changes to save`, which pops an unrelated stash.
+    verify: Capture `git stash` output and branch on `Saved working directory`.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_zsh_word_splitting
+    kind: claim
+    statement: The shell runs zsh where `for x in $VAR` and `set -- $VAR` do not word-split; use arrays or `${=VAR}`.
+    when: Iterating over whitespace-delimited tokens in shell commands.
+    must_not: Assume POSIX sh word splitting on unquoted `$VAR`.
+    verify: Use zsh array syntax or `${=VAR}` for explicit splitting.
+    severity: recommended
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_closeout_sync_cleanup
+    kind: rule
+    statement: Completed deployments or branch workflows must merge back to `develop` or `main`, sync the primary local checkout to 0 ahead / 0 behind, and remove completed worktrees and merged branches.
+    when: Finishing a PR, branch, or deployment task.
+    must_not: Leave finished work in an unmerged branch, stale primary checkout, or leftover worktree.
+    verify: Run `git worktree list` and `git status -sb` after cleanup.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Begin commit and push sequence
+    - id: stage_own_files
+      kind: action
+      title: Stage only your own changed files by name
+    - id: commit
+      kind: action
+      title: Commit with required session attribution
+    - id: guarded_stash
+      kind: check
+      title: Run git stash and record whether an entry was created
+    - id: pull_rebase
+      kind: action
+      title: Rebase onto origin
+    - id: pop_if_created
+      kind: action
+      title: Pop only the stash entry you created
+    - id: push
+      kind: action
+      title: Push to remote using appropriate host alias
+    - id: merge_pr
+      kind: action
+      title: Squash-merge PR or branch back to develop/main
+    - id: sync_and_cleanup
+      kind: action
+      title: Sync primary checkout and remove completed worktrees and branches
+    - id: end
+      kind: end
+      title: Commit, merge, and cleanup complete
+  edges:
+    - src: start
+      rel: leads_to
+      dst: stage_own_files
+      guidance: Stage only the files you modified (`git add <files>`) so other sessions' untracked files are not swept in.
+    - src: stage_own_files
+      rel: leads_to
+      dst: commit
+      guidance: Commit staged changes with attribution; never echo or log secret values (only `${#VAR}` is safe).
+    - src: commit
+      rel: leads_to
+      dst: guarded_stash
+      guidance: Run `git stash` and capture its output; `No local changes to save` means no stash entry was created.
+    - src: guarded_stash
+      rel: leads_to
+      dst: pull_rebase
+      guidance: Run `git pull --rebase`; remember zsh does not word-split unquoted `$VAR` in loops.
+    - src: pull_rebase
+      rel: leads_to
+      dst: pop_if_created
+      guidance: If `git stash` printed `Saved working directory`, pop the exact stash ref you created.
+    - src: pull_rebase
+      rel: leads_to
+      dst: push
+      guidance: If no stash entry was created, skip `git stash pop` and proceed directly to push.
+    - src: pop_if_created
+      rel: leads_to
+      dst: push
+      guidance: Push to origin; use `git@github.com-hey-mgmt:hey-mgmt-io/<repo>.git` for `hey-mgmt-io` repos.
+    - src: push
+      rel: leads_to
+      dst: merge_pr
+      guidance: If work went through a PR or deploy branch, mark ready and squash-merge to `develop` or `main` (test-only PRs can admin-merge).
+    - src: push
+      rel: leads_to
+      dst: sync_and_cleanup
+      guidance: If pushed directly with no PR, proceed directly to primary checkout sync and worktree/branch cleanup.
+    - src: merge_pr
+      rel: leads_to
+      dst: sync_and_cleanup
+      guidance: Deploy from the main checkout, verify, then sync local `main`/`develop` with origin and remove worktrees and merged branches.
+    - src: sync_and_cleanup
+      rel: leads_to
+      dst: end
+      guidance: Confirm 0 ahead / 0 behind and clean state with `git worktree list` and `git status -sb`.

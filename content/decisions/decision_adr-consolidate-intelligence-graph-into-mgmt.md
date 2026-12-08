@@ -5,10 +5,10 @@ title: >-
   ADR: Consolidate Knowledge Graph projection into hey-mgmt with sanitized
   export
 created_at: '2026-09-22'
-updated_at: '2026-09-22'
+updated_at: '2026-12-08'
 owner: team
 status: active
-decision_status: accepted
+decision_status: superseded
 owners:
   - team
 tags:
@@ -18,6 +18,8 @@ tags:
 relations:
   - type: supersedes
     target: decision_adr-kg-v2-operating-decisions
+  - type: superseded_by
+    target: decision_adr-mgmt-self-contained-knowledge-graph
 sources:
   - kind: doc
     ref: workspace/charlie/notes/note_2026-09-14-knowledge-graph-v2-design.md

@@ -14,6 +14,7 @@ import { CAPABILITIES, cmpVersion } from './capabilities.mjs';
 import { buildCatalogDatabase } from './catalog-db.mjs';
 import { parseArtifact, writeArtifact } from './content-io.mjs';
 import { buildIndexes, validateRepository } from './indexer.mjs';
+import { scanEncodedStatus } from './intelligence/lib/encoded-schema.mjs';
 import {
   isSystemMemberEntry,
   listMemberEntries,
@@ -1668,6 +1669,16 @@ export function applySetup(repoRoot, options = {}) {
   }
 
   const reassigned = pruneStarters ? reassignStarterReferences(root, member) : [];
+  const prunedEncodedOrphans = [];
+  if (pruneStarters && existsSync(resolve(root, 'index', 'kg-encoded'))) {
+    try {
+      const encodedStatus = scanEncodedStatus(root, {});
+      for (const rel of encodedStatus.orphans ?? []) {
+        rmSync(resolve(root, rel), { force: true });
+        prunedEncodedOrphans.push(rel);
+      }
+    } catch { /* non-fatal if kg-encoded scan fails during setup */ }
+  }
 
   if (mode === 'init') {
     updateTimezonePolicies(root, timezone);
@@ -1838,6 +1849,7 @@ export function applySetup(repoRoot, options = {}) {
     tone,
     timezone,
     pruned_starters: pruneStarters,
+    pruned_encoded_orphans: prunedEncodedOrphans,
     synced_repos_vocab: syncedRepos,
     reassigned_starter_artifacts: reassigned,
     env_updated_keys: envUpdate.updated_keys,

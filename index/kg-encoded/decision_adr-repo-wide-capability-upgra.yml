@@ -1,0 +1,44 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-repo-wide-capability-upgra
+source_path: content/decisions/decision_adr-repo-wide-capability-upgra.md
+source_sha256: sha256:c11012a2ef7ecf1d7c69502d7bb1eaa31684898ad49a3cba9dbdd9d0e4c889cc
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Introduces ./hey upgrade as an idempotent desired-state command backed by a capability registry in scripts/lib/capabilities.mjs, separating ongoing checkout capability maintenance from one-time interactive /setup.
+propositions:
+  - id: desired-state-capability-model
+    kind: rule
+    statement: Repo capability maintenance via ./hey upgrade MUST use an idempotent desired-state check/apply model rather than a versioned migration ledger.
+    when: Adding or updating a checkout capability in scripts/lib/capabilities.mjs
+    must_not: Gate capability execution on a recorded local migration version.
+    verify: ./hey upgrade --changelog
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: capability-kinds-behavior
+    kind: rule
+    statement: "Capabilities MUST declare a kind: core capabilities auto-apply, optional capabilities prompt before applying, and diagnostic capabilities report status without auto-fixing."
+    when: Registering a new entry in CAPABILITIES inside scripts/lib/capabilities.mjs
+    must_not: Auto-install expensive optional capabilities or auto-pull git in tooling-current.
+    verify: ./hey upgrade
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: setup-vs-upgrade-separation
+    kind: invariant
+    statement: Interactive first-clone onboarding (/setup) and idempotent capability maintenance (/upgrade) MUST remain separate surfaces, with local state kept in gitignored .hey/.
+    when: Designing onboarding or checkout maintenance workflows
+    must_not: Commit per-developer local capability state or fold /setup into /upgrade.
+    verify: ./hey validate
+    severity: recommended
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: dual-layer-tooling-versioning
+    kind: rule
+    statement: CLI code version (package.json version) and skills/commands version (package.json skillsVersion) MUST be bumped when their respective assets change so tooling-current can detect drift against origin/main.
+    when: Modifying hey CLI code or .claude/commands/ skills
+    must_not: Change CLI or skill assets without updating their corresponding version field.
+    verify: ./hey --version
+    severity: recommended
+    governs:
+      - vocab:repo:hey-mgmt

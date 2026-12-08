@@ -13,6 +13,10 @@
     "playbook_golden-principles",
     "playbook_operating-philosophy"
   ],
+  "decision_plans-as-tasks": [
+    "decision_linear-ontology-adoption",
+    "decision_staged-prioritization"
+  ],
   "playbook_operating-philosophy": [
     "decision_staged-prioritization",
     "playbook_codex-agent-compliance-guide",
@@ -27,11 +31,8 @@
     "playbook_style-guide-ko",
     "playbook_task-status-lifecycle"
   ],
-  "decision_plans-as-tasks": [
-    "decision_linear-ontology-adoption",
-    "decision_staged-prioritization"
-  ],
   "decision_no-separate-kb-dir": [
+    "decision_adr-mgmt-self-contained-knowledge-graph",
     "decision_adr-relocate-connectors-to-wor",
     "decision_ideas-and-promote-workflow",
     "decision_system-autonomous-collection",
@@ -48,6 +49,7 @@
     "playbook_file-placement",
     "playbook_governing-artifact-maintenance",
     "playbook_operating-philosophy",
+    "playbook_operating-philosophy-ko",
     "playbook_shared-libraries",
     "playbook_style-guide",
     "playbook_style-guide-ko"
@@ -60,13 +62,6 @@
     "playbook_calver-versioning-convention",
     "playbook_governing-artifact-maintenance",
     "playbook_retrieval-protocol"
-  ],
-  "playbook_governing-artifact-maintenance": [
-    "playbook_codex-agent-compliance-guide",
-    "playbook_file-placement",
-    "playbook_golden-principles",
-    "playbook_operating-philosophy",
-    "playbook_task-status-lifecycle"
   ],
   "decision_staged-prioritization": [
     "decision_adr-replace-p0-p3-priority-wit",
@@ -86,6 +81,7 @@
     "decision_adr-goal-as-seventh-type",
     "decision_adr-initiative-timeline-dates",
     "decision_adr-kg-v2-operating-decisions",
+    "decision_adr-mgmt-self-contained-knowledge-graph",
     "decision_adr-track-dev-task-phase-as-ex",
     "task_complete-team-onboarding"
   ],
@@ -106,6 +102,13 @@
     "decision_adr-loop-control-driver-surface",
     "decision_adr-task-status-ready-doing",
     "decision_adr-three-layer-task-timeline"
+  ],
+  "playbook_governing-artifact-maintenance": [
+    "playbook_codex-agent-compliance-guide",
+    "playbook_file-placement",
+    "playbook_golden-principles",
+    "playbook_operating-philosophy",
+    "playbook_task-status-lifecycle"
   ],
   "decision_adr-task-status-ready-doing": [
     "playbook_task-status-lifecycle"
@@ -147,30 +150,26 @@
   "decision_adr-three-layer-task-timeline": [
     "decision_adr-loop-control-driver-surface",
     "decision_adr-product-initiative-kickoff",
-    "playbook_loop-control-usage-guide"
+    "playbook_loop-control-usage-guide",
+    "playbook_operating-philosophy",
+    "playbook_operating-philosophy-ko"
   ],
   "playbook_loop-control-usage-guide": [
     "decision_adr-loop-control-driver-surface",
     "playbook_bounded-breadth-focus"
   ],
+  "playbook_style-guide-ko": [
+    "playbook_meeting-note-distillation"
+  ],
   "decision_ideas-and-promote-workflow": [
     "decision_adr-kg-v2-operating-decisions",
     "playbook_file-placement"
-  ],
-  "decision_adr-kg-v2-operating-decisions": [
-    "decision_adr-consolidate-intelligence-graph-into-mgmt"
-  ],
-  "playbook_style-guide-ko": [
-    "playbook_meeting-note-distillation"
   ],
   "decision_adr-initiative-timeline-dates": [
     "decision_adr-product-initiative-kickoff"
   ],
   "playbook_product-initiative-kickoff": [
     "decision_adr-product-initiative-kickoff"
-  ],
-  "decision_adr-product-initiative-kickoff": [
-    "playbook_product-initiative-kickoff"
   ],
   "initiative_team-workspace-onboarding": [
     "goal_team-os-adoption",
@@ -191,7 +190,26 @@
   "decision_adr-repo-wide-capability-upgra": [
     "decision_adr-agent-agnostic-desk-bootstrap"
   ],
+  "decision_adr-kg-v2-operating-decisions": [
+    "decision_adr-consolidate-intelligence-graph-into-mgmt",
+    "decision_adr-mgmt-self-contained-knowledge-graph"
+  ],
+  "decision_adr-mgmt-self-contained-knowledge-graph": [
+    "decision_adr-consolidate-intelligence-graph-into-mgmt",
+    "decision_adr-kg-v2-operating-decisions",
+    "note_kg-propositional-procedural-encoding"
+  ],
+  "decision_adr-consolidate-intelligence-graph-into-mgmt": [
+    "decision_adr-mgmt-self-contained-knowledge-graph"
+  ],
   "decision_adr-bounded-breadth-focus-and-fold": [
     "playbook_bounded-breadth-focus"
+  ],
+  "decision_adr-goal-as-seventh-type": [
+    "playbook_operating-philosophy",
+    "playbook_operating-philosophy-ko"
+  ],
+  "decision_adr-product-initiative-kickoff": [
+    "playbook_product-initiative-kickoff"
   ]
 }

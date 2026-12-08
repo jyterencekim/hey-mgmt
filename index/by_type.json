@@ -9,6 +9,7 @@
     "decision_adr-kb-wide-change-contracts",
     "decision_adr-kg-v2-operating-decisions",
     "decision_adr-loop-control-driver-surface",
+    "decision_adr-mgmt-self-contained-knowledge-graph",
     "decision_adr-narrow-staleness-to-tasks",
     "decision_adr-product-initiative-kickoff",
     "decision_adr-qmd-local-retrieval-backend",
@@ -42,7 +43,8 @@
   ],
   "note": [
     "note_external-activity-integration-plan",
-    "note_frontmatter-schema-change-contract"
+    "note_frontmatter-schema-change-contract",
+    "note_kg-propositional-procedural-encoding"
   ],
   "playbook": [
     "playbook_agent-commit-and-shell-hygiene",

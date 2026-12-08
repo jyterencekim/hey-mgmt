@@ -1,0 +1,77 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_meeting-note-distillation
+source_path: content/playbooks/playbook_meeting-note-distillation.md
+source_sha256: sha256:60f33b31399ef7378edd88871b8f537cef2a60d0a1c7a4adc4f908d9a86b1b87
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Faithful distillation of meeting transcripts and notes into canonical `meeting` artifacts: preserve structured source summaries and raw context under `assets/` (sanitizing sensitive spans), pass heading/action-item coverage checks, resolve owners against `members.yml`, create/link tasks without duplicating or inventing deadlines, and notify assigned owners."
+propositions:
+  - id: prop_preserve_source_structure_and_raw_context
+    kind: rule
+    statement: Preserve structured source `Summary`/`요약`, `Action Items`, and `###` headings rather than flattening them, and persist the full/sanitized transcript or extracted body under `content/meetings/YYYY/MM/assets/<meeting-id>/`.
+    when: Distilling meeting transcripts, Gemini/Drive notes, or pasted meeting text into a `meeting` artifact.
+    must_not: Re-summarize an authored summary into generic bullets, drop named examples/disagreements, convert proposals into approved decisions, or rely solely on a source URL.
+    verify: Run the Coverage Check comparing source headings, action items, and decision-grade claims against the artifact.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_meeting_action_to_task_coverage
+    kind: rule
+    statement: Extract every agreed action item, resolve owners against `content/vocab/members.yml`, create or link tasks via `./hey new` (searching first to avoid duplicates), link bidirectionally via `relations`, and notify each newly assigned owner via `./hey inbox send`.
+    when: Registering or re-syncing a meeting.
+    must_not: Mark tasks `doing`/`done` on registration, invent deadlines/priorities, default unresolved owners to `@lead`, or report completion when any action item lacks a disposition.
+    verify: Confirm every in-scope source action maps to a task ID, existing-task match, or explicit disposition (`담당 확인 필요`, proposal-only, out-of-scope).
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_time_unknown_handling
+    kind: rule
+    statement: "When a meeting date is known but exact time is unknown, set `start_at` and `end_at` to a validation-safe placeholder on that date and add `x_time_unknown: true`."
+    when: Creating a `meeting` artifact without exact meeting timestamps.
+    must_not: Omit required timestamp fields or fabricate certainty about the time.
+    verify: Run `./hey validate`.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Receive meeting transcript or source notes
+    - id: extract_and_archive
+      kind: action
+      title: Read full source, archive sanitized raw asset, and extract outline
+    - id: create_meeting_artifact
+      kind: action
+      title: Create meeting artifact preserving source summary and discussion flow
+    - id: resolve_and_link_actions
+      kind: action
+      title: Resolve owners, create/link tasks, and send owner inbox notices
+    - id: coverage_and_validate
+      kind: check
+      title: Run heading/action coverage check, ./hey validate, and ./hey meeting notify
+    - id: end
+      kind: end
+      title: Meeting distilled and action items tracked
+  edges:
+    - src: start
+      rel: leads_to
+      dst: extract_and_archive
+      guidance: Read the full source text, save verbatim/sanitized transcript under `assets/<meeting-id>/`, and extract headings, summary, decisions, open questions, and action items.
+    - src: extract_and_archive
+      rel: leads_to
+      dst: create_meeting_artifact
+      guidance: Run `./hey new --type meeting`, preserve source summary structure (`## Source Summary`/`## Core Thesis`), and add `## Summary`, `## Topics Discussed`, `## Decisions`, `## Open Questions`, and `## Action Items`.
+    - src: create_meeting_artifact
+      rel: leads_to
+      dst: resolve_and_link_actions
+      guidance: Resolve owners in `members.yml`, search existing tasks, create/link new tasks (`ready` for agreed, `plan` for proposals), route ambiguous owners to `담당 확인 필요`, and send `./hey inbox send`.
+    - src: resolve_and_link_actions
+      rel: leads_to
+      dst: coverage_and_validate
+      guidance: Verify every source heading and action item is accounted for, run `./hey validate`, and run `./hey meeting notify <meeting-id>`.
+    - src: coverage_and_validate
+      rel: leads_to
+      dst: end
+      guidance: Confirm zero missing action dispositions or validation errors.

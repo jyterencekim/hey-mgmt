@@ -1,0 +1,17 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_rename-more-to-whatnext
+source_path: content/decisions/decision_rename-more-to-whatnext.md
+source_sha256: sha256:dc3abb2fe78cc7fa01851aa13793761af7b6fb054cfda510db08813a6a7a5df5
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Renames the /more slash command to /whatnext with no backward-compatibility shim, preserving the behavior of claiming and executing the top-priority task.
+propositions:
+  - id: use-whatnext-command-name
+    kind: rule
+    statement: The command for claiming and starting the highest-priority task MUST be named /whatnext, with /more removed and no compatibility shim kept.
+    when: Referencing or invoking the next-task claim command
+    must_not: Reference or reintroduce /more as an alias or shim.
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

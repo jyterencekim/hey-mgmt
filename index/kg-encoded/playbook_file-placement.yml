@@ -1,0 +1,88 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_file-placement
+source_path: content/playbooks/playbook_file-placement.md
+source_sha256: sha256:eb071b754b5ea86fb1a1b297d3820cd1c9e5f7994b4afd4d94dc3c5256c4895e
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Canonical routing policy for file placement: classify information as personal or shared, route shared items to tasks, decisions, notes, or playbooks under content/, route personal drafts/intake/logs to workspace/{name}/, keep derived state out of hand-editing, and follow Codex Space Mirror and promotion rules."
+propositions:
+  - id: prop_policy_then_explore
+    kind: rule
+    statement: Consult the placement routing policy first to determine the artifact class, then explore the repo dynamically via `./hey search` or `./hey context compile` for precedent and relations.
+    when: Deciding where to write new information or creating a new artifact.
+    must_not: Create a new top-level knowledge directory or hand-maintain giant directory indexes.
+    verify: Confirm target path matches the Routing Table and links existing artifacts via `relations`.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_canonical_vs_derived_paths
+    kind: invariant
+    statement: Shared evergreen knowledge belongs in `content/`, personal drafts/intake/logs belong in `workspace/{name}/`, repo-operating docs belong in `docs/`, and derived state in `index/`, `.hey/`, and `.runtime/` MUST NOT be hand-edited.
+    when: Writing, moving, or promoting any file in the repository.
+    must_not: Store shared evergreen knowledge only in a member workspace, use `docs/` as a second canonical artifact graph, or hand-edit `index/`, `.hey/`, or `.runtime/`.
+    verify: Run `./hey validate` and check `git diff` paths.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_space_mirror_and_hooks
+    kind: rule
+    statement: Follow Codex Space Mirror after changing eligible shared content (reporting source and mirror completion separately), and update `playbook_file-placement` in the same change if routing rules change.
+    when: Creating, updating, renaming, archiving, or removing eligible shared content, or altering routing behavior.
+    must_not: Leave routing rule changes undocumented or conflate source completion with mirror completion.
+    verify: Verify Space Mirror receipt if publication is unavailable and check `playbook_file-placement` for rule parity.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Classify new information for placement
+    - id: check_personal_or_shared
+      kind: branch
+      title: Determine whether information is personal or shared
+    - id: route_personal
+      kind: action
+      title: Place in workspace/{name}/ (draft, inbox/, or logs/)
+    - id: route_shared
+      kind: action
+      title: Route shared artifact to content/{tasks,decisions,notes,playbooks}/ or docs/
+    - id: search_and_link
+      kind: action
+      title: Search repo for precedent, vocab IDs, and link via relations
+    - id: space_mirror_and_hook
+      kind: check
+      title: Apply Space Mirror and check if placement policy changed
+    - id: end
+      kind: end
+      title: Artifact placed and linked canonically
+  edges:
+    - src: start
+      rel: leads_to
+      dst: check_personal_or_shared
+      guidance: Ask whether the information is personal or shared; if a routing rule is changing, include `playbook_file-placement` in the write set.
+    - src: check_personal_or_shared
+      rel: triggers
+      dst: route_personal
+      guidance: If personal, route to `workspace/{name}/` (drafts), `workspace/{name}/inbox/` (raw intake), or `workspace/{name}/logs/` (daily continuity); promote to `content/` once team-relevant.
+    - src: check_personal_or_shared
+      rel: triggers
+      dst: route_shared
+      guidance: If shared, route actionable work to `content/tasks/YYYY/MM/`, rationale to `content/decisions/`, specs/findings to `content/notes/`, and reusable procedures to `content/playbooks/`.
+    - src: route_personal
+      rel: leads_to
+      dst: search_and_link
+      guidance: Check `./hey search` or `./hey context compile` for existing work before writing.
+    - src: route_shared
+      rel: leads_to
+      dst: search_and_link
+      guidance: Run `./hey search` and check `content/vocab/` so new artifacts link via `relations` instead of duplicating content.
+    - src: search_and_link
+      rel: leads_to
+      dst: space_mirror_and_hook
+      guidance: Follow Codex Space Mirror for eligible shared content and verify whether any routing rule changed (requiring an update to this playbook).
+    - src: space_mirror_and_hook
+      rel: leads_to
+      dst: end
+      guidance: Report source completion and mirror completion separately.

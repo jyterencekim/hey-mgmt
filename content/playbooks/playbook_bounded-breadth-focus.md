@@ -3,8 +3,8 @@ id: playbook_bounded-breadth-focus
 type: playbook
 title: "Bounded-Breadth Focus, Non-Destructive Fold, and Where-Am-I"
 created_at: 2026-11-26
-updated_at: 2026-11-27
-playbook_version: "1.1.0"
+updated_at: '2026-12-08'
+playbook_version: "1.4.0"
 owner: team
 area: Team
 status: active
@@ -78,3 +78,6 @@ Precedence: `--breadth <k>` → `HEY_FOCUS_BREADTH` → `focus_breadth_<plane>` 
 1. **Non-Destructive**: Folding MUST NOT alter `status`, `priority`, `due_date`, or markdown bodies.
 2. **Pin-Until-Released & Outer-Frame Visibility**: Active slots stay pinned until completed, parked, or swapped. Urgent items in the `Folded Shelf` (including outer frames at `depth >= 1`) surface as `preemption_alerts` rather than silently overwriting active slots.
 3. **Dual Coordinates & Resumption Cues**: Always inspect both `MAP` (canonical `Goal → Initiative → Area → Task` lineage) and `PATH` (cycle-free DFS `spine` + `aligned | detour` status + `parallel_slots`) before switching branches, and leave a short `--hint` when parking or ascending from deep work.
+4. **Async Batch Verification & Deep/Low-Load Pairing:**
+   - Avoid live-watching multiple background agents simultaneously (which causes attention residue). Let agent outputs queue in `inbox`/`loop` for batched review, interrupting in real time only for `preemption_alerts` (incidents, irreversible approvals, imminent hard deadlines).
+   - As personal know-how (never mandated), treat `B=2` as `1 Active Deep + 1 Async/Low-load` interleaving rather than two concurrent deep-focus streams.

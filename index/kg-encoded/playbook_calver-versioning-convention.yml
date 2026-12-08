@@ -1,0 +1,88 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_calver-versioning-convention
+source_path: content/playbooks/playbook_calver-versioning-convention.md
+source_sha256: sha256:ad1a0c786fc471c90c95cfec556bd2062f680b94f7361bface7fa419d68438a6
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Calendar Versioning (`YYYY.MM.seq`) convention for deployable product repos (frontend, backend, and contract with `-{chain}` suffix), while leaving Docker/Argo CD commit SHA references and historical semver tags untouched.
+propositions:
+  - id: prop_calver_format
+    kind: rule
+    statement: Deployable product repos use Calendar Versioning `YYYY.MM.seq` where `MM` has no leading zero and `seq` starts at 1 within each month.
+    when: Tagging a production release or updating `package.json` version in deployable product repos.
+    must_not: Use leading zeros in `MM` or apply CalVer to `hey-mgmt` artifacts or local runtime state.
+    verify: Check tag matches `^[0-9]{4}\.[1-9][0-9]?\.[1-9][0-9]*(-[a-z0-9-]+)?$`.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_contract_chain_suffix
+    kind: rule
+    statement: Contract repo releases MUST append `-{chain}` (`YYYY.MM.seq-{chain}`) on each per-chain production deployment or upgrade.
+    when: Tagging a production deployment in the contract repository.
+    must_not: Omit the chain suffix on contract release tags.
+    verify: Confirm git tag includes `-{chain}` for the target chain.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_preserve_sha_and_old_tags
+    kind: invariant
+    statement: Docker image tags and Argo CD Helm values continue using commit SHAs, and historical semver tags in git history MUST NOT be deleted.
+    when: Applying CalVer tags during production releases.
+    must_not: Replace commit SHA image/Helm references with CalVer or delete old semver tags.
+    verify: Inspect CI/CD Helm values for commit SHAs and verify old tags remain.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Prepare production release tag
+    - id: check_scope
+      kind: check
+      title: Confirm target is a deployable product repo
+    - id: compute_calver
+      kind: action
+      title: Determine YYYY.MM.seq from current month and existing tags
+    - id: apply_repo_tag
+      kind: branch
+      title: Apply repo-specific tag and package.json rules
+    - id: tag_app_or_service
+      kind: action
+      title: Set package.json and tag YYYY.MM.seq on main
+    - id: tag_contract
+      kind: action
+      title: Tag YYYY.MM.seq-{chain} per deployed chain
+    - id: end
+      kind: end
+      title: Release tagged with commit SHA infra unchanged
+  edges:
+    - src: start
+      rel: leads_to
+      dst: check_scope
+      guidance: Verify the repo is a deployable product repo (`app-frontend`, `core-service`, or `private-hey-mgmt-contract`), not `hey-mgmt`.
+    - src: check_scope
+      rel: leads_to
+      dst: compute_calver
+      guidance: Compute `YYYY.MM.seq` with full 4-digit year, unpadded month `MM`, and 1-based monthly sequence `seq`.
+    - src: compute_calver
+      rel: leads_to
+      dst: apply_repo_tag
+      guidance: Select tagging rules based on whether the target is app/service or contract.
+    - src: apply_repo_tag
+      rel: triggers
+      dst: tag_app_or_service
+      guidance: For frontend/backend, set `package.json` to `YYYY.MM.seq` and tag on production deploy to `main` (Docker/Argo keep commit SHAs).
+    - src: apply_repo_tag
+      rel: triggers
+      dst: tag_contract
+      guidance: For contract repos, tag `YYYY.MM.seq-{chain}` per chain deployment (one commit may carry multiple chain tags).
+    - src: tag_app_or_service
+      rel: converges_to
+      dst: end
+      guidance: Push tags without deleting historical semver tags.
+    - src: tag_contract
+      rel: converges_to
+      dst: end
+      guidance: Push chain-suffixed tags without deleting historical semver tags.

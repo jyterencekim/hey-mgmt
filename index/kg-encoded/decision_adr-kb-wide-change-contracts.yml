@@ -1,0 +1,35 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-kb-wide-change-contracts
+source_path: content/decisions/decision_adr-kb-wide-change-contracts.md
+source_sha256: sha256:70de4aa2d0b9edc38ae1c1273fcbbaa005e7437652ce3dbd8e86ce80dd0eb9ad
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Expands the ./hey deps check pool KB-wide to any active content artifact with ChangeImpact tag and x_change_contract frontmatter, promotes qmd to primary semantic recall with a loud stderr fallback notice, and keeps structured obligations deterministic.
+propositions:
+  - id: kb_wide_change_contract_pool
+    kind: invariant
+    statement: Any non-workspace content artifact (note, decision, playbook, task) with the ChangeImpact tag and x_change_contract frontmatter joins the ./hey deps check pool, while terminal-status artifacts (done, archived, cancelled) drop out.
+    when: Authoring or evaluating change-impact contracts across the knowledge base
+    must_not: Duplicate obligation knowledge into standalone dependency notes when an existing active artifact can carry x_change_contract, or keep terminal artifacts in the active check pool
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: qmd_primary_recall_with_loud_fallback
+    kind: rule
+    statement: deps check uses qmd semantic recall when available (and optional triggers.terms[]/intents[]), degrading to structured + lexical matching when qmd is absent while emitting a loud stderr notice that recall is degraded.
+    when: Running ./hey deps check before cross-component, schema, manifest, config, or deploy changes
+    must_not: Require hand-enumerated triggers.terms[] in new contracts or silently degrade without warning when qmd is unavailable
+    verify: ./hey deps check "schema change"
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: deterministic_obligation_and_mission_layer
+    kind: invariant
+    statement: Obligation severity (required, recommended, watch), verification checks, Non-Trigger Records, and hey mission compile remain deterministic and code-evaluated (mission compile stays structured + lexical so mission packs never vary by local qmd state).
+    when: Evaluating matched contracts in deps check or compiling mission packs
+    must_not: Replace deterministic obligation evaluation with unverified top-k LLM inference or make mission compile depend on local qmd state
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

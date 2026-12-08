@@ -1,0 +1,77 @@
+schema: kg-encoded/v1
+source_id: mgmt:playbook_launch-management-frontend
+source_path: content/playbooks/playbook_launch-management-frontend.md
+source_sha256: sha256:33265898708c9952c55cc2b37f1d38cbcc466369808682656d5a088311ad4cc3
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Runbook for launching the local management frontend (`apps/board` on port 4321 and `apps/api` on 127.0.0.1:4317): always install dependencies in root, apps/board, and apps/api, rebuild the index, optionally install ttyd/tmux for the right-pane terminal, and note SSR localStorage guards and git-committing action buttons."
+propositions:
+  - id: prop_install_all_three_workspaces
+    kind: rule
+    statement: Always run `pnpm install` at the repo root, `apps/board`, and `apps/api` on fresh checkouts or lockfile pulls; never skip based on `test -d node_modules`.
+    when: Setting up or updating the local management frontend environment.
+    must_not: Guard `pnpm install` behind `test -d node_modules`.
+    verify: Run `pnpm install`, `pnpm --dir apps/board install`, and `pnpm --dir apps/api install`.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_ssr_localstorage_guard
+    kind: invariant
+    statement: SSR islands must check both `window` and callable `localStorage.getItem` (e.g., `hasLocalStorage()`), because Node 25+ defines a partial global `localStorage`.
+    when: Reading `localStorage` in `apps/board` island components.
+    must_not: Rely solely on `typeof localStorage === "undefined"`.
+    verify: Confirm island reads use the `hasLocalStorage()` pattern from `RightPane.tsx`.
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: prop_board_actions_commit_to_git
+    kind: claim
+    statement: Inbox and task action buttons in `apps/board` POST to `/api/<action>`, which proxies into `./hey` and queues real git commits and pushes on `main`.
+    when: Clicking action buttons such as defer or done in the local board UI.
+    must_not: Assume UI button clicks are local-only mock state.
+    verify: Inspect `git log` after board actions.
+    severity: info
+    governs:
+      - vocab:repo:hey-mgmt
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Prepare management frontend launch
+    - id: install_deps
+      kind: action
+      title: Install pnpm dependencies in root, apps/board, and apps/api
+    - id: build_index
+      kind: action
+      title: Build manifest index via ./hey index build
+    - id: check_terminal_tools
+      kind: check
+      title: Optionally verify ttyd and tmux for right-pane terminal
+    - id: start_dev
+      kind: action
+      title: Run pnpm dev and open http://localhost:4321
+    - id: end
+      kind: end
+      title: Management board and API running
+  edges:
+    - src: start
+      rel: leads_to
+      dst: install_deps
+      guidance: Run `pnpm install` at root, `pnpm --dir apps/board install`, and `pnpm --dir apps/api install` unconditionally.
+    - src: install_deps
+      rel: leads_to
+      dst: build_index
+      guidance: Run `./hey index build` to generate `index/manifest.jsonl`.
+    - src: build_index
+      rel: leads_to
+      dst: check_terminal_tools
+      guidance: Check `which ttyd tmux` (install via `brew install ttyd tmux` if needed so the right-pane terminal does not 500).
+    - src: check_terminal_tools
+      rel: leads_to
+      dst: start_dev
+      guidance: Run `pnpm dev` to boot `apps/board` (4321) and `apps/api` (4317) concurrently.
+    - src: start_dev
+      rel: leads_to
+      dst: end
+      guidance: Verify `[hey-mgmt-api] listening on http://127.0.0.1:4317` and open `http://localhost:4321`.

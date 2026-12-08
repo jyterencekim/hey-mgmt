@@ -1,0 +1,61 @@
+schema: kg-encoded/v1
+source_id: skill:long-run-discipline
+source_path: skills/long-run-discipline/SKILL.md
+source_sha256: sha256:8d7552bdc021e03b14c25ad79504486dbc9bf380b695d4715a651515d0ac2772
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: "Discipline for long-running jobs and subagent delegation: preflight cheap checks, rehearse end-to-end on real-shaped slices, checkpoint units, size limits 2x from measurements, and verify subagents via git/history."
+propositions:
+  - id: preflight_and_rehearsal
+    kind: invariant
+    statement: Run cheap preflight checks in order and rehearse end-to-end through the final stage on a real-shaped sandbox slice before any long or paid/rate-limited run.
+    severity: required
+    governs:
+      - skill:long-run-discipline
+  - id: checkpoint_and_headroom
+    kind: rule
+    statement: Checkpoint the smallest repeatable unit with settings embedded inside outputs, and size every limit from a measured value with at least 2x headroom.
+    severity: required
+    governs:
+      - skill:long-run-discipline
+  - id: foreground_subagent_verification
+    kind: rule
+    statement: Subagents run verification in the foreground and never end a turn waiting on background jobs; parents verify progress via transcript history and git status/log rather than wait.
+    severity: required
+    governs:
+      - skill:long-run-discipline
+procedure:
+  cycle_policy: acyclic
+  nodes:
+    - id: start
+      kind: start
+      title: Prepare long job (>15m/paid) or subagent delegation
+    - id: preflight
+      kind: check
+      title: Run cheap preflight checks (schema, write/read path, layout, resources, config)
+    - id: rehearse
+      kind: action
+      title: Rehearse end-to-end on real-shaped sandbox slice and measure limits
+    - id: execute_checkpointed
+      kind: action
+      title: Run with per-unit checkpoints (or foreground subagent chunks) and 2x limits
+    - id: end
+      kind: end
+      title: Close out with measured numbers, exit codes, and git/output verification
+  edges:
+    - src: start
+      rel: leads_to
+      dst: preflight
+      guidance: Read references/long-jobs.md or references/delegation.md; stop at first preflight failure and fix all failures of that kind.
+    - src: preflight
+      rel: leads_to
+      dst: rehearse
+      guidance: Shrink volume, not variety; verify downstream consumer loads the rehearsal output before scaling.
+    - src: rehearse
+      rel: leads_to
+      dst: execute_checkpointed
+      guidance: Commit producer scripts, kill stragglers, embed varying settings in outputs, and keep subagent messages self-contained (newest wins).
+    - src: execute_checkpointed
+      rel: leads_to
+      dst: end
+      guidance: Report exact commands, commit, exit codes, skipped checks, and measured numbers; never treat rehearsal as final acceptance.

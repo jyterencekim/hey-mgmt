@@ -1,0 +1,17 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-replace-p0-p3-priority-wit
+source_path: content/decisions/decision_adr-replace-p0-p3-priority-wit.md
+source_sha256: sha256:c3f8f4046ff8f3dd47d2d95a2fd98a1046544f11db9fdeb8d45547b9505b0f5d
+encoded_by: member:lead
+encoded_at: 2026-12-08
+summary: Replaces opaque p0-p3 numeric priority labels with four Eisenhower-matrix quadrants (do, plan, routine, drop) so every task priority carries explicit urgency and importance intent.
+propositions:
+  - id: eisenhower_priority_quadrants
+    kind: invariant
+    statement: "Task priority MUST use the four Eisenhower-matrix labels: do (important + urgent), plan (important + not urgent), routine (not important + urgent), or drop (not important + not urgent), replacing legacy p0-p3 values."
+    when: Creating, updating, querying, or validating task priorities
+    must_not: Use legacy numeric p0, p1, p2, or p3 priority labels on tasks
+    verify: ./hey validate
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
