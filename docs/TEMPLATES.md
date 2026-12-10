@@ -263,16 +263,103 @@ sources: []
 
 ---
 
+## initiative
+
+```yaml
+---
+id: initiative_<slug>
+type: initiative
+title: "<strategic effort title>"
+created_at: YYYY-MM-DD
+updated_at: YYYY-MM-DD
+status: active               # plan | active | done | archived | cancelled
+owner: <member-name>
+area: <area-name>
+x_initiative_kind: ops       # product | business | marketing | ops
+definition_of_done:
+  - "<completion criterion 1>"
+relations:
+  - type: contributes_to
+    target: goal_<target-goal>
+tags: []
+sources: []
+---
+
+## Context
+<!-- Why this initiative exists and what outcome it serves. -->
+```
+
+## goal
+
+> **Human-authored only.** Agents may draft proposals in `workspace/`, never commit directly to `content/goals/`.
+
+`goal` supports qualitative, quantitative, and mixed `definition_of_done[]` criteria. Plain string items are normalized as qualitative shorthand; structured items use `kind: qualitative | quantitative`.
+
+- **Live `meter` vs manual `current`:** When a quantitative criterion binds a live `meter` key (resolved at render time via `/api/goals/metrics/meter/:meterKey`), **never** commit `current` in markdown (`./hey validate` rejects it). Only manual/low-frequency metrics without a `meter` may commit `current`.
+- **Verification provenance:** Setting `status: met` or `waived` without `verified_by`, `verified_at`, and `evidence` emits a validation warning.
+
+```yaml
+---
+id: goal_<slug>
+type: goal
+title: "<outcome noun phrase>"
+created_at: YYYY-MM-DD
+updated_at: YYYY-MM-DD
+status: active               # active | hit | missed | archived
+owner: <member-name>
+area: <area-name>
+target_date: YYYY-MM-DD      # optional; omit for ongoing goals
+target: "<optional headline summary>"
+metric: "<optional headline metric>"
+definition_of_done:
+  - "Plain string qualitative shorthand (normalized to kind: qualitative, status: open)"
+  - id: risk-limits
+    kind: qualitative
+    criterion: "Every live position has a configured limit and alert."
+    verification: "Quarterly owner sign-off"
+    status: met              # open | in_progress | met | missed | waived
+    verified_by: <member-name>
+    verified_at: YYYY-MM-DD
+    evidence:
+      - note_<evidence-id>
+  - id: net-apy
+    kind: quantitative
+    criterion: "Net hedged APY >= 3%"
+    metric: "Net hedged APY"
+    operator: ">="           # >= | <= | > | < | == | between | trend_up | trend_down
+    target: 3                # number, [min, max] for between, null for TBD, omit for trend_*
+    unit: "%"
+    window: "30d rolling"
+    meter: monitoring.live_apy
+  - id: partner-deals
+    kind: quantitative
+    criterion: "2+ distribution partners signed"
+    metric: "Signed partners"
+    operator: ">="
+    target: 2
+    unit: count
+    current: 1               # allowed only when meter is unset
+    status: in_progress
+tags: []
+sources: []
+---
+
+## Outcome
+<!-- Rationale, scope, and how contributing initiatives move this goal. -->
+```
+
+---
+
 ## Field Reference
 
 | Field | Required | Notes |
 |-------|----------|-------|
 | `id` | Yes | Auto-generated: `{type}_{slug}`, max 30-char slug |
-| `type` | Yes | `task`, `decision`, `meeting`, `playbook`, `note` |
+| `type` | Yes | `task`, `decision`, `meeting`, `playbook`, `note`, `initiative`, `goal` |
 | `title` | Recommended | Short, descriptive; not enforced by validator but expected |
 | `created_at` | Yes | ISO 8601 date |
 | `updated_at` | Yes | ISO 8601 date |
-| `status` | Recommended | Task: `ready`, `doing`, `blocked`, `done`, `archived`, `plan`, `cancelled`. Non-task (note/playbook/decision/meeting/initiative): `active`, `archived`, `done`, `cancelled`. See `decision_adr-task-status-ready-doing`. |
+| `status` | Recommended | Task: `ready`, `doing`, `blocked`, `done`, `archived`, `plan`, `cancelled`. Goal: `active`, `hit`, `missed`, `archived`. Other non-task (note/playbook/decision/meeting/initiative): `active`, `archived`, `done`, `cancelled`. See `decision_adr-task-status-ready-doing`. |
 | `owner` | Recommended | Must match `content/vocab/members.yml` |
 | `project` | Optional | Must match `content/vocab/projects.yml` |
 | `due_date` | Optional | ISO 8601 date (tasks only) |

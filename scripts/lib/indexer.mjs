@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, statSy
 import { resolve, dirname, join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { validateArtifacts } from './validate.mjs';
+import { flattenGoalOutcomeText, normalizeGoalOutcome } from './goal-dod.mjs';
 import { loadRepositoryArtifacts } from './repository-artifacts.mjs';
 import {
   buildDependencyRecord,
@@ -235,9 +236,10 @@ function buildManifestEntries(root, artifacts) {
         baseline_tasks: Array.isArray(fm.x_baseline_tasks) ? fm.x_baseline_tasks.map(String) : [],
         component: asStringOrNull(fm.x_component),
         start_date: normalizeDueDate(fm.x_start_date),
-        target_date: normalizeDueDate(fm.x_target_date),
+        target_date: normalizeDueDate(artifact.type === 'goal' ? fm.target_date : fm.x_target_date),
         slip_count: fm.x_slip_count ?? null,
         evergreen: fm.x_evergreen === true,
+        ...(artifact.type === 'goal' ? { goal_outcome: normalizeGoalOutcome(fm) } : {}),
         tags: Array.isArray(fm.tags) ? fm.tags : [],
         entities,
         relations_out: artifact.relationsOut,
@@ -346,6 +348,7 @@ export function buildIndexes(repoRoot) {
       entry.relations_out.map((relation) => relation.target).join(' '),
       (entry.sources ?? []).map((s) => `${s.kind}:${s.ref}`).join(' '),
       dependencyById.has(entry.id) ? flattenDependencyText(dependencyById.get(entry.id)) : '',
+      entry.goal_outcome ? flattenGoalOutcomeText(entry.goal_outcome) : '',
       artifactById.get(entry.id)?.body ?? ''
     ]
       .filter(Boolean)

@@ -1,3 +1,5 @@
+import { validateGoalDodSchema } from './goal-dod.mjs';
+
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}T/;
 const ITERATION_RE = /^\d{4}-W\d{2}$/;
@@ -162,8 +164,18 @@ export function validateFrontmatterSchema(artifact, issues) {
     pushIssue(issues, artifact, 'tags must be an array of non-empty strings');
   }
 
-  if ('definition_of_done' in fm && fm.definition_of_done !== null && fm.definition_of_done !== undefined && !isStringArray(fm.definition_of_done)) {
+  if (
+    artifact.type !== 'goal' &&
+    'definition_of_done' in fm &&
+    fm.definition_of_done !== null &&
+    fm.definition_of_done !== undefined &&
+    !isStringArray(fm.definition_of_done)
+  ) {
     pushIssue(issues, artifact, 'definition_of_done must be an array of non-empty strings');
+  }
+
+  if (artifact.type === 'goal') {
+    validateGoalDodSchema(artifact, issues);
   }
 
   if ('owners' in fm && fm.owners !== null && fm.owners !== undefined && !isStringArray(fm.owners)) {

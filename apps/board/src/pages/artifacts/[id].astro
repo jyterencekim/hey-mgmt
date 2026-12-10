@@ -1,25 +1,54 @@
 ---
 import Layout from "@/layouts/main.astro"
 import MarkdownBody from "@/components/MarkdownBody.astro"
-import { loadAll, readArtifactMarkdown } from "@/lib/manifest"
+import DeliveryProgress from "@/components/DeliveryProgress.astro"
+import GoalOutcome from "@/components/GoalOutcome.astro"
+import { loadAll, readArtifactMarkdown, roadmapData } from "@/lib/manifest"
+import { goalDeliveryProgress, initiativeDeliveryProgress } from "@/lib/progress"
 import { toArtifactHref, toVsCodeHref } from "@/lib/repo"
 import { buildDocsTree, childPages, docLocation, parentPages } from "@/lib/docs-tree"
-import type { ManifestEntry } from "@/lib/types"
+import type { ManifestEntry, GoalDetail } from "@/lib/types"
+import type { DeliveryProgress as DeliveryProgressData } from "@/lib/progress"
 
 export async function getStaticPaths() {
+  const roadmap = roadmapData()
+  const goalMap = new Map(roadmap.goals.map((rollup) => [rollup.goal.id, rollup]))
+  const initiativeMap = new Map(
+    [...roadmap.goals.flatMap((goal) => goal.initiatives), ...roadmap.noGoal].map(
+      (rollup) => [rollup.initiative.id, rollup]
+    )
+  )
   return loadAll()
     .filter((artifact) => artifact.type !== "task")
-    .map((artifact) => ({
-      params: { id: artifact.id },
-      props: { artifact },
-    }))
+    .map((artifact) => {
+      const goal = goalMap.get(artifact.id)
+      const initiative = initiativeMap.get(artifact.id)
+      return {
+        params: { id: artifact.id },
+        props: {
+          artifact,
+          progress: goal ? goalDeliveryProgress(goal) : initiative ? initiativeDeliveryProgress(initiative) : null,
+          goalDetail: goal?.detail ?? null,
+          contributing: goal?.initiatives.map((item) => ({
+            id: item.initiative.id,
+            title: item.initiative.title,
+            progress: initiativeDeliveryProgress(item),
+          })) ?? [],
+          linkedTasks: initiative?.tasks.map((task) => ({ id: task.id, title: task.title, status: task.status })) ?? [],
+        },
+      }
+    })
 }
 
 interface Props {
   artifact: ManifestEntry
+  progress: DeliveryProgressData | null
+  goalDetail: GoalDetail | null
+  contributing: { id: string; title: string; progress: DeliveryProgressData }[]
+  linkedTasks: { id: string; title: string; status: string | null }[]
 }
 
-const { artifact } = Astro.props
+const { artifact, progress, goalDetail, contributing, linkedTasks } = Astro.props
 const markdown = readArtifactMarkdown(artifact.path)
 const body = markdown.body.trim()
 
@@ -116,6 +145,42 @@ function display(value: string | null): string {
     </h1>
     <p class="mt-2 font-mono text-xs text-muted-foreground">{artifact.id}</p>
   </header>
+
+  {progress && (
+    <section class="mb-8 rounded-lg border border-border bg-card p-4" aria-label="Progress">
+      <h2 class="mb-3 text-sm font-semibold text-foreground">Progress</h2>
+      <div class="grid gap-5 md:grid-cols-2">
+        <DeliveryProgress progress={progress} />
+        {goalDetail && <GoalOutcome goalId={artifact.id} goalStatus={artifact.status} detail={goalDetail} />}
+      </div>
+      {contributing.length > 0 && (
+        <div class="mt-5 border-t border-border pt-4">
+          <h3 class="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Contributing initiatives</h3>
+          <ul class="space-y-3">
+            {contributing.map((item) => (
+              <li class="flex items-center justify-between gap-4">
+                <a href={toArtifactHref(item.id)} class="text-sm font-medium text-foreground hover:underline">{item.title}</a>
+                <DeliveryProgress progress={item.progress} compact />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {linkedTasks.length > 0 && (
+        <div class="mt-5 border-t border-border pt-4">
+          <h3 class="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Linked tasks</h3>
+          <ul class="space-y-1.5">
+            {linkedTasks.map((task) => (
+              <li class="flex items-baseline justify-between gap-3 text-sm">
+                <a href={toArtifactHref(task.id)} class="text-foreground hover:underline">{task.title}</a>
+                <span class="shrink-0 text-xs text-muted-foreground">{task.status ?? "—"}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  )}
 
   {
     parents.length > 0 && (

@@ -6,6 +6,7 @@ import { Hono } from "hono"
 import { streamSSE } from "hono/streaming"
 import { HOST, PORT, loadDotenv, repoRoot } from "./env.js"
 import { fetchRecentEvents } from "./pulse.js"
+import { goalMetricRoutes } from "./goals/metrics.js"
 import { handleRepoAction } from "./repo/handler.js"
 import { searchItems } from "./search.js"
 import {
@@ -18,6 +19,8 @@ import { listSessions } from "./terminal/manager.js"
 loadDotenv()
 
 const app = new Hono()
+
+app.route("/api/goals/metrics", goalMetricRoutes())
 
 app.get("/health", (c) =>
   c.json({

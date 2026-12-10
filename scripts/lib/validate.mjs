@@ -1,4 +1,5 @@
 import { validateFrontmatterSchema } from './frontmatter-schema.mjs';
+import { validateGoalDodSemantics } from './goal-dod.mjs';
 import { validateReposVocab } from './repos.mjs';
 import { validateMembersAliasesConfig, validateMembersFocusConfig } from './members.mjs';
 import {
@@ -443,6 +444,12 @@ export function validateArtifacts(artifacts, policy = {}, vocab = {}) {
   }
 
   for (const artifact of artifacts) {
+    if (artifact.type === 'goal') {
+      validateGoalDodSemantics(artifact, issues, {
+        vocabMembers: vocab.members ?? { members: [] },
+        idSet,
+      });
+    }
     for (const relation of artifact.relationsOut) {
       if (!idToArtifact.has(relation.target)) {
         issues.push({

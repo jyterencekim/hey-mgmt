@@ -29,23 +29,66 @@ export type ManifestEntry = {
   component?: string | null
   start_date?: string | null
   target_date?: string | null
+  goal_outcome?: GoalDetail
 }
 
 export type Task = ManifestEntry & { type: "task" }
 export type Initiative = ManifestEntry & { type: "initiative" }
 export type Goal = ManifestEntry & { type: "goal" }
 
+export type GoalDodStatus = "open" | "in_progress" | "met" | "missed" | "waived"
+export type GoalDodOperator =
+  | ">="
+  | "<="
+  | ">"
+  | "<"
+  | "=="
+  | "between"
+  | "trend_up"
+  | "trend_down"
+
+export type GoalQualitativeDod = {
+  id: string | null
+  kind: "qualitative"
+  criterion: string
+  status: GoalDodStatus
+  verification: string | null
+  verified_by: string | null
+  verified_at: string | null
+  evidence: string[]
+}
+
+export type GoalQuantitativeDod = {
+  id: string | null
+  kind: "quantitative"
+  criterion: string
+  metric: string
+  operator: GoalDodOperator
+  target: number | [number, number] | null
+  unit: string | null
+  window: string | null
+  meter: string | null
+  current: number | null
+  status: GoalDodStatus | null
+  verification: string | null
+  verified_by: string | null
+  verified_at: string | null
+  evidence: string[]
+}
+
+export type GoalDodItem = GoalQualitativeDod | GoalQuantitativeDod
+
 /**
- * Goal-specific frontmatter fields (target, metric, current, target_date).
- * These live in the artifact markdown frontmatter and are NOT serialized into
- * manifest.jsonl by the indexer (which emits a fixed field set). goalRollups()
- * reads them from disk and attaches them here so pages can render them.
+ * Goal-specific frontmatter fields and normalized outcome criteria.
+ * Populated by the indexer in manifest.jsonl (`goal_outcome`), with a
+ * markdown frontmatter fallback in manifest.ts for older manifests.
  */
 export type GoalDetail = {
   target: string | null
   metric: string | null
   current: string | null
   target_date: string | null
+  definition_of_done: GoalDodItem[]
 }
 
 /**

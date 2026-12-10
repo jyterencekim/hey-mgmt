@@ -1,0 +1,38 @@
+---
+import type { DeliveryProgress as DeliveryProgressData } from "@/lib/progress"
+
+interface Props {
+  progress: DeliveryProgressData
+  compact?: boolean
+}
+
+const { progress, compact = false } = Astro.props
+---
+
+<div class={compact ? "min-w-32" : "max-w-lg"} aria-label="Task delivery progress">
+  <div class="flex items-center justify-between gap-3 text-xs">
+    <span class="font-medium text-foreground">Execution</span>
+    <span class="tabular-nums text-muted-foreground">
+      {progress.total === 0 ? "No linked tasks" : `${progress.done}/${progress.total} done · ${progress.percent}%`}
+    </span>
+  </div>
+  {progress.total > 0 && (
+    <div
+      class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"
+      role="progressbar"
+      aria-valuenow={progress.percent}
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-label="Completed linked tasks"
+    >
+      <div class="h-full rounded-full bg-sky-600" style={`width: ${progress.percent}%`}></div>
+    </div>
+  )}
+  {(progress.blocked > 0 || progress.archived > 0) && (
+    <p class="mt-1 text-xs text-muted-foreground">
+      {progress.blocked > 0 && `${progress.blocked} blocked`}
+      {progress.blocked > 0 && progress.archived > 0 && " · "}
+      {progress.archived > 0 && `${progress.archived} archived (not done)`}
+    </p>
+  )}
+</div>

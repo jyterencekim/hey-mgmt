@@ -1,35 +1,246 @@
 ---
 import Layout from "@/layouts/main.astro"
+import InitiativeList from "@/components/InitiativeList.astro"
 import EmptyState from "@/components/EmptyState.astro"
 import GoalTimeline from "@/components/islands/GoalTimeline"
+import DeliveryProgress from "@/components/DeliveryProgress.astro"
+import GoalOutcome from "@/components/GoalOutcome.astro"
+import { goalRollups, roadmapData } from "@/lib/manifest"
+import { compareByPriority } from "@/lib/initiative-priority"
+import { goalDeliveryProgress } from "@/lib/progress"
 import { serializedRoadmap } from "@/lib/timeline"
+import { toArtifactHref } from "@/lib/repo"
 
-// Roadmap by priority: one Eisenhower quadrant at a time (?priority=, default
-// do), laid out under the goal each initiative contributes to. Initiatives
-// unfold into their open tasks in that quadrant.
-const serialized = serializedRoadmap()
+// Roadmap = the former Goals page and Roadmap page in one. Default view is the
+// goal-grouped timeline of `active` initiatives ordered by priority; the
+// optional Initiatives view lists every initiative under its goal (active by
+// default, "All" shows plan/closed too).
+// ?view=timeline (default) | initiatives. Both are rendered; a script flips.
+const rankInitiatives = <T extends { initiative: { title: string; priority?: string | null; timeline_start?: string | null; timeline_end?: string | null; status: string | null }; tasks: { status: string | null; priority?: string | null }[] }>(list: T[]): T[] =>
+  [...list].sort((a, b) => {
+    const aActive = a.initiative.status === "active" ? 0 : 1
+    const bActive = b.initiative.status === "active" ? 0 : 1
+    if (aActive !== bActive) return aActive - bActive
+    return compareByPriority(a.initiative, a.tasks, b.initiative, b.tasks)
+  })
+const rollups = goalRollups().map((r) => ({ ...r, initiatives: rankInitiatives(r.initiatives) }))
+const noGoal = rankInitiatives(roadmapData()?.noGoal ?? [])
+const view = Astro.url.searchParams.get("view") === "initiatives" ? "initiatives" : "timeline"
 const today = new Date().toISOString().slice(0, 10)
 const language = process.env.LANGUAGE || "en"
+
+// Always build both projections: static output can't switch on a server-read
+// query param, so we render both views and toggle client-side (see script below).
+const serialized = serializedRoadmap()
+
+// Goal status uses its own vocabulary (active | hit | missed | archived),
+// distinct from task/artifact status. StatusBadge doesn't know these, so
+// render a small dedicated badge here.
+const GOAL_STATUS_CLASS: Record<string, string> = {
+  active: "bg-sky-100 text-sky-800",
+  hit: "bg-emerald-100 text-emerald-800",
+  missed: "bg-red-100 text-red-800",
+  archived: "bg-background text-muted-foreground",
+}
+function goalStatusClass(status: string | null): string {
+  return status
+    ? (GOAL_STATUS_CLASS[status] ?? "bg-muted text-muted-foreground")
+    : "bg-background text-muted-foreground"
+}
 ---
 
 <Layout title="Roadmap">
-  <div class="mb-4">
-    <h1 class="text-xl font-semibold text-foreground">Roadmap</h1>
-    <p class="mt-1 text-sm text-muted-foreground">
-      One priority at a time, under the goal it serves. Pick a quadrant to
-      see the initiatives and open tasks in it, from start date to target.
-    </p>
+  <div class="mb-6 flex items-center justify-between gap-3">
+    <div>
+      <h1 class="text-xl font-semibold text-foreground">Roadmap</h1>
+      <p class="mt-1 text-sm text-muted-foreground">
+        Active initiatives under the goal they serve, most urgent first.
+      </p>
+    </div>
+    <div
+      class="inline-flex items-center rounded-lg border border-border bg-card p-0.5 text-sm"
+      role="tablist"
+      aria-label="Roadmap view"
+    >
+      <a
+        href="?view=timeline"
+        data-roadmap-tab="timeline"
+        role="tab"
+        aria-selected={view === "timeline"}
+        class={`rounded-md px-3 py-1 font-medium transition-colors ${
+          view === "timeline"
+            ? "bg-muted text-foreground"
+            : "text-muted-foreground hover:text-foreground"
+        }`}
+      >
+        Timeline
+      </a>
+      <a
+        href="?view=initiatives"
+        data-roadmap-tab="initiatives"
+        role="tab"
+        aria-selected={view === "initiatives"}
+        class={`rounded-md px-3 py-1 font-medium transition-colors ${
+          view === "initiatives"
+            ? "bg-muted text-foreground"
+            : "text-muted-foreground hover:text-foreground"
+        }`}
+      >
+        Initiatives
+      </a>
+    </div>
   </div>
-  {serialized ? (
-    <GoalTimeline
-      client:only="react"
-      data={serialized}
-      today={today}
-      language={language}
-      groupBy="goal"
-      priorityTabs
-    />
-  ) : (
-    <EmptyState message="No initiatives to chart yet." />
+
+  <div data-roadmap-view="timeline">
+    {serialized ? (
+      <GoalTimeline
+        client:only="react"
+        data={serialized}
+        today={today}
+        language={language}
+        groupBy="goal"
+        priorityTabs
+        activeOnly
+      />
+    ) : (
+      <EmptyState message="No initiatives to chart yet." />
+    )}
+  </div>
+
+  <div data-roadmap-view="initiatives" hidden>
+  <div class="mb-4 flex items-center gap-1 text-sm" role="tablist" aria-label="Initiative status">
+    <button type="button" data-status-filter="active" class="rounded-md border border-foreground/20 bg-muted px-2.5 py-1 font-medium text-foreground">Active</button>
+    <button type="button" data-status-filter="all" class="rounded-md border border-border bg-card px-2.5 py-1 font-medium text-muted-foreground hover:text-foreground">All statuses</button>
+  </div>
+
+  {
+    rollups.length === 0 ? (
+      <EmptyState message="No goals yet. Create a goal artifact to roll up initiatives and their tasks here." />
+    ) : (
+      <div class="space-y-6">
+        {rollups.map(({ goal, detail, initiatives }) => (
+          <section class="rounded-lg border border-border bg-card">
+            <header class="border-b border-border px-4 py-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <a
+                    href={toArtifactHref(goal.id)}
+                    data-astro-reload
+                    class="block truncate text-base font-semibold text-foreground hover:underline"
+                    title={goal.title}
+                  >
+                    {goal.title}
+                  </a>
+                  <div class="mt-0.5 truncate font-mono text-xs text-muted-foreground">
+                    {goal.id}
+                  </div>
+                </div>
+                <span
+                  class={`inline-flex shrink-0 items-center rounded px-2 py-0.5 text-xs font-medium ${goalStatusClass(goal.status)}`}
+                >
+                  {goal.status ?? "—"}
+                </span>
+              </div>
+
+              <div class="mt-4 grid gap-4 border-t border-border pt-3 md:grid-cols-2">
+                <DeliveryProgress progress={goalDeliveryProgress({ goal, detail, initiatives })} />
+                <GoalOutcome goalId={goal.id} goalStatus={goal.status} detail={detail} />
+              </div>
+
+            </header>
+
+            <div class="px-4 py-3">
+              {initiatives.length === 0 ? (
+                <p class="text-sm text-muted-foreground">
+                  No contributing initiatives yet.
+                </p>
+              ) : (
+                <InitiativeList initiatives={initiatives} />
+              )}
+            </div>
+          </section>
+        ))}
+      </div>
+    )
+  }
+  {noGoal.length > 0 && (
+    <section class="mt-6 rounded-lg border border-border bg-card">
+      <header class="border-b border-border px-4 py-3">
+        <h2 class="text-base font-semibold text-foreground">No goal</h2>
+        <p class="mt-0.5 text-xs text-muted-foreground">Initiatives that contribute to no goal yet.</p>
+      </header>
+      <div class="px-4 py-3">
+        <InitiativeList initiatives={noGoal} />
+      </div>
+    </section>
   )}
+  </div>
+
+  <script is:inline>
+    (function () {
+      function apply() {
+        var v =
+          new URLSearchParams(location.search).get("view") === "initiatives"
+            ? "initiatives"
+            : "timeline"
+        document.querySelectorAll("[data-roadmap-view]").forEach(function (el) {
+          el.hidden = el.getAttribute("data-roadmap-view") !== v
+        })
+        document.querySelectorAll("[data-roadmap-tab]").forEach(function (a) {
+          var active = a.getAttribute("data-roadmap-tab") === v
+          a.classList.toggle("bg-muted", active)
+          a.classList.toggle("text-foreground", active)
+          a.classList.toggle("text-muted-foreground", !active)
+          a.setAttribute("aria-selected", String(active))
+        })
+      }
+      // Initiatives view: Active (default) or every status.
+      function applyStatus(mode) {
+        document.querySelectorAll("[data-initiative-status]").forEach(function (el) {
+          el.hidden = mode === "active" && el.getAttribute("data-initiative-status") !== "active"
+        })
+        document.querySelectorAll("[data-initiative-list]").forEach(function (list) {
+          var shown = list.querySelectorAll("[data-initiative-status]:not([hidden])").length
+          var empty = list.querySelector("[data-no-active]")
+          if (empty) empty.hidden = shown > 0
+        })
+        document.querySelectorAll("[data-status-filter]").forEach(function (b) {
+          var on = b.getAttribute("data-status-filter") === mode
+          b.classList.toggle("bg-muted", on)
+          b.classList.toggle("border-foreground/20", on)
+          b.classList.toggle("text-foreground", on)
+          b.classList.toggle("bg-card", !on)
+          b.classList.toggle("border-border", !on)
+          b.classList.toggle("text-muted-foreground", !on)
+        })
+      }
+      function init() {
+        document.querySelectorAll("[data-roadmap-tab]").forEach(function (a) {
+          if (a.dataset.roadmapBound) return
+          a.dataset.roadmapBound = "1"
+          a.addEventListener("click", function (e) {
+            e.preventDefault()
+            var p = new URLSearchParams(location.search)
+            p.set("view", a.getAttribute("data-roadmap-tab"))
+            history.replaceState({}, "", location.pathname + "?" + p.toString())
+            apply()
+          })
+        })
+        document.querySelectorAll("[data-status-filter]").forEach(function (b) {
+          if (b.dataset.statusBound) return
+          b.dataset.statusBound = "1"
+          b.addEventListener("click", function () {
+            applyStatus(b.getAttribute("data-status-filter"))
+          })
+        })
+        apply()
+        applyStatus("active")
+      }
+      if (!window.__roadmapViewBound) {
+        window.__roadmapViewBound = true
+        document.addEventListener("astro:page-load", init)
+      }
+      init()
+    })()
+  </script>
 </Layout>

@@ -169,10 +169,6 @@
   "playbook_product-initiative-kickoff": [
     "decision_adr-product-initiative-kickoff"
   ],
-  "initiative_team-workspace-onboarding": [
-    "goal_team-os-adoption",
-    "task_complete-team-onboarding"
-  ],
   "goal_team-os-adoption": [
     "initiative_team-workspace-onboarding"
   ],
@@ -181,6 +177,10 @@
   ],
   "decision_adr-kb-wide-change-contracts": [
     "note_frontmatter-schema-change-contract"
+  ],
+  "initiative_team-workspace-onboarding": [
+    "goal_team-os-adoption",
+    "task_complete-team-onboarding"
   ],
   "playbook_interaction-tone": [
     "playbook_agent-session-conventions"

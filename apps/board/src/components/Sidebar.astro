@@ -18,7 +18,6 @@ const links = [
   },
   { href: `/me/${member}/`, label: "My tasks", icon: "target" as const },
   { href: "/tasks/", label: "Team tasks", icon: "team" as const },
-  { href: "/goals/", label: "Goals", icon: "goal" as const },
   { href: "/roadmap/", label: "Roadmap", icon: "roadmap" as const },
   { href: "/weekly/", label: "Weekly", icon: "weekly" as const },
   { href: "/iterations/", label: "Iterations", icon: "iter" as const },
@@ -99,12 +98,6 @@ function isActive(href: string): boolean {
                 <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
                 <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                 <circle cx="9" cy="7" r="4" />
-              </svg>
-            )}
-            {link.icon === "goal" && (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-                <line x1="4" y1="22" x2="4" y2="15" />
               </svg>
             )}
             {link.icon === "roadmap" && (

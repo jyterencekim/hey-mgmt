@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from "react"
 import { formatDisplayDate } from "@/lib/date-format"
+import { compareByPriority, effectivePriority } from "@/lib/initiative-priority"
 
 // ---------------------------------------------------------------------------
 // Serialized prop shapes. The island is client:only, so the page passes plain
@@ -62,6 +63,13 @@ export interface RoadmapProp {
   noGoal: TimelineInitiative[]
 }
 
+function deliveryLabel(tasks: TimelineTask[]): string {
+  const unique = [...new Map(tasks.map((task) => [task.id, task])).values()]
+  if (unique.length === 0) return "No linked tasks"
+  const done = unique.filter((task) => task.status === "done").length
+  return `${done}/${unique.length} tasks · ${Math.round((done / unique.length) * 100)}%`
+}
+
 interface Props {
   data: RoadmapProp
   today: string // "YYYY-MM-DD"
@@ -71,6 +79,9 @@ interface Props {
   groupBy?: "goal" | "kind"
   // Roadmap page: show one Eisenhower quadrant at a time (?priority=).
   priorityTabs?: boolean
+  // Roadmap page: only `active` initiatives, ordered by priority
+  // (lib/initiative-priority), and the priority tabs open on "All".
+  activeOnly?: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -103,7 +114,10 @@ const INITIATIVE_BADGE: Record<string, string> = {
 }
 const INITIATIVE_LABEL: Record<string, string> = {
   plan: "Planned",
-  active: "Ready",
+  // Initiatives use `active`; tasks use ready/doing (decision_adr-task-status-ready-doing).
+  active: "Active",
+  ready: "Ready",
+  doing: "Doing",
   in_progress: "In progress",
   blocked: "Blocked",
   done: "Done",
@@ -800,19 +814,41 @@ function filterByOwner(data: RoadmapProp, owner: string): RoadmapProp {
 // tasks nobody has classified yet, and an escape hatch to see everything.
 type PriorityView = "do" | "plan" | "routine" | "drop" | "none" | "all"
 const PRIORITY_VIEWS: { key: PriorityView; label: string; hint: string }[] = [
+  { key: "all", label: "All", hint: "Every initiative, all tasks" },
   { key: "do", label: "Do", hint: "Important + urgent" },
   { key: "plan", label: "Plan", hint: "Important, not urgent" },
   { key: "routine", label: "Routine", hint: "Urgent, not important" },
   { key: "drop", label: "Drop", hint: "Neither" },
   { key: "none", label: "Unclassified", hint: "Open tasks with no priority" },
-  { key: "all", label: "All", hint: "Every initiative, all tasks" },
 ]
 const PRIORITY_PARAM = "priority"
 
-function readPriorityView(): PriorityView {
-  if (typeof window === "undefined") return "do"
+function readPriorityView(fallback: PriorityView): PriorityView {
+  if (typeof window === "undefined") return fallback
   const v = new URLSearchParams(window.location.search).get(PRIORITY_PARAM)
-  return PRIORITY_VIEWS.some((p) => p.key === v) ? (v as PriorityView) : "do"
+  return PRIORITY_VIEWS.some((p) => p.key === v) ? (v as PriorityView) : fallback
+}
+
+// Roadmap: keep only `active` initiatives and rank each lane by priority, then
+// start date. Goals stay even when nothing active serves them.
+function activeByPriority(data: RoadmapProp): RoadmapProp {
+  const rank = (list: TimelineInitiative[]) =>
+    list
+      .filter((i) => i.status === "active")
+      .sort((a, b) => compareByPriority(a, a.tasks, b, b.tasks))
+  return {
+    goals: data.goals.map((g) => ({ ...g, initiatives: rank(g.initiatives) })),
+    noGoal: rank(data.noGoal),
+  }
+}
+
+function sortLanesByPriority(data: RoadmapProp): RoadmapProp {
+  const sort = (list: TimelineInitiative[]) =>
+    [...list].sort((a, b) => compareByPriority(a, a.tasks, b, b.tasks))
+  return {
+    goals: data.goals.map((g) => ({ ...g, initiatives: sort(g.initiatives) })),
+    noGoal: sort(data.noGoal),
+  }
 }
 
 function isOpenTask(t: TimelineTask): boolean {
@@ -886,16 +922,19 @@ export default function GoalTimeline({
   language,
   groupBy = "goal",
   priorityTabs = false,
+  activeOnly = false,
 }: Props) {
   const [zoom, setZoom] = useState<Zoom>("month")
   const [owner, setOwner] = useState("")
   const [priority, setPriority] = useState<PriorityView>(() =>
-    priorityTabs ? readPriorityView() : "all"
+    priorityTabs ? readPriorityView(activeOnly ? "all" : "do") : "all"
   )
-  const grouped = groupBy === "kind" ? groupByKind(input) : input
+  const base = activeOnly ? activeByPriority(input) : input
+  const grouped = groupBy === "kind" ? groupByKind(base) : base
   const priorityCounts = countByPriority(grouped)
   const owners = [...new Set(allInitiatives(grouped).map((i) => i.owner).filter((o): o is string => !!o))].sort()
-  const data = filterByOwner(filterByPriority(grouped, priority), owner)
+  const filtered = filterByOwner(filterByPriority(grouped, priority), owner)
+  const data = activeOnly ? sortLanesByPriority(filtered) : filtered
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
     priorityTabs && priority !== "all"
       ? expandWithTasks(filterByPriority(grouped, priority))
@@ -1305,7 +1344,7 @@ function GoalSection({
       {/* Goal header row */}
       <div className="flex bg-muted/30">
         <div
-          className="sticky left-0 z-20 shrink-0 border-r border-border bg-muted/60 px-3 py-2"
+          className="sticky left-0 z-20 shrink-0 border-r border-border bg-[color-mix(in_oklab,var(--muted)_70%,var(--background))] px-3 py-2"
           style={{ width: LABEL_W_VAR }}
         >
           {goal.synthetic ? (
@@ -1332,6 +1371,9 @@ function GoalSection({
               {metricLine}
             </div>
           )}
+          <div className="mt-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+            Execution: {deliveryLabel(initiatives.filter((item) => item.status !== "archived").flatMap((item) => item.tasks))}
+          </div>
         </div>
         <div className="relative shrink-0" style={{ width: domain.width }}>
           <WeekGrid weeks={weeks} />
@@ -1352,7 +1394,7 @@ function GoalSection({
       {initiatives.length === 0 && (
         <div className="flex">
           <div
-            className="sticky left-0 z-10 shrink-0 border-r border-border bg-card px-3 py-2 text-xs text-muted-foreground"
+            className="sticky left-0 z-20 shrink-0 border-r border-border bg-card px-3 py-2 text-xs text-muted-foreground"
             style={{ width: LABEL_W_VAR }}
           >
             No contributing initiatives yet.
@@ -1425,7 +1467,7 @@ function NoGoalSection({
     <div className="border-b border-border">
       <div className="flex bg-muted/30">
         <div
-          className="sticky left-0 z-20 shrink-0 border-r border-border bg-muted/60 px-3 py-2"
+          className="sticky left-0 z-20 shrink-0 border-r border-border bg-[color-mix(in_oklab,var(--muted)_70%,var(--background))] px-3 py-2"
           style={{ width: LABEL_W_VAR }}
         >
           <span className="text-sm font-semibold text-muted-foreground">
@@ -1470,6 +1512,21 @@ function NoGoalSection({
 // Initiative row + expanded task rows (desktop)
 // ---------------------------------------------------------------------------
 
+// Initiative priority: own value, else its most urgent open task.
+function InitiativePriorityChip({ init }: { init: TimelineInitiative }) {
+  const prio = effectivePriority(init, init.tasks)
+  if (prio === "none") return null
+  const b = priorityBadge(prio)
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${b.cls}`}
+      title={init.priority ? "Initiative priority" : "Most urgent open task"}
+    >
+      {b.label}
+    </span>
+  )
+}
+
 function InitiativeRow({
   init,
   domain,
@@ -1496,7 +1553,7 @@ function InitiativeRow({
       <div className="flex hover:bg-muted/40">
         <div
           onClick={() => hasTasks && toggle(init.id)}
-          className={`sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r border-border bg-card px-3 ${hasTasks ? "cursor-pointer" : ""}`}
+          className={`sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r border-border bg-card px-3 ${hasTasks ? "cursor-pointer" : ""}`}
           style={{ width: LABEL_W_VAR, minHeight: ROW_H }}
         >
           <button
@@ -1525,6 +1582,8 @@ function InitiativeRow({
           </a>
           <span className="ml-auto flex shrink-0 items-center gap-1">
             <ProductMarkers init={init} todayMs={todayMs} hover={hover} />
+            <span className="text-[10px] tabular-nums text-muted-foreground" title="Completed linked tasks">{deliveryLabel(init.tasks)}</span>
+            <InitiativePriorityChip init={init} />
             <span
               className={`inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${badge.cls}`}
             >
@@ -1606,7 +1665,7 @@ function ExpandedTaskRows({
       {/* Column header (left) aligned with an empty axis lane (right). */}
       <div className="flex">
         <div
-          className="@container sticky left-0 z-10 flex h-8 shrink-0 items-center border-r border-b border-border/50 bg-background/90 pl-8 pr-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/70"
+          className="@container sticky left-0 z-20 flex h-8 shrink-0 items-center border-r border-b border-border/50 bg-background pl-8 pr-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/70"
           style={{ width: LABEL_W_VAR }}
         >
           <div className="flex w-full items-center gap-2">
@@ -1637,7 +1696,7 @@ function ExpandedTaskRows({
             <div key={g.label}>
               <div className="flex">
                 <div
-                  className="sticky left-0 z-10 flex h-7 shrink-0 items-center gap-1.5 border-r border-b border-border/50 bg-muted/60 pl-6 pr-3 text-xs font-semibold text-foreground/80"
+                  className="sticky left-0 z-20 flex h-7 shrink-0 items-center gap-1.5 border-r border-b border-border/50 bg-[color-mix(in_oklab,var(--muted)_70%,var(--background))] pl-6 pr-3 text-xs font-semibold text-foreground/80"
                   style={{ width: LABEL_W_VAR }}
                 >
                   <span
@@ -1726,7 +1785,7 @@ function TaskRow({
   return (
     <div className="flex hover:bg-muted/40">
       <div
-        className="@container sticky left-0 z-10 flex min-h-9 shrink-0 items-center border-r border-b border-border/50 bg-background/90 py-1.5 pl-8 pr-3 text-[13px]"
+        className="@container sticky left-0 z-20 flex min-h-9 shrink-0 items-center border-r border-b border-border/50 bg-background py-1.5 pl-8 pr-3 text-[13px]"
         style={{ width: LABEL_W_VAR }}
       >
         {/* Wide column: title | prio | status | owner | due on one line.
@@ -1872,7 +1931,7 @@ function UnscheduledList({
     <>
       <div className="flex">
         <div
-          className="sticky left-0 z-10 shrink-0 border-r border-border bg-card px-3 py-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/70"
+          className="sticky left-0 z-20 shrink-0 border-r border-border bg-card px-3 py-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/70"
           style={{ width: LABEL_W_VAR }}
         >
           Unscheduled
@@ -1896,7 +1955,7 @@ function UnscheduledList({
           <div className="flex hover:bg-muted/40">
             <div
               onClick={() => hasTasks && toggle(init.id)}
-              className={`sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r border-border bg-card py-1.5 pl-3 pr-3 ${hasTasks ? "cursor-pointer" : ""}`}
+              className={`sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r border-border bg-card py-1.5 pl-3 pr-3 ${hasTasks ? "cursor-pointer" : ""}`}
               style={{ width: LABEL_W_VAR }}
             >
               <button
@@ -1922,6 +1981,8 @@ function UnscheduledList({
               </a>
               <span className="ml-auto flex shrink-0 items-center gap-1">
                 <ProductMarkers init={init} todayMs={todayMs} hover={hover} />
+                <span className="text-[10px] tabular-nums text-muted-foreground" title="Completed linked tasks">{deliveryLabel(init.tasks)}</span>
+                <InitiativePriorityChip init={init} />
                 <span
                   className={`inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${badge.cls}`}
                 >
@@ -2003,6 +2064,7 @@ function MobileFallback({
         >
           {badge.label}
         </span>
+        <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">{deliveryLabel(init.tasks)}</span>
         <span
           className={`shrink-0 text-[11px] ${scheduled ? "text-muted-foreground" : "italic text-muted-foreground/60"}`}
         >
@@ -2036,6 +2098,9 @@ function MobileFallback({
               {group.goal.status ?? "—"}
             </span>
           </header>
+          <p className="px-3 pt-1 text-xs text-muted-foreground">
+            Execution: {deliveryLabel(group.initiatives.filter((item) => item.status !== "archived").flatMap((item) => item.tasks))}
+          </p>
           <div className="px-3 py-1">
             {group.initiatives.length === 0 ? (
               <p className="py-1.5 text-xs text-muted-foreground">

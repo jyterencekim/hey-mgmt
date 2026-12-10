@@ -116,12 +116,24 @@ function readFrontmatterScalar(
 }
 
 function readGoalDetail(goal: Goal): GoalDetail {
+  if (goal.goal_outcome) {
+    return {
+      target: goal.goal_outcome.target ?? null,
+      metric: goal.goal_outcome.metric ?? null,
+      current: goal.goal_outcome.current ?? null,
+      target_date: goal.goal_outcome.target_date ?? null,
+      definition_of_done: Array.isArray(goal.goal_outcome.definition_of_done)
+        ? goal.goal_outcome.definition_of_done
+        : [],
+    }
+  }
   const { frontmatter } = readArtifactMarkdown(goal.path)
   return {
     target: readFrontmatterScalar(frontmatter, "target"),
     metric: readFrontmatterScalar(frontmatter, "metric"),
     current: readFrontmatterScalar(frontmatter, "current"),
     target_date: readFrontmatterScalar(frontmatter, "target_date"),
+    definition_of_done: [],
   }
 }
 
