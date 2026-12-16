@@ -84,13 +84,13 @@ emerges; resolution returns it to the prior status.
 
 ```bash
 # Ready to claim
-./hey db query "SELECT id, title, owner, priority FROM items WHERE type='task' AND status='ready'"
+./hey query items --type task --status ready
 
 # Currently being worked
-./hey db query "SELECT id, title, owner, priority FROM items WHERE type='task' AND status='doing'"
+./hey query items --type task --status doing
 
 # Blocked
-./hey db query "SELECT id, title, owner, priority FROM items WHERE type='task' AND status='blocked'"
+./hey query items --type task --status blocked
 ```
 
 ## Schema

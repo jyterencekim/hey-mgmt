@@ -58,7 +58,7 @@ Before submitting or committing any artifact, verify all seven Golden Principles
 
 Per `decision_adr-kb-wide-change-contracts`:
 
-- **Mandatory Pre-Flight Investigation**: Investigate whether cross-component dependencies or `ChangeImpact` contracts apply (`./hey deps list`, `./hey deps show <id>`, `content/notes/dependencies/`, `./hey graph rules`) before proposing or executing any change-intent work (e.g. `update`, `deploy`, `migrate`, `rename`, `remove`, `integrate`, `refactor`, and Korean equivalents).
+- **Mandatory Pre-Flight Investigation**: Investigate whether cross-component dependencies or `ChangeImpact` contracts apply (`./hey deps list`, `./hey deps show <id>`, `content/notes/dependencies/`) before proposing or executing any change-intent work (e.g. `update`, `deploy`, `migrate`, `rename`, `remove`, `integrate`, `refactor`, and Korean equivalents).
 - **KB-Wide Change Contracts**: Any non-workspace content artifact tagged `ChangeImpact` with `x_change_contract` frontmatter binds obligations. Check and fulfill matching obligations, verification commands, and non-trigger constraints.
 
 ---

@@ -41,10 +41,10 @@ Run this protocol automatically at any of these moments:
 Query all incoming and outgoing task relations for the anchor task (maintaining a visited set so the walk terminates cleanly on cycles):
 
 ```bash
-./hey db query "SELECT src_id, rel_type, dst_id FROM relations WHERE src_id='<task_id>' OR dst_id='<task_id>'"
+./hey query items "SELECT src_id, rel_type, dst_id FROM relations WHERE src_id='<task_id>' OR dst_id='<task_id>'"
 ```
 
-*(If the SQLite catalog is stale or missing, run `./hey index build && ./hey db build` first.)*
+*(If the SQLite catalog is stale or missing, run `./hey index build` first.)*
 
 For each connected `task_*`:
 
@@ -64,13 +64,13 @@ For each connected `task_*`:
 1. Find any parent `initiative_*` linked via `child_of` on the task or `parent_of` on the initiative:
 
    ```bash
-   ./hey db query "SELECT i.id, i.title, i.status, i.owner, i.path FROM items i JOIN relations r ON (r.src_id=i.id AND r.rel_type='parent_of' AND r.dst_id='<task_id>') OR (r.src_id='<task_id>' AND r.rel_type='child_of' AND r.dst_id=i.id) WHERE i.type='initiative'"
+   ./hey query items "SELECT i.id, i.title, i.status, i.owner, i.path FROM items i JOIN relations r ON (r.src_id=i.id AND r.rel_type='parent_of' AND r.dst_id='<task_id>') OR (r.src_id='<task_id>' AND r.rel_type='child_of' AND r.dst_id=i.id) WHERE i.type='initiative'"
    ```
 
 2. If a parent initiative exists, read the initiative file and list **all** tasks in its membership (the union of `initiative --parent_of--> task` and `task --child_of--> initiative`):
 
    ```bash
-   ./hey db query "SELECT DISTINCT t.id, t.title, t.status, t.owner FROM items t JOIN relations r ON (r.src_id='<initiative_id>' AND r.rel_type='parent_of' AND r.dst_id=t.id) OR (r.src_id=t.id AND r.rel_type='child_of' AND r.dst_id='<initiative_id>') WHERE t.type='task' ORDER BY t.status, t.id"
+   ./hey query items "SELECT DISTINCT t.id, t.title, t.status, t.owner FROM items t JOIN relations r ON (r.src_id='<initiative_id>' AND r.rel_type='parent_of' AND r.dst_id=t.id) OR (r.src_id=t.id AND r.rel_type='child_of' AND r.dst_id='<initiative_id>') WHERE t.type='task' ORDER BY t.status, t.id"
    ```
 
 3. **Check sibling tasks under the same initiative:**
@@ -88,7 +88,7 @@ For each connected `task_*`:
 
 ### Step 4 — Validate and Report the Tree Delta
 
-1. If any artifact in `content/` or `workspace/` was modified, run `./hey validate` (and `./hey index build && ./hey db build` so subsequent queries see the new statuses).
+1. If any artifact in `content/` or `workspace/` was modified, run `./hey validate` (and `./hey index build` so subsequent queries see the new statuses).
 2. Include a compact **Task Tree Update** block in the response (always leading with the artifact `title` followed by its `id` in backticks, per `decision_adr-display-task-titles-not-ids`):
 
 ```markdown

@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { DatabaseSync } from "node:sqlite"
 import { loadAll } from "@/lib/manifest"
 import { repoRoot } from "@/lib/repo"
 import type { ManifestEntry } from "@/lib/types"
@@ -11,71 +10,6 @@ const VALID_PRIORITIES = new Set(["do", "plan", "routine", "drop"])
 
 function normalizePriority(val: unknown): GraphNode["priority"] {
   return typeof val === "string" && VALID_PRIORITIES.has(val) ? (val as GraphNode["priority"]) : null
-}
-
-function fromSqlite(dbPath: string): { nodes: GraphNode[]; edges: GraphEdge[] } | null {
-  if (!existsSync(dbPath)) return null
-  let db: DatabaseSync | null = null
-  try {
-    db = new DatabaseSync(dbPath, { readOnly: true })
-    const nodeRows = db
-      .prepare("SELECT id, ns, kind, title, status, owner, meta_json FROM nodes WHERE ns = 'mgmt'")
-      .all() as Array<{
-      id: string
-      ns: string
-      kind: string
-      title: string | null
-      status: string | null
-      owner: string | null
-      meta_json: string | null
-    }>
-
-    const nodes: GraphNode[] = []
-    const known = new Set<string>()
-    for (const r of nodeRows) {
-      if (!PROJECTION_TYPES.has(r.kind)) continue
-      const id = r.id.slice("mgmt:".length)
-      let meta: Record<string, unknown> = {}
-      if (r.meta_json) {
-        try {
-          meta = JSON.parse(r.meta_json) as Record<string, unknown>
-        } catch {
-          meta = {}
-        }
-      }
-      known.add(id)
-      nodes.push({
-        id,
-        title: r.title || id,
-        type: r.kind,
-        status: r.status ?? null,
-        priority: normalizePriority(meta.priority),
-        owner: r.owner ?? null,
-        iteration: typeof meta.iteration === "string" ? meta.iteration : null,
-        area: typeof meta.area === "string" ? meta.area : null,
-      })
-    }
-
-    const edgeRows = db.prepare("SELECT src, rel, dst FROM edges WHERE derived = 0").all() as Array<{
-      src: string
-      rel: string
-      dst: string
-    }>
-    const edges: GraphEdge[] = []
-    for (const e of edgeRows) {
-      if (!e.src.startsWith("mgmt:") || !e.dst.startsWith("mgmt:")) continue
-      const source = e.src.slice("mgmt:".length)
-      const target = e.dst.slice("mgmt:".length)
-      if (known.has(source) && known.has(target)) {
-        edges.push({ source, target, type: e.rel })
-      }
-    }
-    return { nodes, edges }
-  } catch {
-    return null
-  } finally {
-    db?.close()
-  }
 }
 
 /**
@@ -122,7 +56,6 @@ function fromProjection(path: string): { nodes: GraphNode[]; edges: GraphEdge[] 
 export async function GET() {
   const projection =
     (process.env.KG_GRAPH_JSONL ? fromProjection(process.env.KG_GRAPH_JSONL) : null) ??
-    fromSqlite(resolve(repoRoot, ".kg/graph.sqlite")) ??
     fromProjection(resolve(repoRoot, ".kg/graph.jsonl"))
   if (projection) {
     return new Response(JSON.stringify(projection), { headers: { "Content-Type": "application/json" } })

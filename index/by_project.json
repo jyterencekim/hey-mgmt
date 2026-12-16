@@ -1,5 +1,6 @@
 {
   "Infra": [
+    "decision_adr-retire-sqlite-and-slim-knowledge-graph",
     "playbook_shared-libraries"
   ],
   "Team": [

@@ -129,7 +129,7 @@ Rendering rules:
 
 ```bash
 git stash && git pull --rebase && git stash pop   # worktree: upstream is origin/main
-./hey index build && ./hey db build
+./hey index build
 ```
 
 ### 2. Resolve member + ISO weeks
@@ -142,7 +142,7 @@ Read `MEMBER` from `.env`. `TODAY=$(date +%Y-%m-%d)`, `CUR=$(date +%V)`, `PREV=C
 
 ```bash
 # Q-R  goal → initiative → moved-task rollup (feeds every 🎯 section)
-./hey db query "
+./hey query items "
 WITH moved AS (
   SELECT id, title, owner, status, iteration, due_date, updated_at FROM items
   WHERE type='task' AND (
@@ -164,7 +164,7 @@ WHERE g.rel_type='contributes_to' AND g.dst_id LIKE 'goal_%'
 ORDER BY g.dst_id, ini.title, m.owner"
 
 # Q-F  unanchored initiatives with movement (⚠ section part a)
-./hey db query "
+./hey query items "
 WITH task_ini AS (
   SELECT p.dst_id AS task_id, p.src_id AS ini_id FROM relations p WHERE p.rel_type='parent_of'
   UNION
@@ -181,7 +181,7 @@ WHERE ini.type='initiative'
 ORDER BY ini.id"
 
 # Q-O  moved tasks under no initiative at all (⚠ section part b)
-./hey db query "
+./hey query items "
 WITH task_ini AS (
   SELECT p.dst_id AS task_id FROM relations p WHERE p.rel_type='parent_of'
   UNION
@@ -195,7 +195,7 @@ WHERE t.type='task' AND t.id NOT IN (SELECT task_id FROM task_ini)
 ORDER BY t.owner, t.id"
 
 # Q-P  placeholder goals (zero active contributing initiatives)
-./hey db query "
+./hey query items "
 SELECT gl.id, gl.title FROM items gl
 WHERE gl.type='goal' AND gl.status='active'
   AND NOT EXISTS (SELECT 1 FROM relations g JOIN items i ON i.id=g.src_id
@@ -204,11 +204,11 @@ WHERE gl.type='goal' AND gl.status='active'
 
 # Appendix inventories (Step 8)
 # Q1  done in W{PREV}
-./hey db query "SELECT id, title, owner, priority, status, iteration, due_date FROM items WHERE type='task' AND status='done' AND iteration='{YYYY}-W{PREV}' ORDER BY owner"
+./hey query items "SELECT id, title, owner, priority, status, iteration, due_date FROM items WHERE type='task' AND status='done' AND iteration='{YYYY}-W{PREV}' ORDER BY owner"
 # Q1b done in W{CUR} so far (mid-week closes — skipping this lost 16 tasks once)
-./hey db query "... status='done' AND iteration='{YYYY}-W{CUR}' ..."
+./hey query items "... status='done' AND iteration='{YYYY}-W{CUR}' ..."
 # Q2  open (status names: ready/doing/blocked — renamed 2026-05-20)
-./hey db query "SELECT id, title, owner, status, priority, due_date, iteration FROM items WHERE type='task' AND status IN ('ready','doing','blocked') ORDER BY owner"
+./hey query items --type task --status ready,doing,blocked --sort owner
 ```
 
 Dump all results to the scratchpad as JSON — Step 8's appendix generation and coverage check run off it. Report the anchorage split in the final summary (`moved: N | goal-anchored: N | unanchored-initiative: N | no-initiative: N`).

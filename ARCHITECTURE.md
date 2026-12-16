@@ -32,11 +32,11 @@ SOUL.md               # Agent identity
 1. **Plain files are the system of record** — Every artifact is a `.md` file with YAML frontmatter. No database, server, or UI is required to read or write artifacts.
 2. **`./hey validate` is the single gate** — If validation passes, the repository is consistent.
 3. **7 artifact types, no more** — `task`, `decision`, `meeting`, `playbook`, `note`, `initiative`, `goal`. Everything fits one of these.
-4. **Derived state is disposable** — `index/` and `.hey/` can be deleted and rebuilt at any time via `./hey index build` and `./hey db build`.
+4. **Derived state is disposable** — `index/` and `.hey/` can be deleted and rebuilt at any time via `./hey index build` and `./hey index build`.
 
 ## Optional Periphery (Removable Without Breaking Core)
 
-These modules add convenience or automation on top of the portable core. Removing any of them leaves `./hey validate`, `./hey new`, `./hey db query`, and all markdown workflows fully functional:
+These modules add convenience or automation on top of the portable core. Removing any of them leaves `./hey validate`, `./hey new`, `./hey query items`, and all markdown workflows fully functional:
 
 | Module | Path | Purpose | How to Remove |
 |--------|------|---------|---------------|
@@ -45,7 +45,7 @@ These modules add convenience or automation on top of the portable core. Removin
 | Autonomous Work Runner | `WORKFLOW.md`, `scripts/lib/tracker.mjs`, `scripts/lib/workspace-mgr.mjs` | Symphony-inspired task claiming & agent dispatch | Ignore or remove `work` subcommands |
 | External Activity Runtime | `workspace/system/` | Collectors for Slack, Notion, Google Drive, Gmail, Confluence, GitHub | `rm -rf workspace/system` |
 | Domain Skills | `skills/`, `.agents/skills/`, `.claude/skills` | Specialized & passive workflows across agents | Delete unused skill folders |
-| Local SQLite Catalog | `.hey/catalog.sqlite` | SQL queries over manifest | `rm -rf .hey/` |
+| Local SQLite Catalog | | SQL queries over manifest | `rm -rf .hey/` |
 
 Note: `hey-mgmt` intentionally omits local RAG/text-search optimization (`qmd`, `hey search`) and programmatic dependency matching (`hey deps check`), because frontier LLM models already perform text search and context retrieval effectively over clean document hierarchy and structured indexes (`content/decisions/decision_adr-retire-text-search-and-dep-matching.md`).
 

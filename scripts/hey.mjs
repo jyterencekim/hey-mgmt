@@ -394,70 +394,136 @@ index
     watcher.on('all', scheduleBuild);
   });
 
-const db = program.command('db').description('Local derived sqlite catalog');
-
-db
-  .command('build')
-  .description('Build .hey/catalog.sqlite from index/manifest.jsonl')
-  .action(async () => {
-    const { buildCatalogDatabase } = await import('./lib/catalog-db.mjs');
-    buildIndexes(repoRoot);
-    const path = buildCatalogDatabase(repoRoot);
-    console.log(`Catalog DB built: ${path}`);
-  });
-
-db
+const queryCmd = program
   .command('query')
-  .description('Run SQL query against local catalog (auto-rebuilds index/catalog when stale)')
-  .argument('<sql>', 'SQL statement')
-  .option('--no-rebuild', 'Skip stale-detection auto-rebuild (CI / debugging escape hatch)')
-  .action(async (sql, options) => {
-    const { queryCatalog, ensureCatalogFresh } = await import('./lib/catalog-db.mjs');
-    if (options.rebuild !== false) {
-      const rebuilt = ensureCatalogFresh(repoRoot);
-      if (rebuilt.manifest || rebuilt.db) {
-        const parts = [];
-        if (rebuilt.manifest) parts.push('index');
-        if (rebuilt.db) parts.push('catalog');
-        console.error(`[hey db query] auto-rebuilt: ${parts.join(' + ')}`);
-      }
-    }
-    const rows = queryCatalog({ repoRoot, sql });
+  .description('Structured JSON queries over derived manifest, relations, and external knowledge');
+
+queryCmd
+  .command('items')
+  .description('Filter and sort artifacts from index/manifest.jsonl (auto-rebuilds index when stale)')
+  .option('--type <types>', 'Comma-separated types (task,decision,meeting,playbook,note,initiative,goal)')
+  .option('--status <statuses>', 'Comma-separated statuses (plan,ready,doing,blocked,done,active,archived)')
+  .option('--owner <owners>', 'Comma-separated owners')
+  .option('--unowned', 'Match items with no owner')
+  .option('--area <areas>', 'Comma-separated areas')
+  .option('--priority <priorities>', 'Comma-separated priorities (do,plan,routine,drop)')
+  .option('--iteration <iteration>', 'Filter by iteration (e.g. 2026-W51)')
+  .option('--tag <tags>', 'Comma-separated tags (any match)')
+  .option('--entity <entities>', 'Comma-separated canonical entity names (any match)')
+  .option('--id <ids>', 'Comma-separated exact artifact IDs')
+  .option('--id-prefix <prefix>', 'Match artifact IDs starting with prefix')
+  .option('--contains <text>', 'Case-insensitive substring match against id and title')
+  .option('--updated-since <date>', 'Items with updated_at >= YYYY-MM-DD')
+  .option('--created-since <date>', 'Items with created_at >= YYYY-MM-DD')
+  .option('--due-before <date>', 'Items with non-empty due_date < YYYY-MM-DD')
+  .option('--due-after <date>', 'Items with non-empty due_date >= YYYY-MM-DD')
+  .option('--overdue', 'Open tasks (ready|doing|blocked) with due_date < today (KST)')
+  .option('--missing-blocker', 'Blocked tasks with no blocked_by relation')
+  .option('--sort <field>', 'updated_at|created_at|due_date|priority|owner|id', 'updated_at')
+  .option('--asc', 'Sort ascending')
+  .option('--desc', 'Sort descending')
+  .option('--limit <n>', 'Maximum items to return')
+  .option('--no-rebuild', 'Skip stale-detection auto-rebuild')
+  .option('--json', 'Output JSON (default)')
+  .action(async (options) => {
+    if (options.rebuild !== false) ensureManifestFreshForRead('hey query items');
+    const { queryItems } = await import('./lib/catalog-query.mjs');
+    const splitCsv = (v) => (v ? String(v).split(',').map((s) => s.trim()).filter(Boolean) : null);
+    const asc = options.asc ? true : options.desc ? false : undefined;
+    const rows = queryItems(repoRoot, {
+      types: splitCsv(options.type),
+      statuses: splitCsv(options.status),
+      owners: splitCsv(options.owner),
+      unowned: Boolean(options.unowned),
+      areas: splitCsv(options.area),
+      priorities: splitCsv(options.priority),
+      iteration: options.iteration ?? null,
+      tags: splitCsv(options.tag),
+      entities: splitCsv(options.entity),
+      ids: splitCsv(options.ids ?? options.id),
+      idPrefix: options.idPrefix ?? null,
+      contains: options.contains ?? null,
+      updatedSince: options.updatedSince ?? null,
+      createdSince: options.createdSince ?? null,
+      dueBefore: options.dueBefore ?? null,
+      dueAfter: options.dueAfter ?? null,
+      overdue: Boolean(options.overdue),
+      missingBlocker: Boolean(options.missingBlocker),
+      sort: options.sort,
+      asc,
+      limit: options.limit ? Number(options.limit) : undefined,
+    });
     console.log(JSON.stringify(rows, null, 2));
   });
 
-db
-  .command('shell')
-  .description('Interactive SQL shell against local catalog (auto-rebuilds index/catalog when stale)')
-  .option('--no-rebuild', 'Skip stale-detection auto-rebuild (CI / debugging escape hatch)')
+queryCmd
+  .command('relations')
+  .description('Query authored relations from index/manifest.jsonl')
+  .option('--src <id>', 'Filter by source artifact ID')
+  .option('--dst <id>', 'Filter by target artifact ID')
+  .option('--node <id>', 'Filter by either source or target ID')
+  .option('--type <types>', 'Comma-separated relation types (e.g. parent_of,child_of,blocked_by,contributes_to)')
+  .option('--no-rebuild', 'Skip stale-detection auto-rebuild')
+  .option('--json', 'Output JSON (default)')
   .action(async (options) => {
-    const { queryCatalog, ensureCatalogFresh } = await import('./lib/catalog-db.mjs');
-    if (options.rebuild !== false) {
-      const rebuilt = ensureCatalogFresh(repoRoot);
-      if (rebuilt.manifest || rebuilt.db) {
-        const parts = [];
-        if (rebuilt.manifest) parts.push('index');
-        if (rebuilt.db) parts.push('catalog');
-        console.error(`[hey db shell] auto-rebuilt: ${parts.join(' + ')}`);
-      }
-    }
-    const rl = readline.createInterface({ input, output });
-    console.log("hey db shell. Enter SQL or '.exit'.");
+    if (options.rebuild !== false) ensureManifestFreshForRead('hey query relations');
+    const { queryRelations } = await import('./lib/catalog-query.mjs');
+    const types = options.type ? String(options.type).split(',').map((s) => s.trim()).filter(Boolean) : null;
+    const rows = queryRelations(repoRoot, {
+      src: options.src ?? null,
+      dst: options.dst ?? null,
+      node: options.node ?? null,
+      types,
+    });
+    console.log(JSON.stringify(rows, null, 2));
+  });
 
-    while (true) {
-      const line = (await rl.question('sql> ')).trim();
-      if (!line) continue;
-      if (line === '.exit' || line === '.quit') break;
+queryCmd
+  .command('knowledge')
+  .description('Query merged external knowledge entries (workspace/*/knowledge/*.jsonl)')
+  .option('--source <sources>', 'Comma-separated sources (slack,drive,confluence,github)')
+  .option('--status <statuses>', 'Comma-separated statuses (indexed,linked,distilled,skipped)')
+  .option('--classification <classes>', 'Comma-separated classifications')
+  .option('--owner <owners>', 'Comma-separated workspace owners')
+  .option('--since <date>', 'Entries with date >= YYYY-MM-DD')
+  .option('--until <date>', 'Entries with date <= YYYY-MM-DD')
+  .option('--contains <text>', 'Case-insensitive substring match against title, summary, object_id, topics, linked_artifact')
+  .option('--stats', 'Return aggregate counts instead of rows')
+  .option('--limit <n>', 'Maximum entries to return', '50')
+  .option('--json', 'Output JSON (default)')
+  .action(async (options) => {
+    const { queryKnowledge } = await import('./lib/catalog-query.mjs');
+    const splitCsv = (v) => (v ? String(v).split(',').map((s) => s.trim()).filter(Boolean) : null);
+    const out = queryKnowledge(repoRoot, {
+      sources: splitCsv(options.source),
+      statuses: splitCsv(options.status),
+      classifications: splitCsv(options.classification),
+      owners: splitCsv(options.owner),
+      since: options.since ?? null,
+      until: options.until ?? null,
+      contains: options.contains ?? null,
+      stats: Boolean(options.stats),
+      limit: Number(options.limit) || 50,
+    });
+    console.log(JSON.stringify(out, null, 2));
+  });
 
-      try {
-        const rows = queryCatalog({ repoRoot, sql: line });
-        console.log(JSON.stringify(rows, null, 2));
-      } catch (error) {
-        console.error(error.message);
-      }
-    }
-
-    rl.close();
+queryCmd
+  .command('rollup')
+  .description('Weekly goal -> initiative -> moved-task rollup and anchorage check')
+  .option('--weeks <iterations>', 'Comma-separated done iterations (e.g. 2026-W50,2026-W51)')
+  .option('--since <date>', 'Open tasks updated on or after YYYY-MM-DD')
+  .option('--no-rebuild', 'Skip stale-detection auto-rebuild')
+  .option('--json', 'Output JSON (default)')
+  .action(async (options) => {
+    if (options.rebuild !== false) ensureManifestFreshForRead('hey query rollup');
+    const { queryWeeklyRollup } = await import('./lib/catalog-query.mjs');
+    const weeks = options.weeks ? String(options.weeks).split(',').map((s) => s.trim()).filter(Boolean) : [];
+    const out = queryWeeklyRollup(repoRoot, {
+      weeks,
+      since: options.since ?? null,
+    });
+    console.log(JSON.stringify(out, null, 2));
   });
 
 const deps = program.command('deps').description('Structured change-impact dependency catalog (inspect contracts; agents investigate applicability)');
@@ -697,11 +763,11 @@ agent
 const graph = program
   .command('graph')
   .alias('kg')
-  .description('Self-contained Knowledge Graph operations (projection, search, traversal, export)');
+  .description('Self-contained Knowledge Graph operations (projection, traversal, export)');
 
 graph
   .command('build')
-  .description('Rebuild .kg/graph.sqlite and .kg/graph.jsonl from source artifacts')
+  .description('Rebuild .kg/graph.jsonl and .kg/report.json from source artifacts')
   .action(async () => {
     const { runKg } = await import('./kg.mjs');
     await runKg(['build']);
@@ -714,23 +780,6 @@ graph
   .action(async (options) => {
     const { runKg } = await import('./kg.mjs');
     const args = ['stats'];
-    if (options.rebuild === false) args.push('--no-rebuild');
-    await runKg(args);
-  });
-
-graph
-  .command('search')
-  .description('Search nodes in the knowledge graph')
-  .argument('<term>', 'Search query')
-  .option('--ns <namespace>', 'Filter by namespace (mgmt, skill, vocab, question, tacit, mem, ext, src)')
-  .option('--kind <kind>', 'Filter by node kind')
-  .option('--limit <n>', 'Maximum results', '20')
-  .option('--no-rebuild', 'Skip staleness auto-rebuild')
-  .action(async (term, options) => {
-    const { runKg } = await import('./kg.mjs');
-    const args = ['search', term, `--limit=${options.limit}`];
-    if (options.ns) args.push(`--ns=${options.ns}`);
-    if (options.kind) args.push(`--kind=${options.kind}`);
     if (options.rebuild === false) args.push('--no-rebuild');
     await runKg(args);
   });
@@ -833,7 +882,7 @@ graph
   .command('export')
   .description('Export sanitized or full knowledge graph for external consumers')
   .option('--scope <scope>', 'public (sanitized) | all (full)', 'public')
-  .option('--format <format>', 'jsonl | json | sqlite', 'jsonl')
+  .option('--format <format>', 'jsonl | json', 'jsonl')
   .option('--ns <namespaces>', 'Comma-separated namespace filter')
   .option('--out <path>', 'Output destination path')
   .option('--no-rebuild', 'Skip staleness auto-rebuild')
@@ -849,153 +898,10 @@ graph
 graph
   .command('validate')
   .description('Validate knowledge graph source adapters and edge consistency')
-  .option('--strict', 'Treat missing, stale, or orphan kg-encoded YAML targets as hard errors')
   .option('--json', 'Output report as JSON')
   .action(async (options) => {
     const { runKg } = await import('./kg.mjs');
     const args = ['validate'];
-    if (options.strict) args.push('--strict');
-    if (options.json) args.push('--json');
-    await runKg(args);
-  });
-
-graph
-  .command('pending')
-  .description('List missing, stale, invalid, or orphan index/kg-encoded/*.yml targets')
-  .option('--json', 'Output as JSON')
-  .action(async (options) => {
-    const { runKg } = await import('./kg.mjs');
-    const args = ['pending'];
-    if (options.json) args.push('--json');
-    await runKg(args);
-  });
-
-graph
-  .command('stamp')
-  .description('Stamp source_sha256 and validate kg-encoded/v1 YAML file(s)')
-  .argument('<paths...>', 'Encoded YAML file path(s)')
-  .action(async (paths) => {
-    const { runKg } = await import('./kg.mjs');
-    await runKg(['stamp', ...paths]);
-  });
-
-graph
-  .command('scaffold')
-  .description('Create a skeleton kg-encoded/v1 YAML file for AI agent completion')
-  .argument('<target>', 'Source ID (e.g. playbook_x, skill:x), source path, or encoded path')
-  .option('--force', 'Overwrite existing file')
-  .action(async (target, options) => {
-    const { runKg } = await import('./kg.mjs');
-    const args = ['scaffold', target];
-    if (options.force) args.push('--force');
-    await runKg(args);
-  });
-
-graph
-  .command('prune-orphans')
-  .description('Remove orphan index/kg-encoded/*.yml files whose source was archived or removed')
-  .option('--dry-run', 'Preview orphans without deleting')
-  .option('--json', 'Output as JSON')
-  .action(async (options) => {
-    const { runKg } = await import('./kg.mjs');
-    const args = ['prune-orphans'];
-    if (options.dryRun) args.push('--dry-run');
-    if (options.json) args.push('--json');
-    await runKg(args);
-  });
-
-graph
-  .command('guidance')
-  .description('Show procedural DAG guidance and governing rules for a playbook, skill, or step')
-  .argument('<id>', 'Playbook, skill, or proc step ID')
-  .option('--at <step>', 'Active step ID or tool name')
-  .option('--hops <n>', 'Hop horizon', '2')
-  .option('--no-rebuild', 'Skip staleness auto-rebuild')
-  .option('--json', 'Output as JSON')
-  .action(async (id, options) => {
-    const { runKg } = await import('./kg.mjs');
-    const args = ['guidance', id, `--hops=${options.hops}`];
-    if (options.at) args.push(`--at=${options.at}`);
-    if (options.rebuild === false) args.push('--no-rebuild');
-    if (options.json) args.push('--json');
-    await runKg(args);
-  });
-
-graph
-  .command('rules')
-  .description('List active rule:* propositions governing or encoded by target')
-  .argument('[target]', 'Optional repo, entity, skill, or artifact ID')
-  .option('--kind <kind>', 'Filter by invariant | rule | claim')
-  .option('--no-rebuild', 'Skip staleness auto-rebuild')
-  .option('--json', 'Output as JSON')
-  .action(async (target, options) => {
-    const { runKg } = await import('./kg.mjs');
-    const args = ['rules'];
-    if (target) args.push(target);
-    if (options.kind) args.push(`--kind=${options.kind}`);
-    if (options.rebuild === false) args.push('--no-rebuild');
-    if (options.json) args.push('--json');
-    await runKg(args);
-  });
-
-graph
-  .command('frames')
-  .description('Query N-ary grammatical frames and run slot commutation (--vary)')
-  .option('--pred <verb>', 'Filter by atomic predicate verb')
-  .option('--stance <stances>', 'Comma-separated stances (active,pilot,candidate,superseded,rejected,observed)')
-  .option('--where <cond>', 'Slot filter theta[:subrole]=val (repeatable)', (val, prev) => [...prev, val], [])
-  .option('--vary <slot>', 'Run paradigmatic commutation across target slot (theta or theta:subrole)')
-  .option('--source <id>', 'Filter by source artifact/skill ID')
-  .option('--limit <n>', 'Maximum frames', '50')
-  .option('--no-rebuild', 'Skip staleness auto-rebuild')
-  .option('--json', 'Output as JSON')
-  .action(async (options) => {
-    const { runKg } = await import('./kg.mjs');
-    const args = ['frames', `--limit=${options.limit}`];
-    if (options.pred) args.push(`--pred=${options.pred}`);
-    if (options.stance) args.push(`--stance=${options.stance}`);
-    for (const w of options.where ?? []) args.push(`--where=${w}`);
-    if (options.vary) args.push(`--vary=${options.vary}`);
-    if (options.source) args.push(`--source=${options.source}`);
-    if (options.rebuild === false) args.push('--no-rebuild');
-    if (options.json) args.push('--json');
-    await runKg(args);
-  });
-
-graph
-  .command('analogues')
-  .description('Find paradigmatic analogues with FCA facet contrast and slot parity')
-  .argument('<id>', 'Seed node ID or alias (e.g. core-service, hey-mgmt)')
-  .option('--facet <facet>', 'Filter candidates by facet')
-  .option('--slot <slot>', 'Filter candidates filling grammatical slot')
-  .option('--kind <kind>', 'Filter candidates by node kind')
-  .option('--limit <n>', 'Maximum analogues', '10')
-  .option('--no-rebuild', 'Skip staleness auto-rebuild')
-  .option('--json', 'Output as JSON')
-  .action(async (id, options) => {
-    const { runKg } = await import('./kg.mjs');
-    const args = ['analogues', id, `--limit=${options.limit}`];
-    if (options.facet) args.push(`--facet=${options.facet}`);
-    if (options.slot) args.push(`--slot=${options.slot}`);
-    if (options.kind) args.push(`--kind=${options.kind}`);
-    if (options.rebuild === false) args.push('--no-rebuild');
-    if (options.json) args.push('--json');
-    await runKg(args);
-  });
-
-graph
-  .command('analogy')
-  .description('Solve proportional structural analogy A : B :: C : ? over N-ary frames')
-  .argument('<a>', 'Source A')
-  .argument('<b>', 'Target B')
-  .argument('<c>', 'Analogue base C')
-  .option('--limit <n>', 'Maximum answers', '5')
-  .option('--no-rebuild', 'Skip staleness auto-rebuild')
-  .option('--json', 'Output as JSON')
-  .action(async (a, b, c, options) => {
-    const { runKg } = await import('./kg.mjs');
-    const args = ['analogy', a, b, c, `--limit=${options.limit}`];
-    if (options.rebuild === false) args.push('--no-rebuild');
     if (options.json) args.push('--json');
     await runKg(args);
   });
@@ -2199,14 +2105,8 @@ program
   .action(async (options) => {
     let result;
     try {
-      const major = Number(process.versions.node.split('.')[0]);
-      if (major < 22) {
-        throw new Error("Node 22+ required for 'assess' (uses builtin node:sqlite). Upgrade Node or run 'hey validate' and 'hey index build' only.");
-      }
-      const { buildCatalogDatabase } = await import('./lib/catalog-db.mjs');
       const { runAssess } = await import('./lib/assess.mjs');
       buildIndexes(repoRoot);
-      buildCatalogDatabase(repoRoot);
       result = runAssess(repoRoot, { period: options.period, iteration: options.iteration ?? null });
     } catch (err) {
       console.error(err.message);

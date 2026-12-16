@@ -32,7 +32,7 @@ app.get("/health", (c) =>
   })
 )
 
-// Search across items in .hey/catalog.sqlite.
+// Search across items in index/manifest.jsonl.
 app.get("/search", (c) => {
   const q = c.req.query("q") ?? ""
   const limit = Number(c.req.query("limit") ?? 20)

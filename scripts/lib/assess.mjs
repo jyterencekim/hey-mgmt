@@ -1,5 +1,6 @@
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { queryCatalog, dbExists } from './catalog-db.mjs';
+import { loadManifest, buildIndexes } from './indexer.mjs';
 import { validateRepository } from './indexer.mjs';
 
 const PERIOD_DAYS = { daily: 1, weekly: 7, monthly: 30, quarterly: 90 };
@@ -8,29 +9,22 @@ function fmt(date) {
   return date.toISOString().slice(0, 10);
 }
 
-function safeQuery(repoRoot, sql, params = []) {
-  try {
-    return queryCatalog({ repoRoot, sql, params });
-  } catch {
-    return [];
+function countBy(items, key) {
+  const counts = {};
+  for (const item of items) {
+    const k = item[key] ?? '';
+    counts[k] = (counts[k] ?? 0) + 1;
   }
-}
-
-function groupBy(rows, key) {
-  const out = {};
-  for (const row of rows) {
-    const k = row[key] ?? '';
-    out[k] = row.count ?? 0;
-  }
-  return out;
+  return Object.fromEntries(Object.entries(counts).sort((a, b) => b[1] - a[1]));
 }
 
 export function runAssess(repoRoot, options = {}) {
   const root = resolve(repoRoot);
 
-  if (!dbExists(root)) {
-    throw new Error(`Catalog DB not found. Run 'hey db build' first.`);
+  if (!existsSync(resolve(root, 'index/manifest.jsonl'))) {
+    buildIndexes(root);
   }
+  const manifest = loadManifest(root);
 
   const period = options.period ?? 'weekly';
   const iteration = options.iteration ?? null;
@@ -50,77 +44,54 @@ export function runAssess(repoRoot, options = {}) {
   futureDate.setDate(futureDate.getDate() + lookback);
   const future = fmt(futureDate);
 
-  const taskIterationClause = iteration ? ' AND iteration = ?' : '';
-  const withIteration = (params = []) => iteration ? [...params, iteration] : params;
+  const inIter = (item) => !iteration || item.iteration === iteration;
+  const cmpStr = (a, b) => String(a ?? '').localeCompare(String(b ?? ''));
 
-  const completed = safeQuery(
-    root,
-    `SELECT id, title, owner, area, priority, updated_at FROM items WHERE type='task' AND status='done' AND updated_at >= ?${taskIterationClause} ORDER BY updated_at DESC`,
-    withIteration([from])
-  );
+  const completed = manifest
+    .filter((i) => i.type === 'task' && i.status === 'done' && (i.updated_at ?? '') >= from && inIter(i))
+    .sort((a, b) => cmpStr(b.updated_at, a.updated_at))
+    .map(({ id, title, owner, area, priority, updated_at }) => ({ id, title, owner, area, priority, updated_at }));
 
-  const created = safeQuery(
-    root,
-    `SELECT id, type, title, owner, area, created_at FROM items WHERE created_at >= ? ORDER BY created_at DESC`,
-    [from]
-  );
+  const created = manifest
+    .filter((i) => (i.created_at ?? '') >= from)
+    .sort((a, b) => cmpStr(b.created_at, a.created_at))
+    .map(({ id, type, title, owner, area, created_at }) => ({ id, type, title, owner, area, created_at }));
 
-  const decisions = safeQuery(
-    root,
-    `SELECT id, title, created_at FROM items WHERE type='decision' AND created_at >= ? ORDER BY created_at DESC`,
-    [from]
-  );
+  const decisions = manifest
+    .filter((i) => i.type === 'decision' && (i.created_at ?? '') >= from)
+    .sort((a, b) => cmpStr(b.created_at, a.created_at))
+    .map(({ id, title, created_at }) => ({ id, title, created_at }));
 
-  const active = safeQuery(
-    root,
-    `SELECT id, title, owner, area, priority, due_date FROM items WHERE type='task' AND status='ready'${taskIterationClause} ORDER BY priority, due_date`,
-    withIteration([])
-  );
+  const active = manifest
+    .filter((i) => i.type === 'task' && i.status === 'ready' && inIter(i))
+    .sort((a, b) => cmpStr(a.priority, b.priority) || cmpStr(a.due_date, b.due_date))
+    .map(({ id, title, owner, area, priority, due_date }) => ({ id, title, owner, area, priority, due_date }));
 
-  const blocked = safeQuery(
-    root,
-    `SELECT id, title, owner, area, priority FROM items WHERE type='task' AND status='blocked'${taskIterationClause}`,
-    withIteration([])
-  );
+  const blocked = manifest
+    .filter((i) => i.type === 'task' && i.status === 'blocked' && inIter(i))
+    .map(({ id, title, owner, area, priority }) => ({ id, title, owner, area, priority }));
 
-  const overdue = safeQuery(
-    root,
-    `SELECT id, title, owner, area, priority, due_date FROM items WHERE type='task' AND status IN ('ready','doing') AND due_date IS NOT NULL AND due_date < ?${taskIterationClause} ORDER BY due_date`,
-    withIteration([today])
-  );
+  const overdue = manifest
+    .filter((i) => i.type === 'task' && (i.status === 'ready' || i.status === 'doing') && i.due_date && i.due_date < today && inIter(i))
+    .sort((a, b) => cmpStr(a.due_date, b.due_date))
+    .map(({ id, title, owner, area, priority, due_date }) => ({ id, title, owner, area, priority, due_date }));
 
-  const in_progress = safeQuery(
-    root,
-    `SELECT id, title, owner, area, priority FROM items WHERE type='task' AND status='doing'${taskIterationClause}`,
-    withIteration([])
-  );
+  const in_progress = manifest
+    .filter((i) => i.type === 'task' && i.status === 'doing' && inIter(i))
+    .map(({ id, title, owner, area, priority }) => ({ id, title, owner, area, priority }));
 
-  const upcoming_due = safeQuery(
-    root,
-    `SELECT id, title, owner, area, priority, due_date FROM items WHERE type='task' AND status IN ('ready','doing') AND due_date IS NOT NULL AND due_date >= ? AND due_date <= ?${taskIterationClause} ORDER BY due_date`,
-    withIteration([today, future])
-  );
+  const upcoming_due = manifest
+    .filter((i) => i.type === 'task' && (i.status === 'ready' || i.status === 'doing') && i.due_date && i.due_date >= today && i.due_date <= future && inIter(i))
+    .sort((a, b) => cmpStr(a.due_date, b.due_date))
+    .map(({ id, title, owner, area, priority, due_date }) => ({ id, title, owner, area, priority, due_date }));
 
-  const byAreaRows = safeQuery(
-    root,
-    `SELECT area, COUNT(*) as count FROM items WHERE type='task' AND status IN ('ready','doing')${taskIterationClause} GROUP BY area ORDER BY count DESC`,
-    withIteration([])
-  );
+  const openTasks = manifest.filter((i) => i.type === 'task' && (i.status === 'ready' || i.status === 'doing') && inIter(i));
 
-  const byOwnerRows = safeQuery(
-    root,
-    `SELECT owner, COUNT(*) as count FROM items WHERE type='task' AND status IN ('ready','doing')${taskIterationClause} GROUP BY owner ORDER BY count DESC`,
-    withIteration([])
-  );
+  const unassigned = manifest
+    .filter((i) => i.type === 'task' && i.status === 'ready' && (!i.owner || i.owner === '') && inIter(i))
+    .sort((a, b) => cmpStr(a.priority, b.priority))
+    .map(({ id, title, area, priority }) => ({ id, title, area, priority }));
 
-  const unassigned = safeQuery(
-    root,
-    `SELECT id, title, area, priority FROM items WHERE type='task' AND status='ready' AND (owner IS NULL OR owner = '')${taskIterationClause} ORDER BY priority`,
-    withIteration([])
-  );
-
-  // Letter-grade auditing is retired (decision_adr-retire-letter-grade-audit);
-  // health is validation state only.
   let health;
   try {
     const { report } = validateRepository(root);
@@ -143,8 +114,8 @@ export function runAssess(repoRoot, options = {}) {
     current: { active, blocked, overdue, in_progress },
     ahead: {
       upcoming_due,
-      by_area: groupBy(byAreaRows, 'area'),
-      by_owner: groupBy(byOwnerRows, 'owner'),
+      by_area: countBy(openTasks, 'area'),
+      by_owner: countBy(openTasks, 'owner'),
       unassigned,
     },
     health,

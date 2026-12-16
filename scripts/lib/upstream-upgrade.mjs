@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { buildCatalogDatabase } from './catalog-db.mjs';
 import { readTeamSetupStamp, writeTeamSetupStamp } from './desk-setup.mjs';
 import { buildIndexes, validateRepository } from './indexer.mjs';
 
@@ -394,7 +393,6 @@ export function syncUpstreamEngine(repoRoot, options = {}) {
 
   if (rebuild) {
     buildIndexes(root);
-    buildCatalogDatabase(root);
     const kgScript = resolve(root, 'scripts', 'kg.mjs');
     if (existsSync(kgScript)) {
       execFileSync(process.execPath, [kgScript, 'build'], {

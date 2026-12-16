@@ -12,19 +12,19 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { scanEncodedStatus } from './intelligence/lib/encoded-schema.mjs';
 
 // Bump when a new capability ships. Each capability carries its own `version`
 // (the release it landed in); this is the latest the checkout knows about.
-export const CAPABILITIES_VERSION = 5;
+export const CAPABILITIES_VERSION = 6;
 
 // Human-facing "what's new", newest last. Printed by `hey upgrade --changelog`.
 export const CHANGELOG = [
-  { version: 1, items: ['Core checkout: Node dependencies, shared git hooks, derived index + catalog DB.'] },
+  { version: 1, items: ['Core checkout: Node dependencies, shared git hooks, derived index.'] },
   { version: 2, items: ['Local semantic search — retired.'] },
   { version: 3, items: ['Tooling-currency check: compares local hey CLI + skills versions against origin/main and nudges to pull.'] },
-  { version: 4, items: ['Knowledge graph — integrated into mgmt; builds local SQLite projection (.kg/graph.sqlite); powers hey graph and procedure checks.'] },
-  { version: 5, items: ['Self-contained mgmt Knowledge Graph v3 over artifacts, skills, vocab, questions, tacit, memories, and system activity; integrated into hey validate, index build, deps, and board /graph.'] },
+  { version: 4, items: ['Knowledge graph — integrated into mgmt; builds local projection (.kg/graph.jsonl); powers hey graph.'] },
+  { version: 5, items: ['Self-contained mgmt Knowledge Graph v3 over artifacts, skills, vocab, questions, tacit, memories, and System activity; integrated into hey validate, index build, deps, and board /graph.'] },
+  { version: 6, items: ['Retired SQLite runtime dependencies (.hey/catalog.sqlite, .kg/graph.sqlite) and v3.1/v3.2 KG layers; replaced hey db with pure-JSON hey query and slim JSONL graph.'] },
 ];
 
 // Each capability:
@@ -71,33 +71,15 @@ export function cmpVersion(a, b) {
   return 0;
 }
 
-// The knowledge graph projection lives internally in .kg/graph.sqlite (built via
-// ./hey graph build or ./hey index build, see decision_adr-mgmt-self-contained-knowledge-graph).
+// The knowledge graph projection lives internally in .kg/graph.jsonl (built via
+// ./hey graph build or ./hey index build).
 export function intelligenceStatus(repoRoot) {
-  const internalDb = resolve(repoRoot, '.kg/graph.sqlite');
-  if (existsSync(internalDb)) {
-    const built = statSync(internalDb).mtime.toISOString().slice(0, 16).replace('T', ' ');
-    if (existsSync(resolve(repoRoot, 'index/kg-encoded'))) {
-      const enc = scanEncodedStatus(repoRoot, {});
-      const bad = enc.missing.length + enc.stale.length + enc.invalid.length + enc.orphans.length;
-      if (bad > 0) {
-        return {
-          ok: false,
-          detail: `built ${built}Z, but kg-encoded has ${enc.missing.length} missing, ${enc.stale.length} stale, ${enc.invalid.length} invalid, ${enc.orphans.length} orphan (run ./hey graph pending)`,
-          dir: repoRoot,
-          missing: 'encoded',
-        };
-      }
-      return {
-        ok: true,
-        detail: `built ${built}Z (internal, encoded ${enc.fresh.length}/${enc.targets.length} fresh)`,
-        dir: repoRoot,
-        missing: null,
-      };
-    }
+  const internalJsonl = resolve(repoRoot, '.kg/graph.jsonl');
+  if (existsSync(internalJsonl)) {
+    const built = statSync(internalJsonl).mtime.toISOString().slice(0, 16).replace('T', ' ');
     return { ok: true, detail: `built ${built}Z (internal)`, dir: repoRoot, missing: null };
   }
-  return { ok: false, detail: 'not built (.kg/graph.sqlite missing)', dir: repoRoot, missing: 'build' };
+  return { ok: false, detail: 'not built (.kg/graph.jsonl missing)', dir: repoRoot, missing: 'build' };
 }
 
 export const CAPABILITIES = [
@@ -127,7 +109,7 @@ export const CAPABILITIES = [
       const prePush = existsSync(resolve(repoRoot, '.githooks', 'pre-push'));
       return path === '.githooks' && preCommit && prePush
         ? { ok: true, detail: 'core.hooksPath = .githooks (pre-commit + pre-push)' }
-        : { ok: false, detail: path ? `core.hooksPath = ${path}` : 'core.hooksPath unset' };
+        : { ok: false, detail: path ? `core.hooksPath = ${path} (missing .githooks hooks)` : 'core.hooksPath unset' };
     },
     apply(repoRoot, { log }) {
       log('git config core.hooksPath .githooks');
@@ -136,22 +118,21 @@ export const CAPABILITIES = [
   },
   {
     id: 'derived-index',
-    title: 'Derived index + catalog DB built',
+    title: 'Derived index built',
     version: 1,
     kind: 'core',
     check(repoRoot) {
       const manifest = existsSync(resolve(repoRoot, 'index/manifest.jsonl'));
-      const catalog = existsSync(resolve(repoRoot, '.hey/catalog.sqlite'));
-      if (manifest && catalog) return { ok: true, detail: 'index + catalog built' };
-      const missing = [!manifest && 'index/manifest.jsonl', !catalog && '.hey/catalog.sqlite'].filter(Boolean);
-      return { ok: false, detail: `missing ${missing.join(', ')}` };
+      if (manifest) return { ok: true, detail: 'index built' };
+      return { ok: false, detail: 'missing index/manifest.jsonl' };
     },
     async apply(repoRoot, { log }) {
       const { buildIndexes } = await import('./indexer.mjs');
-      const { buildCatalogDatabase } = await import('./catalog-db.mjs');
-      log('building index + catalog DB');
+      log('building index + knowledge graph');
       buildIndexes(repoRoot);
-      buildCatalogDatabase(repoRoot);
+      if (existsSync(resolve(repoRoot, 'scripts/kg.mjs'))) {
+        execFileSync(process.execPath, ['scripts/kg.mjs', 'build'], { cwd: repoRoot, stdio: 'inherit' });
+      }
     },
   },
   {
@@ -170,10 +151,10 @@ export const CAPABILITIES = [
   },
   {
     id: 'intelligence-graph',
-    title: 'Knowledge graph projection (.kg/graph.sqlite: built via ./hey graph build)',
-    version: 5,
+    title: 'Knowledge graph projection (.kg/graph.jsonl: built via ./hey graph build)',
+    version: 6,
     kind: 'optional',
-    prompt: 'Set up the knowledge graph? builds .kg/graph.sqlite (<1s) for graph exploration, procedure guidance, and export.',
+    prompt: 'Set up the knowledge graph? builds .kg/graph.jsonl (<1s) for graph exploration, context compilation, and export.',
     hint: 'enable later with `./hey graph build` or `./hey upgrade --with-optional`',
     check(repoRoot) {
       const { ok, detail } = intelligenceStatus(repoRoot);

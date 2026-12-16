@@ -49,7 +49,7 @@ x_procedure_graph:
       title: Resolve repo shorthand
     - id: plan_from_tasks
       kind: check
-      tool: ./hey db query
+      tool: ./hey query items
       title: 'Plan from task status, joined to runs'
     - id: do_work
       kind: action

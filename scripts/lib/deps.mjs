@@ -1,14 +1,14 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { loadIndexJson, loadManifest } from './indexer.mjs';
+import { openGraph } from './intelligence/lib/query.mjs';
 import { normalizeText } from './text-utils.mjs';
 
-function tryOpenKgDb(repoRoot) {
-  const dbPath = resolve(repoRoot, '.kg', 'graph.sqlite');
-  if (!existsSync(dbPath)) return null;
+function tryLoadKgGraph(repoRoot) {
+  const jsonlPath = resolve(repoRoot, '.kg', 'graph.jsonl');
+  if (!existsSync(jsonlPath)) return null;
   try {
-    return new DatabaseSync(dbPath, { readOnly: true });
+    return openGraph(jsonlPath);
   } catch {
     return null;
   }
@@ -27,16 +27,18 @@ function loadDependencyPayload(repoRoot) {
   };
 }
 
-function buildRelatedArtifacts(record, manifestById, backlinks, kgDb = null) {
-  if (kgDb) {
+function buildRelatedArtifacts(record, manifestById, backlinks, kgGraph = null) {
+  if (kgGraph) {
     const kgId = `mgmt:${record.id}`;
-    const edgeRows = kgDb.prepare('SELECT src, rel, dst FROM edges WHERE derived = 0 AND (src = ? OR dst = ?)').all(kgId, kgId);
-    const nodeStmt = kgDb.prepare('SELECT id, ns, kind, title, source FROM nodes WHERE id = ?');
+    const edgeRows = [
+      ...(kgGraph.out.get(kgId) ?? []),
+      ...(kgGraph.in.get(kgId) ?? []),
+    ].filter((e) => !e.derived);
     const byId = new Map();
 
     for (const edge of edgeRows) {
       const otherId = edge.src === kgId ? edge.dst : edge.src;
-      const otherNode = nodeStmt.get(otherId);
+      const otherNode = kgGraph.nodes.get(otherId);
       if (!otherNode) continue;
       if (otherNode.ns === 'mgmt') {
         const bareId = otherId.slice('mgmt:'.length);
@@ -148,13 +150,9 @@ export function showDependency(options = {}) {
   const manifest = loadManifest(repoRoot);
   const manifestById = new Map(manifest.map((item) => [item.id, item]));
   const backlinks = loadIndexJson(repoRoot, 'backlinks.json', {});
-  const kgDb = tryOpenKgDb(repoRoot);
-  try {
-    return {
-      ...record,
-      related_artifacts: buildRelatedArtifacts(record, manifestById, backlinks, kgDb),
-    };
-  } finally {
-    if (kgDb) kgDb.close();
-  }
+  const kgGraph = tryLoadKgGraph(repoRoot);
+  return {
+    ...record,
+    related_artifacts: buildRelatedArtifacts(record, manifestById, backlinks, kgGraph),
+  };
 }

@@ -22,7 +22,7 @@ Triggers: "start my day", "morning", "출근", "오늘 뭐 할까", or first ses
    - Check connector freshness via `./hey connector status --json`. If any enabled connector has `stale: true`:
      - For `api-token` sources: run `SYSTEM_ACTIVITY_BATCH_NO_GIT_SYNC=1 ./hey activity poll <source>`.
      - For `agent-mcp` sources: fetch recent items since `last_polled_at` using host-agent MCP/plugin tools and pipe into `./hey activity push-events --stdin --owner $MEMBER --prepare`.
-   - Rebuild indexes: `./hey index build && ./hey db build`.
+   - Rebuild indexes: `./hey index build`.
 2. **Compile Morning Surface:**
    - Run `./hey loop digest --member $MEMBER --record --json` (or without `--json` for readable markdown) and `./hey task brief --member $MEMBER`.
    - Check open incoming inbox items (`./hey inbox list --workspace $MEMBER`, `kind === "member-send"`), plus any open `system` inbox items surfaced in `./hey loop brief --member $MEMBER` (`./hey inbox list --workspace system` when acting as `@lead`/`@curator`/`@operator`).
@@ -58,7 +58,7 @@ Triggers: "status check", "snap", "checkpoint", "what's next", "standup", "진�
 Triggers: "wrap up", "end of day", "night", "퇴근", "하루 마감".
 
 1. **Rebuild & Survey:**
-   - Run `./hey index build && ./hey db build`.
+   - Run `./hey index build`.
    - Run `./hey log scaffold --member $MEMBER` to capture today's commits, agent runs, and touched tasks inside `<!-- system:scaffold:start --> ... <!-- system:scaffold:end -->`.
    - Run `bash scripts/repo-survey.sh $MEMBER` and `bash scripts/gh-survey.sh $MEMBER --since 1` to cover sibling repos.
    - Check `./hey task brief --member $MEMBER` for open risks/blocks.

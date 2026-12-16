@@ -310,8 +310,8 @@ describe('knowledge table in catalog SQLite', () => {
   beforeEach(setupTestRepo);
   afterEach(teardownTestRepo);
 
-  it('populates knowledge table from JSONL', async () => {
-    const { buildCatalogDatabase, queryCatalog } = await import('../catalog-db.mjs');
+  it('queries knowledge JSONL directly via queryKnowledge', async () => {
+    const { queryKnowledge } = await import('../catalog-query.mjs');
     const knowledgePath = resolve(testRoot, 'workspace/system/knowledge/2026-04.jsonl');
     writeFileSync(knowledgePath, JSON.stringify({
       id: 'kn_test1', source: 'slack', object_id: 'obj1', object_type: 'slack-message',
@@ -322,15 +322,14 @@ describe('knowledge table in catalog SQLite', () => {
       relevance_score: 0.5, signature: 'sig_001',
     }) + '\n', 'utf8');
 
-    buildCatalogDatabase(testRoot);
-    const rows = queryCatalog({ repoRoot: testRoot, sql: 'SELECT * FROM knowledge' });
+    const rows = queryKnowledge(testRoot);
     assert.equal(rows.length, 1);
     assert.equal(rows[0].id, 'kn_test1');
     assert.equal(rows[0].workspace_owner, 'lead');
   });
 
   it('skips malformed JSONL lines', async () => {
-    const { buildCatalogDatabase, queryCatalog } = await import('../catalog-db.mjs');
+    const { queryKnowledge } = await import('../catalog-query.mjs');
     const knowledgePath = resolve(testRoot, 'workspace/system/knowledge/2026-04.jsonl');
     const validLine = JSON.stringify({
       id: 'kn_test2', source: 'slack', object_id: 'obj2', object_type: 'slack-message',
@@ -340,21 +339,19 @@ describe('knowledge table in catalog SQLite', () => {
     });
     writeFileSync(knowledgePath, `{bad json\n${validLine}\n`, 'utf8');
 
-    buildCatalogDatabase(testRoot);
-    const rows = queryCatalog({ repoRoot: testRoot, sql: 'SELECT * FROM knowledge' });
+    const rows = queryKnowledge(testRoot);
     assert.equal(rows.length, 1);
   });
 
   it('handles missing knowledge directory gracefully', async () => {
-    const { buildCatalogDatabase, queryCatalog } = await import('../catalog-db.mjs');
+    const { queryKnowledge } = await import('../catalog-query.mjs');
     rmSync(resolve(testRoot, 'workspace/system/knowledge'), { recursive: true, force: true });
-    buildCatalogDatabase(testRoot);
-    const rows = queryCatalog({ repoRoot: testRoot, sql: 'SELECT * FROM knowledge' });
+    const rows = queryKnowledge(testRoot);
     assert.equal(rows.length, 0);
   });
 
   it('deduplicates by signature', async () => {
-    const { buildCatalogDatabase, queryCatalog } = await import('../catalog-db.mjs');
+    const { queryKnowledge } = await import('../catalog-query.mjs');
     const knowledgePath = resolve(testRoot, 'workspace/system/knowledge/2026-04.jsonl');
     const entry = {
       id: 'kn_dup1', source: 'slack', object_id: 'obj3', object_type: 'slack-message',
@@ -365,26 +362,8 @@ describe('knowledge table in catalog SQLite', () => {
     const updated = { ...entry, id: 'kn_dup2', title: 'Updated' };
     writeFileSync(knowledgePath, JSON.stringify(entry) + '\n' + JSON.stringify(updated) + '\n', 'utf8');
 
-    buildCatalogDatabase(testRoot);
-    const rows = queryCatalog({ repoRoot: testRoot, sql: 'SELECT * FROM knowledge' });
+    const rows = queryKnowledge(testRoot);
     assert.equal(rows.length, 1);
     assert.equal(rows[0].title, 'Updated');
-  });
-
-  it('detects a stale catalog when knowledge JSONL is newer than SQLite', async () => {
-    const { buildCatalogDatabase, catalogDbNeedsBuild } = await import('../catalog-db.mjs');
-    const knowledgePath = resolve(testRoot, 'workspace/system/knowledge/2026-04.jsonl');
-    writeFileSync(knowledgePath, JSON.stringify({
-      id: 'kn_stale', source: 'slack', object_id: 'obj4', object_type: 'slack-message',
-      title: 'Stale check', summary: 'Initial', url: 'https://example.com',
-      actors: [], workspace_owner: 'lead', date: '2026-04-08',
-      changed_at: '2026-04-08T09:00:00Z', topics: [], classification: 'skip',
-      status: 'indexed', relevance_score: 0.5, signature: 'sig_stale',
-    }) + '\n', 'utf8');
-
-    buildCatalogDatabase(testRoot);
-    const future = new Date(Date.now() + 60_000);
-    utimesSync(knowledgePath, future, future);
-    assert.equal(catalogDbNeedsBuild(testRoot), true);
   });
 });

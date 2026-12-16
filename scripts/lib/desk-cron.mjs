@@ -129,7 +129,7 @@ export function renderCronJob(repoRoot, options = {}) {
   } else if (jobId === 'desk-morning-prep') {
     steps.push(
       '2. Run `HEY_REPO_ROOT="' + root + '" ./hey connector status --json`; if any `local_runnable` connector is marked `"stale": true`, run one catch-up pass (`./hey activity poll <source>` for `api-token`, or MCP fetch + `./hey activity push-events --stdin` for `agent-mcp`).',
-      '3. Run `HEY_REPO_ROOT="' + root + `" ./hey index build && HEY_REPO_ROOT="${root}" ./hey db build\`.`,
+      '3. Run `HEY_REPO_ROOT="' + root + '" ./hey index build`.',
       '4. Run `HEY_REPO_ROOT="' + root + `" ./hey loop digest --member ${member} --record\`.`,
       '5. Run `HEY_REPO_ROOT="' + root + `" ./hey cron complete --job ${jobId} --status ok --json\`.`,
       `6. Stage \`workspace/${member}/logs/\` only, commit ("digest: morning ${member}") if changed, and push to origin.`,

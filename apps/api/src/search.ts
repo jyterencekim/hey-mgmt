@@ -1,5 +1,4 @@
-import { DatabaseSync } from "node:sqlite"
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { repoRoot } from "./env.js"
 
@@ -14,14 +13,45 @@ export type SearchResult = {
   updated_at: string
 }
 
-let db: DatabaseSync | null = null
+let cachedMtime = 0
+let cachedItems: SearchResult[] = []
 
-function getDb(): DatabaseSync | null {
-  if (db) return db
-  const dbPath = join(repoRoot, ".hey", "catalog.sqlite")
-  if (!existsSync(dbPath)) return null
-  db = new DatabaseSync(dbPath, { readOnly: true })
-  return db
+function getItems(): SearchResult[] {
+  const manifestPath = join(repoRoot, "index", "manifest.jsonl")
+  if (!existsSync(manifestPath)) return []
+  const mtime = statSync(manifestPath).mtimeMs
+  if (mtime !== cachedMtime) {
+    const lines = readFileSync(manifestPath, "utf8").split("\n").filter(Boolean)
+    const parsed: SearchResult[] = []
+    for (const line of lines) {
+      try {
+        const row = JSON.parse(line) as Partial<SearchResult>
+        if (row.id && row.type && row.path) {
+          parsed.push({
+            id: row.id,
+            type: row.type,
+            title: row.title ?? row.id,
+            path: row.path,
+            status: row.status ?? null,
+            priority: row.priority ?? null,
+            owner: row.owner ?? null,
+            updated_at: row.updated_at ?? "",
+          })
+        }
+      } catch {
+        // skip malformed line
+      }
+    }
+    parsed.sort((a, b) => {
+      if (a.updated_at !== b.updated_at) return b.updated_at.localeCompare(a.updated_at)
+      const pa = TYPE_PRIORITY[a.type] ?? 99
+      const pb = TYPE_PRIORITY[b.type] ?? 99
+      return pa - pb
+    })
+    cachedItems = parsed
+    cachedMtime = mtime
+  }
+  return cachedItems
 }
 
 const TYPE_PRIORITY: Record<string, number> = {
@@ -34,25 +64,15 @@ const TYPE_PRIORITY: Record<string, number> = {
 }
 
 export function searchItems(query: string, limit = 20): SearchResult[] {
-  const trimmed = query.trim()
+  const trimmed = query.trim().toLowerCase()
   if (!trimmed) return []
-  const handle = getDb()
-  if (!handle) return []
-  const like = `%${trimmed}%`
-  const stmt = handle.prepare(`
-    SELECT id, type, title, path, status, priority, owner, updated_at
-    FROM items
-    WHERE title LIKE ? OR id LIKE ?
-    ORDER BY updated_at DESC
-    LIMIT ?
-  `)
-  const rows = stmt.all(like, like, Math.max(1, Math.min(100, limit))) as SearchResult[]
-  // Stable secondary sort: keep updated_at-desc but lift tasks ahead of
-  // same-day notes/playbooks since they're usually what people are after.
-  return rows.sort((a, b) => {
-    if (a.updated_at !== b.updated_at) return 0
-    const pa = TYPE_PRIORITY[a.type] ?? 99
-    const pb = TYPE_PRIORITY[b.type] ?? 99
-    return pa - pb
-  })
+  const max = Math.max(1, Math.min(100, limit))
+  const out: SearchResult[] = []
+  for (const item of getItems()) {
+    if (item.title.toLowerCase().includes(trimmed) || item.id.toLowerCase().includes(trimmed)) {
+      out.push(item)
+      if (out.length >= max) break
+    }
+  }
+  return out
 }

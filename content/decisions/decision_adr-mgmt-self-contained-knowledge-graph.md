@@ -3,10 +3,10 @@ id: decision_adr-mgmt-self-contained-knowledge-graph
 type: decision
 title: "ADR: Self-contained hey-mgmt Knowledge Graph (v3) — discard external repo coupling, unify internal stores, and wire consumers"
 created_at: '2026-12-03'
-updated_at: '2026-12-08'
+updated_at: '2026-12-16'
 owner: lead
 status: active
-decision_status: accepted
+decision_status: superseded
 owners:
   - lead
 tags:
@@ -15,6 +15,8 @@ tags:
   - Documentation
   - Automation
 relations:
+  - type: superseded_by
+    target: decision_adr-retire-sqlite-and-slim-knowledge-graph
   - type: supersedes
     target: decision_adr-consolidate-intelligence-graph-into-mgmt
   - type: supersedes

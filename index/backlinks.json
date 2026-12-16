@@ -189,13 +189,11 @@
   "decision_adr-mgmt-self-contained-knowledge-graph": [
     "decision_adr-consolidate-intelligence-graph-into-mgmt",
     "decision_adr-kg-v2-operating-decisions",
+    "decision_adr-retire-sqlite-and-slim-knowledge-graph",
     "note_kg-propositional-procedural-encoding"
   ],
   "playbook_loop-control-usage-guide": [
     "decision_adr-loop-control-driver-surface"
-  ],
-  "decision_adr-consolidate-intelligence-graph-into-mgmt": [
-    "decision_adr-mgmt-self-contained-knowledge-graph"
   ],
   "decision_adr-goal-as-seventh-type": [
     "playbook_operating-philosophy",
@@ -209,5 +207,14 @@
   ],
   "decision_adr-retire-loop-and-fold-for-pull-brief": [
     "playbook_bounded-breadth-focus"
+  ],
+  "decision_adr-retire-sqlite-and-slim-knowledge-graph": [
+    "decision_adr-mgmt-self-contained-knowledge-graph"
+  ],
+  "decision_adr-consolidate-intelligence-graph-into-mgmt": [
+    "decision_adr-mgmt-self-contained-knowledge-graph"
+  ],
+  "decision_adr-retire-text-search-and-dep-matching": [
+    "decision_adr-retire-sqlite-and-slim-knowledge-graph"
   ]
 }

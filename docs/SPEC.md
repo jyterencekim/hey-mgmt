@@ -4,7 +4,7 @@ This repository implements the Markdown-first Agentic Team OS spec with a **port
 
 - **Layer 1 — Canonical shared artifacts:** `content/` (`goal`, `initiative`, `task`, `decision`, `meeting`, `playbook`, `note`) + controlled vocabularies (`content/vocab/`)
 - **Layer 2 — Personal & operational ledgers:** `workspace/{member}/` (`inbox/`, `logs/`, `focus/`, `questions/`, `tacit/`, `memory/`) + optional collector runtime (`workspace/system/`)
-- **Layer 3 — Disposable derived projections:** `index/`, `.hey/catalog.sqlite`, and `.kg/graph.sqlite` (Knowledge Graph v3.2)
+- **Layer 3 — Disposable derived projections:** `index/`, and `.kg/graph.jsonl` (Knowledge Graph v3.2)
 - **Single CLI:** `./hey`
 
 Intentional simplification:

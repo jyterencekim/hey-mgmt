@@ -53,7 +53,7 @@ Golden Principles는 지식 베이스를 깔끔하게 유지하는 기준이다.
 - **3계층 경계 명시:**
   1. **Layer 1 (코어 계약):** `content/`의 7가지 정본 아티팩트(`goal`, `initiative`, `task`, `decision`, `meeting`, `playbook`, `note`)와 `content/vocab/` 통제 어휘.
   2. **Layer 2 (운영 원장):** `workspace/{member}/` 아래 `inbox/`, `logs/`, `focus/`, `questions/`, `tacit/` 같은 개인 연속성 및 원시 입력 원장.
-  3. **Layer 3 (파생 투영):** `index/`, `.hey/catalog.sqlite`, `.kg/graph.sqlite` 등 언제든 지우고 결정론적으로 재구축할 수 있는 인덱스·지식 그래프.
+  3. **Layer 3 (파생 투영):** `index/`, `.kg/graph.jsonl` 등 언제든 지우고 결정론적으로 재구축할 수 있는 인덱스·지식 그래프.
 - **팀 기준(Dogma)과 개인 노하우(Know-how) 분리:** 모든 구성원과 에이전트가 지켜야 할 필수 불변식과 스키마(`MUST`)는 공유 플레이북·ADR로 고정하고, 시간 블록이나 집중 요령 같은 개인 노하우는 자발적 공유 영역으로 남긴다.
 
 ## 원칙 2: 고정된 리듬과 3계층 작업 모델

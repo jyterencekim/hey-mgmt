@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { validateArtifacts } from './validate.mjs';
@@ -182,15 +182,22 @@ function buildFacetIndexes(manifest) {
   };
 }
 
-function writeJson(path, value) {
+let tmpSeq = 0;
+
+function writeAtomic(path, content) {
   ensureDir(dirname(path));
-  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+  const tmpPath = `${path}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`;
+  writeFileSync(tmpPath, content, 'utf8');
+  renameSync(tmpPath, path);
+}
+
+function writeJson(path, value) {
+  writeAtomic(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
 function writeJsonl(path, entries) {
-  ensureDir(dirname(path));
   const payload = entries.map((entry) => JSON.stringify(entry)).join('\n');
-  writeFileSync(path, `${payload}${entries.length ? '\n' : ''}`, 'utf8');
+  writeAtomic(path, `${payload}${entries.length ? '\n' : ''}`);
 }
 
 function buildManifestEntries(root, artifacts) {

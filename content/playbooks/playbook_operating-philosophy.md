@@ -58,7 +58,7 @@ Work through any agent, editor, or CLI; all read and write the same ledger in `c
 - **Keep the 3-layer boundary clear:**
   1. **Layer 1 (Core Contract):** 7 canonical artifact types in `content/` (`goal`, `initiative`, `task`, `decision`, `meeting`, `playbook`, `note`) plus controlled vocabularies in `content/vocab/`.
   2. **Layer 2 (Operational Ledgers):** `workspace/{member}/` (`inbox/`, `logs/`, `focus/`, `questions/`, `tacit/`) for personal continuity and raw intake.
-  3. **Layer 3 (Derived Projections):** Disposable `index/`, `.hey/catalog.sqlite`, and `.kg/graph.sqlite` rebuilt deterministically from Layers 1–2.
+  3. **Layer 3 (Derived Projections):** Disposable `index/`, and `.kg/graph.jsonl` rebuilt deterministically from Layers 1–2.
 - **Separate Team Dogma from Personal Know-How:** Mandatory team invariants and schema contracts (`MUST`) live in shared playbooks and ADRs; personal time-blocking or focus tips (`Know-how`) are shared voluntarily and never mandated.
 
 ## Principle 2: Fixed Cadence, Three-Tier Work Model

@@ -18,8 +18,6 @@
     "validate": "node scripts/hey.mjs validate",
     "index:build": "node scripts/hey.mjs index build",
     "index:watch": "node scripts/hey.mjs index watch",
-    "db:build": "node scripts/hey.mjs db build",
-    "db:query": "node scripts/hey.mjs db query",
     "graph:build": "node scripts/hey.mjs graph build",
     "graph:validate": "node scripts/hey.mjs graph validate",
     "graph:stats": "node scripts/hey.mjs graph stats",

@@ -58,14 +58,14 @@ describe('capabilities registry', () => {
 });
 
 describe('intelligenceStatus', () => {
-  it('checks internal .kg/graph.sqlite build state', () => {
+  it('checks internal .kg/graph.jsonl build state', () => {
     const base = mkdtempSync(join(tmpdir(), 'hey-cap-'));
     const mgmt = join(base, 'hey-mgmt');
     mkdirSync(mgmt);
     assert.equal(intelligenceStatus(mgmt).missing, 'build');
     assert.equal(intelligenceStatus(mgmt).ok, false);
     mkdirSync(join(mgmt, '.kg'), { recursive: true });
-    writeFileSync(join(mgmt, '.kg/graph.sqlite'), '');
+    writeFileSync(join(mgmt, '.kg/graph.jsonl'), '');
     const s = intelligenceStatus(mgmt);
     assert.equal(s.ok, true);
     assert.match(s.detail, /^built \d{4}-\d{2}-\d{2}/);

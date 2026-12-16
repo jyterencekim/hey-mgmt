@@ -41,7 +41,7 @@ Map team members in `workspace/system/config/external-activity.yml` (`collector.
 
 For members who opt in with `x_ceremony_cron: true` in `content/vocab/members.yml` (see [`workspace/system/ceremony-crons.md`](../../workspace/system/ceremony-crons.md)):
 
-- **Morning Digest:** `git pull --rebase && ./hey index build && ./hey db build && ./hey loop digest --member <id> --record` (writes `<!-- system:digest:start -->` without touching `## Plan`) → commit & push `workspace/<id>/logs/`.
+- **Morning Digest:** `git pull --rebase && ./hey index build && ./hey loop digest --member <id> --record` (writes `<!-- system:digest:start -->` without touching `## Plan`) → commit & push `workspace/<id>/logs/`.
 - **Evening Scaffold:** `./hey index build && ./hey log scaffold --member <id>` → commit & push `workspace/<id>/logs/`.
 - **Team Ceremonies:** `./hey iteration prepackage` (weekly) and `./hey initiative alert` (weekdays).
 

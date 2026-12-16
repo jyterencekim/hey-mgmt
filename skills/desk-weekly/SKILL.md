@@ -16,11 +16,11 @@ Triggers: "weekly sync", "close this week", "start next week's iteration", "주�
 
 1. **Rebuild State:**
    ```bash
-   ./hey index build && ./hey db build
+   ./hey index build
    ```
 2. **Prepackage & Survey:**
    - Run `./hey iteration prepackage` (optionally `--no-pr` offline) to collect merged PRs, finished tasks, and open carry-overs.
-   - Check active roadmaps (`./hey db query "SELECT id, title, owner FROM items WHERE status='plan'"`), blocked tasks (`./hey db query "SELECT id, title, owner FROM items WHERE type='task' AND status='blocked'"`), recently done tasks, and `./hey validate`.
+   - Check active roadmaps (`./hey query items --status plan`), blocked tasks (`./hey query items --type task --status blocked`), recently done tasks, and `./hey validate`.
 3. **Close Outgoing Iteration Log (if active `YYYY-WNN` exists):**
    - Read `content/notes/**/note_iteration-log-*.md` for the outgoing week.
    - Summarize accomplishments against `## Goals`, list incomplete tasks (`carry_over` vs `drop`), capture retro observations, verbalize root causes for any task carried `>= 2` weeks (`x_slip_count >= 2` or repeated across 2+ iteration logs) and patch 1–2 governing rules/playbooks or file `./hey inbox flag-gap` (`OP4` closed loop), and update `status: done`.
@@ -41,9 +41,9 @@ Triggers: "review roadmap", "team progress", "로드맵 점검", "진행 현황"
 
 Triggers: "hygiene check", "clean up backlog", "백로그 정리".
 
-1. Run `./hey index build && ./hey db build && ./hey validate`.
+1. Run `./hey index build && ./hey validate`.
 2. Check:
-   - Ready tasks without an owner (`./hey db query "SELECT id, title, area FROM items WHERE type='task' AND status='ready' AND (owner IS NULL OR owner = '')"`).
+   - Ready tasks without an owner (`./hey query items "SELECT id, title, area FROM items WHERE type='task' AND status='ready' AND (owner IS NULL OR owner = '')"`).
    - Open `system` inbox queue (`./hey inbox list --workspace system`) so `flag-gap` and `initiative alert` items are triaged even without a dedicated bot.
    - Blocked tasks missing `blocked_by` relations.
    - Stale hygiene signals (`./hey hygiene check`).

@@ -55,8 +55,8 @@ Before changing files, Codex MUST:
 
 1. Read `AGENTS.md` for repo rules.
 2. Read the English or Korean style guide that matches the output language.
-3. Investigate whether cross-component dependencies or `ChangeImpact` contracts apply (`./hey deps list`, `./hey deps show <id>`, `content/notes/dependencies/`, `./hey graph rules`) for change-intent work.
-4. Check existing artifacts via `./hey db query`, `./hey graph search`, or `rg` before creating a new artifact.
+3. Investigate whether cross-component dependencies or `ChangeImpact` contracts apply (`./hey deps list`, `./hey deps show <id>`, `content/notes/dependencies/`) for change-intent work.
+4. Check existing artifacts via `./hey query items`, `./hey query items --contains`, or `rg` before creating a new artifact.
 5. Use `./hey new --type <type> --title "..."` for new artifacts unless there is a clear reason to hand-write one.
 6. Check `content/vocab/` before using owners, tags, projects, or entities.
 
@@ -121,8 +121,8 @@ Use this at the top of Codex sessions when strict compliance matters:
 
 ```text
 Follow content/playbooks/playbook_codex-agent-compliance-guide.md exactly.
-Before change-intent work, investigate dependencies/ChangeImpact contracts (./hey deps list, content/notes/dependencies/, ./hey graph rules) and surface obligations.
-Before creating artifacts, check existing ones via `./hey db query`, `./hey graph search`, or `rg`.
+Before change-intent work, investigate dependencies/ChangeImpact contracts (./hey deps list, content/notes/dependencies/) and surface obligations.
+Before creating artifacts, check existing ones via `./hey query items`, `./hey query items --contains`, or `rg`.
 For retrieval-intent requests, follow content/playbooks/playbook_retrieval-protocol.md and show compressed Retrieval Proof.
 After artifact changes, run principles review and ./hey validate.
 Preserve user work during git operations.

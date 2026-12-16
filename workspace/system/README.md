@@ -35,7 +35,7 @@ In step 4, `finalizeReflectionDecisions()` routes each decision through the refl
 | --- | --- | --- | --- |
 | Observations | `workspace/system/observations/YYYY-MM-DD.md` | Yes | Daily staging area. Human-browsable, deletable. |
 | Durable index | `workspace/system/knowledge/YYYY-MM.jsonl` | Yes | Append-only pointer entries written after reflection. |
-| Search cache | `.hey/catalog.sqlite` `knowledge` table | No | Rebuilt by `./hey db build`; queryable via `./hey db query`. |
+| Search cache | `knowledge` table | No | Rebuilt by `./hey index build`; queryable via `./hey query items`. |
 
 ### Compaction
 
@@ -43,7 +43,7 @@ Normal pipeline writes are append-only to reduce Git conflicts between concurren
 
 ```bash
 ./hey activity compact-knowledge
-./hey db build
+./hey index build
 ```
 
 Or run the threshold-gated check:
@@ -55,7 +55,7 @@ Or run the threshold-gated check:
 ### Search
 
 ```bash
-./hey db query "SELECT title, url, date FROM knowledge WHERE status IN ('indexed','linked') AND (title LIKE '%webhook%' OR summary LIKE '%webhook%') ORDER BY date DESC LIMIT 20"
-./hey db query "SELECT title, url, date FROM knowledge WHERE source='slack' AND (title LIKE '%accounting%' OR summary LIKE '%accounting%') ORDER BY date DESC LIMIT 20"
+./hey query items "SELECT title, url, date FROM knowledge WHERE status IN ('indexed','linked') AND (title LIKE '%webhook%' OR summary LIKE '%webhook%') ORDER BY date DESC LIMIT 20"
+./hey query items "SELECT title, url, date FROM knowledge WHERE source='slack' AND (title LIKE '%accounting%' OR summary LIKE '%accounting%') ORDER BY date DESC LIMIT 20"
 ./hey activity status
 ```

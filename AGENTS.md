@@ -18,7 +18,7 @@ Only `content/` and `workspace/` are canonical. Never hand-edit `index/`, `.hey/
 | `skills/` | Canonical cross-agent skills (`skills/<slug>/SKILL.md`), mirrored to `.agents/skills/` & `.claude/skills` | Yes |
 | `workspace/{name}/` | Personal artifacts, `memory/MEMORY.md`, `inbox/`, `logs/`, `ideas/`, `local/` (gitignored), `.omc/` (gitignored) | Yes |
 | `workspace/system/` | Optional external activity collector runtime & config | Yes |
-| `index/` · `.hey/` · `.kg/` | Derived indexes (`./hey index build`), SQLite DB (`./hey db build`), KG (`.kg/graph.sqlite`) | No |
+| `index/` · `.hey/` · `.kg/` | Derived indexes (`./hey index build`), SQLite DB (`./hey index build`), KG (`.kg/graph.jsonl`) | No |
 
 ### 7 Artifact Types (`docs/TEMPLATES.md`, external docs in `docs/references/`)
 
@@ -38,9 +38,9 @@ Every artifact requires `id`, `type`, `title`, `created_at`, `updated_at`, `stat
 ./hey validate [--with-kg]                                        # validate artifacts, schemas & KG
 ./hey new --type <type> --title "..." --area Core --owner $MEMBER # create artifact (--workspace $MEMBER for personal)
 ./hey task list [--status ready] [--area Core]                    # list tasks
-./hey db query "<sql>" && ./hey repos resolve "query"          # query catalog DB & route repos
+./hey query items "<sql>" && ./hey repos resolve "query"          # query catalog DB & route repos
 ./hey deps list && ./hey deps show <id>                          # inspect change-impact contracts
-./hey index build && ./hey db build && ./hey graph build          # rebuild indexes, SQLite DB & KG v3.1
+./hey index build && ./hey graph build          # rebuild indexes, SQLite DB & KG v3.1
 ./hey task <brief|health> [--member $MEMBER]                      # v3 Pull Brief (WIP <= 2, Must-Pull, Next 3, Inbox) & CONWIP health
 ./hey where [--member $MEMBER] [--lang ko|en] [--cause "..." --result "..." | --summary "..."] [--plan-add|--plan-replace|--plan-done "..."] [--snap|--no-snap]
 ./hey question <log|list|show|curate|promote|weekly>              # human question ledger
@@ -58,7 +58,7 @@ Every artifact requires `id`, `type`, `title`, `created_at`, `updated_at`, `stat
 ## Core Rules & Session Workflows
 
 1. **Portable Core (`ARCH1–3`, `OP1`):** Keep artifacts as plain markdown + frontmatter + git with no runtime lock-in; prefix custom fields with `x_*`.
-2. **Validation & Principles (`GP1–7`, `OP2–7`):** Use `content/vocab/` values (`GP2`, `GP7`), cite `sources` (`GP1`, `GP6`), check existing artifacts via `./hey db query` or `./hey graph search` before creating (`GP3`), keep 1-week scope (`GP4`, `OP2`), link via `relations` (`GP5`), route raw intake to `inbox/` (`OP3`), and run `./hey validate` after edits (`skills/mgmt-principles/SKILL.md`).
+2. **Validation & Principles (`GP1–7`, `OP2–7`):** Use `content/vocab/` values (`GP2`, `GP7`), cite `sources` (`GP1`, `GP6`), check existing artifacts via `./hey query items` or `./hey query items --contains` before creating (`GP3`), keep 1-week scope (`GP4`, `OP2`), link via `relations` (`GP5`), route raw intake to `inbox/` (`OP3`), and run `./hey validate` after edits (`skills/mgmt-principles/SKILL.md`).
    - **Public Interface & Case-by-Case Disclosure (`OP7`):** `mgmt` is an always-public team document space without RBAC read walls. Check `workspace/$MEMBER/profile.md` (`## Disclosure Policy`, default `ask-sensitive`); whenever input looks like sensitive personal data, private DMs/prompts, or confidential material, ask first and record only what is explicitly permitted case by case (`--consent`), keeping unpermitted notes in gitignored `workspace/$MEMBER/local/`.
    - **Public-Good Artifacts & Opt-In Lock (`OP7`):** Shared `content/` artifacts are team public goods (`owner` marks accountability, leaving edits open to teammates and agents). Restrict edits only when frontmatter explicitly declares `x_lock: owner-only` or `x_lock: human-only` (alongside human-set `goal`s).
 3. **Task Status & Tree Hygiene:** Keep task/initiative statuses current and walk connected items (`### Task Status Hygiene`).
@@ -84,7 +84,7 @@ Regardless of whether the session runs in **Claude Code**, **Codex**, **Antigrav
 
 0. **First-Run Bootstrap Gate:** Check `.env` or run `./hey setup wizard --next-only --json`. If `.env` is missing, `MEMBER` is `your-name`, or `state.day2_mode === false`, load [`skills/desk-bootstrap/SKILL.md`](skills/desk-bootstrap/SKILL.md) + [`BOOTSTRAP.md`](BOOTSTRAP.md). Once `state.day2_mode === true`, skip `BOOTSTRAP.md`.
 1. **Identity & memory:** Read `MEMBER`/`LANGUAGE` from `.env` and `workspace/$MEMBER/memory/MEMORY.md` when needed.
-2. **Ceremony / planning start (skip for standalone Q&A or single-file review):** Check `./hey inbox list --workspace $MEMBER`, resolve overdue hard deadlines (`./hey db query "SELECT id, title, priority, due_date FROM items WHERE type='task' AND owner='$MEMBER' AND status IN ('ready','doing','blocked') AND due_date < '$TODAY' ORDER BY due_date ASC"` — `due_date` is for hard external deadlines only), and catch up any `stale: true` connector from `./hey connector status --json`.
+2. **Ceremony / planning start (skip for standalone Q&A or single-file review):** Check `./hey inbox list --workspace $MEMBER`, resolve overdue hard deadlines (`./hey query items --type task --owner $MEMBER --overdue` — `due_date` is for hard external deadlines only), and catch up any `stale: true` connector from `./hey connector status --json`.
 
 ### Retrieval, Display & Passive Capture
 
@@ -92,7 +92,7 @@ Regardless of whether the session runs in **Claude Code**, **Codex**, **Antigrav
 - **Task Display:** Lead member-facing replies with `title`, not `id` — e.g. `Fix webhook retry backoff (\`task_fix-webhook-retry-backoff\`, \`do\`)`.
 - **Passive Detection (free conversation only):** Offer `/idea`, `/promote`, or `/task` (only with clear commitment + deliverable/deadline) at most once; log doc/skill drift via `./hey inbox flag-gap`, substantive questions via `./hey question log --source agent-passive`, and reusable taste/rules via `./hey tacit capture --source agent-passive` (honoring `#prompt-privacy`). Keep rhetorical taste as guidelines, never regex lints.
 - **Human-Only Goals:** Never create, edit, or `/promote` `content/goals/goal_*.md`.
-- **Cross-Repo & Change Contracts:** Run `./hey repos resolve "<topic>"`, check `../<shared-libs-repo>/INDEX.md` before writing shared helpers (`skills/shared-libs/SKILL.md`), and before cross-component/schema/config changes investigate whether dependencies or `ChangeImpact` contracts apply (`./hey deps list`, `./hey deps show <id>`, `content/notes/dependencies/`, `./hey graph rules`).
+- **Cross-Repo & Change Contracts:** Run `./hey repos resolve "<topic>"`, check `../<shared-libs-repo>/INDEX.md` before writing shared helpers (`skills/shared-libs/SKILL.md`), and before cross-component/schema/config changes investigate whether dependencies or `ChangeImpact` contracts apply (`./hey deps list`, `./hey deps show <id>`, `content/notes/dependencies/`).
 
 ### Git Worktrees, Commit Hygiene & Codex Closeout
 
@@ -124,4 +124,4 @@ Users interact in natural language across any agent; canonical skills live in [`
 | End of day wrap-up, reflection, push | `skills/desk-daily/SKILL.md` (`close`) · `./hey log scaffold`, `./hey validate` | `/night` |
 | Connect external tools & agent-managed cron | `skills/desk-connectors/SKILL.md` · `./hey connector secret\|configure\|test`, `./hey cron render` (never OS cron) | — |
 | Weekly iteration rotation & hygiene | `skills/desk-weekly/SKILL.md` · `./hey iteration prepackage`, `./hey hygiene`, `./hey assess` | `/sync`, `/clean`, `/review-roadmap` |
-| Create/query/validate artifacts & web board | `./hey new`, `./hey db query`, `./hey validate` · `pnpm dev` (`apps/board` + `apps/api`) | `/task`, `/idea`, `/promote`, `/launch-frontend` |
+| Create/query/validate artifacts & web board | `./hey new`, `./hey query items`, `./hey validate` · `pnpm dev` (`apps/board` + `apps/api`) | `/task`, `/idea`, `/promote`, `/launch-frontend` |

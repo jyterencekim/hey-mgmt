@@ -6,12 +6,12 @@ Review all active roadmaps/plans and their progress.
 1. Rebuild indexes:
    ```bash
    ./hey index build
-   ./hey db build
+   ./hey index build
    ```
 
 2. Find all plan artifacts:
    ```bash
-   ./hey db query "SELECT id, title, owner, area, status FROM items WHERE status='plan' ORDER BY updated_at DESC"
+   ./hey query items --status plan
    ```
 
 3. For each plan artifact found:
@@ -19,7 +19,7 @@ Review all active roadmaps/plans and their progress.
    b. Identify child tasks from `relations` (look for `blocks`, `implements` relations)
    c. Check the status of each child task:
       ```bash
-      ./hey db query "SELECT id, title, status, owner, priority FROM items WHERE id IN ('task_child1', 'task_child2', ...);"
+      ./hey query items --id "task_child1,task_child2"
       ```
    d. Read the Progress Log section from the plan body
 

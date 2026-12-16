@@ -81,7 +81,7 @@ If a change updates this routing policy in practice, this playbook MUST be updat
 Agents SHOULD follow this order:
 
 1. Read this playbook for placement policy.
-2. Use `./hey db query`, `./hey graph search`, or `./hey context compile` to find nearby artifacts and prior work.
+2. Use `./hey query items`, `./hey query items --contains`, or `./hey context compile` to find nearby artifacts and prior work.
 3. Inspect the local directory only as needed to resolve edge cases.
 4. Link to existing artifacts with `relations` instead of copying content.
 

@@ -10,7 +10,7 @@ Run these steps in order:
 1. Rebuild indexes and database:
    ```bash
    ./hey index build
-   ./hey db build
+   ./hey index build
    ```
 
 2. Run the assessment for the requested period (default: weekly):

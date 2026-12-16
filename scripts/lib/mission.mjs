@@ -176,7 +176,7 @@ export function compileMissionBrief(repoRoot, options = {}) {
         }
       : null,
     dependencies: {
-      instruction: 'Investigate whether cross-component dependencies or ChangeImpact contracts apply before making changes (check content/notes/dependencies/, ./hey deps list, ./hey deps show <id>, and ./hey graph rules).',
+      instruction: 'Investigate whether cross-component dependencies or ChangeImpact contracts apply before making changes (check content/notes/dependencies/, ./hey deps list, and ./hey deps show <id>).',
       area_candidates: areaDependencies,
     },
     approval_boundary: {

@@ -11,10 +11,8 @@ import { basename, dirname, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { CAPABILITIES, cmpVersion } from './capabilities.mjs';
-import { buildCatalogDatabase } from './catalog-db.mjs';
 import { parseArtifact, writeArtifact } from './content-io.mjs';
 import { buildIndexes, validateRepository } from './indexer.mjs';
-import { scanEncodedStatus } from './intelligence/lib/encoded-schema.mjs';
 import {
   isSystemMemberEntry,
   listMemberEntries,
@@ -289,7 +287,6 @@ function probeRuntimeTools(repoRoot) {
   const gh = runProbe('gh', ['--version'], repoRoot);
   const ghAuth = gh.ok ? runProbe('gh', ['auth', 'status'], repoRoot) : { ok: false, output: '' };
   const gcm = runProbe('git-credential-manager', ['--version'], repoRoot);
-  const sqlite3 = runProbe('sqlite3', ['--version'], repoRoot);
   const ttyd = runProbe('ttyd', ['--version'], repoRoot);
   const tmux = runProbe('tmux', ['-V'], repoRoot);
 
@@ -321,10 +318,6 @@ function probeRuntimeTools(repoRoot) {
     gcm: {
       installed: gcm.ok,
       version: gcm.ok ? gcm.output.split('\n')[0] : null,
-    },
-    sqlite3: {
-      installed: sqlite3.ok,
-      version: sqlite3.ok ? sqlite3.output.split(' ')[0] : null,
     },
     board_terminal: {
       ttyd: ttyd.ok,
@@ -985,14 +978,14 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
         plain_title_ko: '준비 완료 확인 & 첫 업무 시작',
         plain_title_en: 'Ready Check & First Day Start',
         fields: [
-          { key: 'validate_with_kg', default: true, note: 'Verify 0 validation/KG hard errors' },
+          { key: 'validate', default: true, note: 'Verify 0 validation/KG hard errors' },
           { key: 'open_first_desk', default: true, note: 'Run ./hey loop digest --member $MEMBER --record' },
         ],
         plain_fields: [
           { key: 'verify_ready', label_ko: '최종 점검', default_ko: '문서 형식 점검 및 오늘 브리핑 열기', options_ko: '자동 확인' },
         ],
         commands: [
-          './hey validate --with-kg',
+          './hey validate',
           './hey setup wizard --complete-stage 5 --json',
           './hey loop digest --member $MEMBER --record',
         ],
@@ -1723,16 +1716,6 @@ export function applySetup(repoRoot, options = {}) {
   }
 
   const reassigned = pruneStarters ? reassignStarterReferences(root, member) : [];
-  const prunedEncodedOrphans = [];
-  if (pruneStarters && existsSync(resolve(root, 'index', 'kg-encoded'))) {
-    try {
-      const encodedStatus = scanEncodedStatus(root, {});
-      for (const rel of encodedStatus.orphans ?? []) {
-        rmSync(resolve(root, rel), { force: true });
-        prunedEncodedOrphans.push(rel);
-      }
-    } catch { /* non-fatal if kg-encoded scan fails during setup */ }
-  }
 
   if (mode === 'init') {
     updateTimezonePolicies(root, timezone);
@@ -1885,7 +1868,6 @@ export function applySetup(repoRoot, options = {}) {
       appliedCapabilities.push('git-hooks');
     }
     buildIndexes(root);
-    buildCatalogDatabase(root);
     appliedCapabilities.push('derived-index');
 
     if (existsSync(resolve(root, 'scripts', 'kg.mjs'))) {
@@ -1907,7 +1889,6 @@ export function applySetup(repoRoot, options = {}) {
     timezone,
     disclosure,
     pruned_starters: pruneStarters,
-    pruned_encoded_orphans: prunedEncodedOrphans,
     synced_repos_vocab: syncedRepos,
     reassigned_starter_artifacts: reassigned,
     env_updated_keys: envUpdate.updated_keys,

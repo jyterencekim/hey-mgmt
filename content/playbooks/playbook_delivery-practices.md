@@ -35,7 +35,7 @@ The Operating Philosophy explains *why* the system exists. This playbook capture
 
 DORA research treats visualization (dashboards, boards, value stream maps) as among the most established findings in software delivery improvement. Visibility improves shared understanding, bottleneck detection, communication, and decision-making.
 
-**Our practice**: The repo is the board. `./hey db query`, `./hey graph`, `/morning`, `/review-roadmap`, and `/sync` generate live views of work state. Every task has a status, an owner, and an iteration visible to everyone.
+**Our practice**: The repo is the board. `./hey query items`, `./hey graph`, `/morning`, `/review-roadmap`, and `/sync` generate live views of work state. Every task has a status, an owner, and an iteration visible to everyone.
 
 For dev and deployment tasks, use optional `x_phase` to show handoff state without changing lifecycle status:
 

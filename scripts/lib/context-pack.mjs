@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { loadManifest, loadIndexJson } from './indexer.mjs';
+import { openGraph } from './intelligence/lib/query.mjs';
 
 const KG_HIGH_SIGNAL_RELS = new Set([
   'implements', 'implemented_by', 'supports', 'supported_by',
@@ -11,11 +11,11 @@ const KG_HIGH_SIGNAL_RELS = new Set([
   'spawns', 'spawned_from', 'depends_on_ext', 'used_by',
 ]);
 
-function tryOpenKgDb(repoRoot) {
-  const dbPath = resolve(repoRoot, '.kg', 'graph.sqlite');
-  if (!existsSync(dbPath)) return null;
+function tryLoadKgGraph(repoRoot) {
+  const jsonlPath = resolve(repoRoot, '.kg', 'graph.jsonl');
+  if (!existsSync(jsonlPath)) return null;
   try {
-    return new DatabaseSync(dbPath, { readOnly: true });
+    return openGraph(jsonlPath);
   } catch {
     return null;
   }
@@ -176,96 +176,91 @@ export function compileContextPack(input) {
   const expanded = new Map();
   const openQuestions = [];
   const manifestById = new Map(manifest.map((entry) => [entry.id, entry]));
-  const kgDb = tryOpenKgDb(repoRoot);
+  const kgGraph = tryLoadKgGraph(repoRoot);
 
-  try {
-    const qEdges = kgDb ? kgDb.prepare('SELECT src, rel, dst FROM edges WHERE derived = 0 AND (src = ? OR dst = ?)') : null;
-    const qNode = kgDb ? kgDb.prepare('SELECT id, ns, kind, title, status, source FROM nodes WHERE id = ?') : null;
+  for (const seed of seeds) {
+    expanded.set(seed.item.id, {
+      item: seed.item,
+      score: seed.score,
+      why: 'direct rank match'
+    });
 
-    for (const seed of seeds) {
-      expanded.set(seed.item.id, {
-        item: seed.item,
-        score: seed.score,
-        why: 'direct rank match'
-      });
+    if (kgGraph) {
+      const seedKgId = `mgmt:${seed.item.id}`;
+      const seedEdges = [
+        ...(kgGraph.out.get(seedKgId) ?? []),
+        ...(kgGraph.in.get(seedKgId) ?? []),
+      ].filter((e) => !e.derived);
+      for (const e of seedEdges) {
+        const otherId = e.src === seedKgId ? e.dst : e.src;
+        const otherNode = kgGraph.nodes.get(otherId);
+        if (!otherNode) continue;
 
-      if (qEdges && qNode) {
-        const seedKgId = `mgmt:${seed.item.id}`;
-        for (const e of qEdges.all(seedKgId, seedKgId)) {
-          const otherId = e.src === seedKgId ? e.dst : e.src;
-          const otherNode = qNode.get(otherId);
-          if (!otherNode) continue;
+        if (otherNode.ns === 'question' && otherNode.status === 'open') {
+          openQuestions.push(`${otherNode.id}: ${otherNode.title}`);
+          continue;
+        }
 
-          if (otherNode.ns === 'question' && otherNode.status === 'open') {
-            openQuestions.push(`${otherNode.id}: ${otherNode.title}`);
-            continue;
+        if (otherNode.ns === 'mgmt') {
+          const bareId = otherId.slice('mgmt:'.length);
+          const linkedItem = manifestById.get(bareId);
+          if (!linkedItem) continue;
+          const decay = KG_HIGH_SIGNAL_RELS.has(e.rel) ? 0.85 : 0.65;
+          const score = seed.score * decay * lifecycleMultiplier(linkedItem, supersededMap);
+          const existing = expanded.get(bareId);
+          if (!existing || existing.score < score) {
+            expanded.set(bareId, {
+              item: linkedItem,
+              score,
+              why: `${e.rel} ${seed.item.id}`,
+            });
           }
+          continue;
+        }
 
-          if (otherNode.ns === 'mgmt') {
-            const bareId = otherId.slice('mgmt:'.length);
-            const linkedItem = manifestById.get(bareId);
-            if (!linkedItem) continue;
-            const decay = KG_HIGH_SIGNAL_RELS.has(e.rel) ? 0.85 : 0.65;
-            const score = seed.score * decay * lifecycleMultiplier(linkedItem, supersededMap);
-            const existing = expanded.get(bareId);
-            if (!existing || existing.score < score) {
-              expanded.set(bareId, {
-                item: linkedItem,
-                score,
-                why: `${e.rel} ${seed.item.id}`,
-              });
-            }
-            continue;
-          }
-
-          if (
-            otherNode.ns === 'skill' ||
-            (otherNode.ns === 'rule' && otherNode.status === 'active') ||
-            otherNode.ns === 'proc' ||
-            (otherNode.ns === 'tacit' && ['promoted', 'adopted', 'candidate'].includes(otherNode.status))
-          ) {
-            const score = seed.score * 0.8;
-            const existing = expanded.get(otherId);
-            if (!existing || existing.score < score) {
-              expanded.set(otherId, {
-                item: {
-                  id: otherId,
-                  title: otherNode.title,
-                  type: `${otherNode.ns}:${otherNode.kind}`,
-                  sources: otherNode.source ? [{ ref: otherNode.source }] : [],
-                  unresolved_entities: [],
-                },
-                score,
-                why: `${e.rel} ${seed.item.id}`,
-              });
-            }
+        if (
+          otherNode.ns === 'skill' ||
+          (otherNode.ns === 'tacit' && ['promoted', 'adopted', 'candidate'].includes(otherNode.status))
+        ) {
+          const score = seed.score * 0.8;
+          const existing = expanded.get(otherId);
+          if (!existing || existing.score < score) {
+            expanded.set(otherId, {
+              item: {
+                id: otherId,
+                title: otherNode.title,
+                type: `${otherNode.ns}:${otherNode.kind}`,
+                sources: otherNode.source ? [{ ref: otherNode.source }] : [],
+                unresolved_entities: [],
+              },
+              score,
+              why: `${e.rel} ${seed.item.id}`,
+            });
           }
         }
-        continue;
       }
+      continue;
+    }
 
-      const linked = new Set([
-        ...seed.item.links_out,
-        ...seed.item.relations_out.map((relation) => relation.target),
-        ...(backlinks[seed.item.id] ?? [])
-      ]);
+    const linked = new Set([
+      ...seed.item.links_out,
+      ...seed.item.relations_out.map((relation) => relation.target),
+      ...(backlinks[seed.item.id] ?? [])
+    ]);
 
-      for (const linkedId of linked) {
-        const linkedItem = manifestById.get(linkedId);
-        if (!linkedItem) continue;
-        const score = seed.score * 0.75 * lifecycleMultiplier(linkedItem, supersededMap);
-        const existing = expanded.get(linkedId);
-        if (!existing || existing.score < score) {
-          expanded.set(linkedId, {
-            item: linkedItem,
-            score,
-            why: `graph neighbor of ${seed.item.id}`
-          });
-        }
+    for (const linkedId of linked) {
+      const linkedItem = manifestById.get(linkedId);
+      if (!linkedItem) continue;
+      const score = seed.score * 0.75 * lifecycleMultiplier(linkedItem, supersededMap);
+      const existing = expanded.get(linkedId);
+      if (!existing || existing.score < score) {
+        expanded.set(linkedId, {
+          item: linkedItem,
+          score,
+          why: `graph neighbor of ${seed.item.id}`
+        });
       }
     }
-  } finally {
-    if (kgDb) kgDb.close();
   }
 
   const ordered = [...expanded.values()].sort((a, b) => b.score - a.score).slice(0, seedLimit);

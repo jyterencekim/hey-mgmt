@@ -25,7 +25,7 @@ Run these steps in order:
 4. Gather completion data:
    ```bash
    # Tasks completed or open this iteration
-   ./hey db query "SELECT id, title, status, owner, priority, iteration FROM items WHERE type='task' AND status IN ('done','ready','blocked','doing') ORDER BY updated_at DESC"
+   ./hey query items --type task --status done,ready,blocked,doing
 
    # Decisions made this iteration
    git log --oneline --since="7 days ago" --name-only -- 'content/decisions/'

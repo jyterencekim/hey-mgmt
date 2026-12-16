@@ -1,14 +1,13 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
+import { openGraph } from './intelligence/lib/query.mjs';
 import { readArtifacts, writeArtifact } from './content-io.mjs';
 import { buildIndexes, loadManifest, validateRepository } from './indexer.mjs';
 import { writeCandidate, listCandidates, appendKnowledgeEntry, buildKnowledgeEntry, updateKnowledgeEntryStatus, collectActivitySignatureSets, markActivitySignatures } from './activity-state.mjs';
 import { materializeDistillCandidate, readRawSourceText } from './activity-distill.mjs';
 import { processReflectionDecisions, classifyReflection } from './activity-reflection.mjs';
 import { writeObservation } from './activity-observations.mjs';
-import { resolveRepoTimezone, todayInTz } from './timezone.mjs';
 import { assertArtifactUnlockedForActor } from './artifact-lock.mjs';
 import { resolveSystemMember } from './members.mjs';
 
@@ -16,8 +15,13 @@ function stableHash(value) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
 }
 
-function todayKst(repoRoot) {
-  return todayInTz(resolveRepoTimezone(repoRoot));
+function todayKst() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
 }
 
 function normalizeExternalRefEntries(value) {
@@ -60,18 +64,16 @@ function uniqueOrdered(values) {
   return [...new Set(values.filter(Boolean))];
 }
 
-const KG_RELATIONS = new Set(['parent_of', 'child_of', 'blocks', 'blocked_by', 'mentions', 'supports', 'implements', 'implemented_by', 'evidenced_by']);
+const KG_RELATIONS = new Set([
+  'parent_of', 'child_of', 'blocks', 'blocked_by', 'mentions', 'supports', 'supported_by',
+  'implements', 'implemented_by', 'evidenced_by', 'governs', 'governed_by',
+  'routes_to', 'depends_on_ext', 'spawns', 'contributes_to', 'follows', 'supersedes',
+]);
 
 function kgPath(repoRoot, config) {
   if (config.matching?.kg_path) return resolve(repoRoot, config.matching.kg_path);
   if (process.env.KG_GRAPH_PATH) return resolve(process.env.KG_GRAPH_PATH);
-  const localKg = resolve(repoRoot, '.kg', 'graph.sqlite');
-  if (existsSync(localKg)) return localKg;
-  return resolve(repoRoot, '..', 'hey-intelligence', '.kg', 'graph.sqlite');
-}
-
-function kgRows(db, table) {
-  try { return db.prepare(`SELECT * FROM ${table}`).all(); } catch { return []; }
+  return resolve(repoRoot, '.kg', 'graph.jsonl');
 }
 
 function kgValue(row, names) {
@@ -80,19 +82,15 @@ function kgValue(row, names) {
 }
 
 // The projection is disposable and read-only. Keep this adapter tolerant of
-// additive schema changes in hey-intelligence and fail closed on errors.
+// additive schema changes and fail closed on errors.
 function readKgNeighbors({ repoRoot, config, seedIds }) {
   const path = kgPath(repoRoot, config);
   if (!existsSync(path) || !seedIds.length) return [];
-  let db;
   try {
-    db = new DatabaseSync(path, { readOnly: true });
-    const nodes = kgRows(db, 'nodes');
-    const nodeById = new Map(nodes.map((node) => [String(kgValue(node, ['id', 'node_id'])), node]));
-    const edges = [...kgRows(db, 'edges'), ...kgRows(db, 'edges_derived')];
+    const graph = openGraph(path);
     const seeds = new Set(seedIds.map(String));
     const found = new Map();
-    for (const edge of edges) {
+    for (const edge of graph.edges) {
       const src = String(kgValue(edge, ['src', 'src_id']) ?? '');
       const dst = String(kgValue(edge, ['dst', 'dst_id']) ?? '');
       const rel = String(kgValue(edge, ['rel', 'rel_type', 'relationship']) ?? '').toLowerCase();
@@ -101,7 +99,7 @@ function readKgNeighbors({ repoRoot, config, seedIds }) {
       if (seeds.has(src)) neighborId = dst;
       else if (seeds.has(dst)) neighborId = src;
       if (!neighborId || seeds.has(neighborId)) continue;
-      const node = nodeById.get(neighborId);
+      const node = graph.nodes.get(neighborId);
       if (!node) continue;
       const status = String(kgValue(edge, ['status', 'state']) ?? 'accepted').toLowerCase();
       const existing = found.get(neighborId);
@@ -128,8 +126,6 @@ function readKgNeighbors({ repoRoot, config, seedIds }) {
     });
   } catch {
     return [];
-  } finally {
-    try { db?.close(); } catch { /* read-only cleanup */ }
   }
 }
 
@@ -193,7 +189,7 @@ function chooseStatusPatch(events) {
 }
 
 function candidateOwner(approvers, fallbackApprover) {
-  return approvers[0] ?? fallbackApprover ?? 'lead';
+  return approvers[0] ?? fallbackApprover ?? 'jared';
 }
 
 function markSupersededCandidates(repoRoot, config, candidateKey, keepId) {
@@ -332,7 +328,7 @@ export function applyContentUpdateCandidate({ repoRoot, config, candidateId }) {
   assertArtifactUnlockedForActor(repoRoot, artifact, { actor: resolveSystemMember(repoRoot) });
 
   const originalRaw = readFileSync(artifact.filePath, 'utf8');
-  const nextFrontmatter = { ...artifact.frontmatter, updated_at: todayKst(repoRoot) };
+  const nextFrontmatter = { ...artifact.frontmatter, updated_at: todayKst() };
   if (candidate.patch?.status && artifact.type === 'task') {
     nextFrontmatter.status = candidate.patch.status;
   }
@@ -565,11 +561,11 @@ export function finalizeAgentDecisions({ repoRoot, config, decisions }) {
       const artifact = artifacts.find((a) => a.id === decision.artifact_id);
       if (!artifact) throw new Error(`Artifact not found: ${decision.artifact_id}`);
 
-      const matchKey = contentCandidateKey(artifact.id, decision._event_data?.kst_date ?? todayKst(repoRoot));
+      const matchKey = contentCandidateKey(artifact.id, decision._event_data?.kst_date ?? todayKst());
       const matchExisting = existingByKey.get(matchKey);
       const mergedEvents = mergeEvents(matchExisting?.events, events);
       const signature = buildCandidateSignature(artifact.id, mergedEvents);
-      const approvers = resolveArtifactApprovers(artifact, config.approval?.artifact_owner_fallback ?? 'lead');
+      const approvers = resolveArtifactApprovers(artifact, config.approval?.artifact_owner_fallback ?? 'jared');
 
       const candidate = writeCandidate(repoRoot, config, {
         id: matchExisting?.id,
@@ -580,10 +576,10 @@ export function finalizeAgentDecisions({ repoRoot, config, decisions }) {
         artifact_id: artifact.id,
         artifact_path: artifact.relativePath,
         artifact_type: artifact.type,
-        owner: candidateOwner(approvers, config.approval?.artifact_owner_fallback ?? 'lead'),
+        owner: candidateOwner(approvers, config.approval?.artifact_owner_fallback ?? 'jared'),
         approvers,
         approval_policy: 'any_approver',
-        reference_day: decision._event_data?.kst_date ?? todayKst(repoRoot),
+        reference_day: decision._event_data?.kst_date ?? todayKst(),
         matching_policy: 'llm_semantic_match',
         llm_match: {
           confidence: decision.confidence ?? 0,
@@ -599,9 +595,9 @@ export function finalizeAgentDecisions({ repoRoot, config, decisions }) {
 
     } else if (decision.decision === 'distill') {
       const event = decision._event_data ?? {};
-      const distillKey = `distill_review:${event.source ?? 'agent'}:${event.object_id ?? stableHash(eventSignatures)}:${event.kst_date ?? todayKst(repoRoot)}`;
+      const distillKey = `distill_review:${event.source ?? 'agent'}:${event.object_id ?? stableHash(eventSignatures)}:${event.kst_date ?? todayKst()}`;
       const distillExisting = existingByKey.get(distillKey);
-      const approvers = uniqueOrdered([event.workspace_owner, config.approval?.artifact_owner_fallback ?? 'lead'].filter(Boolean));
+      const approvers = uniqueOrdered([event.workspace_owner, config.approval?.artifact_owner_fallback ?? 'jared'].filter(Boolean));
 
       const highlights = decision.summary_points ?? [];
       const artifactType = decision.artifact_type ?? 'note';
@@ -616,15 +612,15 @@ export function finalizeAgentDecisions({ repoRoot, config, decisions }) {
         artifact_id: null,
         artifact_path: null,
         artifact_type: artifactType,
-        owner: candidateOwner(approvers, config.approval?.artifact_owner_fallback ?? 'lead'),
+        owner: candidateOwner(approvers, config.approval?.artifact_owner_fallback ?? 'jared'),
         approvers,
         approval_policy: 'any_approver',
-        reference_day: event.kst_date ?? todayKst(repoRoot),
+        reference_day: event.kst_date ?? todayKst(),
         matching_policy: 'agent_classification',
         domain_tag: decision.domain_tag ?? null,
         signal_score: Math.round((decision.confidence ?? 0) * 10),
         selection_reason: decision.match_reason ?? 'agent classification',
-        suggested_artifact: { type: artifactType, title, owner: 'lead' },
+        suggested_artifact: { type: artifactType, title, owner: 'jared' },
         draft: {
           type: artifactType,
           title,
@@ -796,7 +792,7 @@ export function finalizeReflectionDecisions({ repoRoot, config, decisions }) {
         if (artifact && promo.update_draft?.has_new_info) {
           assertArtifactUnlockedForActor(repoRoot, artifact, { actor: resolveSystemMember(repoRoot) });
           const originalRaw = readFileSync(artifact.filePath, 'utf8');
-          const nextFrontmatter = { ...artifact.frontmatter, updated_at: todayKst(repoRoot) };
+          const nextFrontmatter = { ...artifact.frontmatter, updated_at: todayKst() };
           const fakeCandidate = {
             id: `reflection_${signatures[0] ?? Date.now()}`,
             update_draft: promo.update_draft,
@@ -845,7 +841,7 @@ export function finalizeReflectionDecisions({ repoRoot, config, decisions }) {
           suggested_artifact: {
             type: promo.artifact_type ?? 'note',
             title: promo.title ?? eventData.object_title ?? 'Untitled',
-            owner: eventData.workspace_owner ?? config.approval?.artifact_owner_fallback ?? 'lead',
+            owner: eventData.workspace_owner ?? config.approval?.artifact_owner_fallback ?? 'jared',
           },
           domain_tag: promo.domain_tag,
           unmatched_ref: {

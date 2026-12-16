@@ -61,6 +61,7 @@
     "decision_adr-mgmt-self-contained-knowledge-graph",
     "decision_adr-repo-wide-capability-upgra",
     "decision_adr-retire-letter-grade-audit",
+    "decision_adr-retire-sqlite-and-slim-knowledge-graph",
     "decision_adr-retire-text-search-and-dep-matching",
     "decision_adr-task-watchers-field",
     "decision_adr-track-dev-task-phase-as-ex",
@@ -78,6 +79,7 @@
   "Infrastructure": [
     "decision_adr-kb-wide-change-contracts",
     "decision_adr-repo-wide-capability-upgra",
+    "decision_adr-retire-sqlite-and-slim-knowledge-graph",
     "decision_adr-retire-text-search-and-dep-matching",
     "decision_workspace-log-compaction",
     "playbook_shared-libraries"
@@ -111,6 +113,7 @@
     "decision_adr-repo-wide-capability-upgra",
     "decision_adr-retire-letter-grade-audit",
     "decision_adr-retire-loop-and-fold-for-pull-brief",
+    "decision_adr-retire-sqlite-and-slim-knowledge-graph",
     "decision_adr-retire-text-search-and-dep-matching",
     "decision_adr-task-done-vs-archived-lif",
     "decision_adr-task-status-ready-doing",

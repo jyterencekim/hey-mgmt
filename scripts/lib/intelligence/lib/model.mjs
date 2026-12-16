@@ -2,7 +2,7 @@
 // namespaces, node/edge shapes, relation vocabulary, reciprocal derivation,
 // and legacy frontmatter drift migration map.
 
-export const NAMESPACES = ['mgmt', 'skill', 'vocab', 'question', 'tacit', 'mem', 'ext', 'src', 'rule', 'proc', 'concept', 'frame'];
+export const NAMESPACES = ['mgmt', 'skill', 'vocab', 'question', 'tacit', 'mem', 'ext', 'src'];
 
 export const ARTIFACT_TYPES = ['task', 'decision', 'meeting', 'playbook', 'note', 'initiative', 'goal'];
 export const ARTIFACT_ID_RE = /^(task|decision|meeting|playbook|note|initiative|goal)_[a-z0-9][a-z0-9-]{0,48}[a-z0-9]$/;
@@ -22,27 +22,19 @@ export const RELATIONS = {
   structural: [
     'parent_of', 'child_of', 'contributes_to', 'advanced_by',
     'supersedes', 'superseded_by', 'follows', 'followed_by', 'duplicates',
-    'encodes', 'encoded_in',
   ],
   semantic: [
     'links_to', 'supports', 'supported_by', 'implements', 'implemented_by',
     'blocks', 'blocked_by', 'mentions', 'mentioned_in',
     'evidenced_by', 'evidence_for', 'governs', 'governed_by',
     'routes_to', 'routed_from', 'depends_on_ext', 'used_by',
-    'spawns', 'spawned_from', 'has_arg', 'arg_of',
-  ],
-  procedural: [
-    'leads_to', 'led_from',
-    'triggers', 'triggered_by',
-    'provides_input_for', 'receives_input_from',
-    'converges_to', 'converged_from',
+    'spawns', 'spawned_from',
   ],
 };
 
 export const VALID_RELATIONS = new Set([
   ...RELATIONS.structural,
   ...RELATIONS.semantic,
-  ...RELATIONS.procedural,
 ]);
 
 // Reciprocals derived at build time. Authors write one direction only.
@@ -55,8 +47,6 @@ export const INVERSE = {
   superseded_by: 'supersedes',
   follows: 'followed_by',
   followed_by: 'follows',
-  encodes: 'encoded_in',
-  encoded_in: 'encodes',
   supports: 'supported_by',
   supported_by: 'supports',
   implements: 'implemented_by',
@@ -75,16 +65,6 @@ export const INVERSE = {
   used_by: 'depends_on_ext',
   spawns: 'spawned_from',
   spawned_from: 'spawns',
-  has_arg: 'arg_of',
-  arg_of: 'has_arg',
-  leads_to: 'led_from',
-  led_from: 'leads_to',
-  triggers: 'triggered_by',
-  triggered_by: 'triggers',
-  provides_input_for: 'receives_input_from',
-  receives_input_from: 'provides_input_for',
-  converges_to: 'converged_from',
-  converged_from: 'converges_to',
 };
 
 // Legacy off-vocabulary relation types and their canonical replacement.
@@ -101,10 +81,6 @@ export const DRIFT_MAP = {
   informed_by: { rel: 'supports', invert: true },
   supported_by: { rel: 'supports' },
   produced_by: { rel: 'supports', invert: true },
-  LEADS_TO: { rel: 'leads_to' },
-  TRIGGERS: { rel: 'triggers' },
-  PROVIDES_INPUT_FOR: { rel: 'provides_input_for' },
-  CONVERGES_TO: { rel: 'converges_to' },
 };
 
 // member: human in members.yml; agent: LLM agent (may only propose or signal);

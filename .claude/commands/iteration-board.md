@@ -15,7 +15,7 @@ Run these steps in order:
 
    **a) Tasks for this iteration:**
    ```bash
-   ./hey db query "SELECT id, title, status, owner, priority, area, iteration FROM items WHERE type='task' AND status IN ('ready','doing','blocked','done','plan') ORDER BY updated_at DESC"
+   ./hey query items --type task --status ready,doing,blocked,done,plan
    ```
    Filter to those with `iteration: YYYY-WNN` matching the target (or read each task file). Collect: id, title, status, owner, priority, project.
 

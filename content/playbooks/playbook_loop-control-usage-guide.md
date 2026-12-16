@@ -63,7 +63,7 @@ Start from the control surface:
 MORNING_DATE="$(TZ=Asia/Seoul date +%F)"
 git pull --rebase --autostash origin main
 ./hey index build
-./hey db build
+./hey index build
 ./hey loop brief --member <member> --today "$MORNING_DATE"
 ./hey loop board --member <member> --today "$MORNING_DATE"
 ./hey loop horizon --member <member> --today "$MORNING_DATE"

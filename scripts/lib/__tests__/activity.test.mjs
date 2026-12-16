@@ -1,4 +1,3 @@
-import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -610,19 +609,15 @@ describe('finalizeReflectionDecisions', () => {
   });
 
   it('adds one-hop KG neighbors while preserving keyword candidates', () => {
-    const kgPath = resolve(tmpRoot, '.kg/graph.sqlite');
+    const kgPath = resolve(tmpRoot, '.kg/graph.jsonl');
     mkdirSync(resolve(kgPath, '..'), { recursive: true });
-    const db = new DatabaseSync(kgPath);
-    db.exec(`CREATE TABLE nodes (id TEXT PRIMARY KEY, kind TEXT, title TEXT, status TEXT, owner TEXT, area TEXT);
-      CREATE TABLE edges (src TEXT, rel TEXT, dst TEXT, status TEXT);
-      INSERT INTO nodes VALUES
-        ('mgmt:task_oracle-fallback', 'task', 'Oracle fallback', 'ready', 'lead', 'TeamOSCore'),
-        ('mgmt:initiative_oracle', 'initiative', 'Oracle reliability initiative', 'doing', 'charlie', 'TeamOSCore'),
-        ('auditor:strategy:oracle', 'strategy', 'Oracle fallback strategy', 'active', NULL, 'Auditor');
-      INSERT INTO edges VALUES
-        ('mgmt:initiative_oracle', 'parent_of', 'mgmt:task_oracle-fallback', 'accepted'),
-        ('mgmt:task_oracle-fallback', 'supports', 'auditor:strategy:oracle', 'heuristic_signal');`);
-    db.close();
+    writeFileSync(kgPath, [
+      JSON.stringify({ record: 'node', id: 'mgmt:task_oracle-fallback', kind: 'task', title: 'Oracle fallback', status: 'ready', owner: 'lead', meta: { area: 'TeamOSCore' } }),
+      JSON.stringify({ record: 'node', id: 'mgmt:initiative_oracle', kind: 'initiative', title: 'Oracle reliability initiative', status: 'doing', owner: 'charlie', meta: { area: 'TeamOSCore' } }),
+      JSON.stringify({ record: 'node', id: 'auditor:strategy:oracle', kind: 'strategy', title: 'Oracle fallback strategy', status: 'active', owner: null, meta: { area: 'Auditor' } }),
+      JSON.stringify({ record: 'edge', src: 'mgmt:initiative_oracle', rel: 'parent_of', dst: 'mgmt:task_oracle-fallback', status: 'accepted' }),
+      JSON.stringify({ record: 'edge', src: 'mgmt:task_oracle-fallback', rel: 'supports', dst: 'auditor:strategy:oracle', status: 'heuristic_signal' }),
+    ].join('\n') + '\n', 'utf8');
 
     const config = loadExternalActivityConfig(tmpRoot);
     config.matching.kg_path = kgPath;
@@ -635,14 +630,14 @@ describe('finalizeReflectionDecisions', () => {
 
   it('falls back to keyword candidates when the KG is missing or unreadable', () => {
     const config = loadExternalActivityConfig(tmpRoot);
-    config.matching.kg_path = resolve(tmpRoot, '.kg/missing.sqlite');
+    config.matching.kg_path = resolve(tmpRoot, '.kg/missing.jsonl');
     const event = { ...makeAgentEvent('slack', 'kg-missing'), object_title: 'Oracle fallback update', summary: 'Oracle fallback progress' };
     const missing = prepareCandidatesForAgent({ repoRoot: tmpRoot, config, events: [event] });
     assert.ok(missing.needs_agent_decision[0].search_candidates.some((c) => c.id === 'task_oracle-fallback'));
 
-    const brokenPath = resolve(tmpRoot, '.kg/broken.sqlite');
+    const brokenPath = resolve(tmpRoot, '.kg/broken.jsonl');
     mkdirSync(resolve(brokenPath, '..'), { recursive: true });
-    writeFileSync(brokenPath, 'not a sqlite database', 'utf8');
+    writeFileSync(brokenPath, 'not a jsonl file', 'utf8');
     config.matching.kg_path = brokenPath;
     const broken = prepareCandidatesForAgent({ repoRoot: tmpRoot, config, events: [{ ...event, signature: 'kg-broken' }] });
     assert.ok(broken.needs_agent_decision[0].search_candidates.some((c) => c.id === 'task_oracle-fallback'));

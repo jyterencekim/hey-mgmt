@@ -1,5 +1,5 @@
 # Source configuration for the self-contained hey-mgmt Knowledge Graph.
-# Override with KG_MGMT_ROOT / KG_OUT / KG_DB.
+# Override with KG_MGMT_ROOT / KG_OUT / KG_JSONL.
 mgmt: .
 out: ./.kg
-db: ./.kg/graph.sqlite
+jsonl: ./.kg/graph.jsonl

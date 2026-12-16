@@ -12,6 +12,7 @@
     "decision_adr-relocate-connectors-to-wor",
     "decision_adr-repo-wide-capability-upgra",
     "decision_adr-retire-letter-grade-audit",
+    "decision_adr-retire-sqlite-and-slim-knowledge-graph",
     "decision_adr-retire-text-search-and-dep-matching",
     "decision_adr-task-done-vs-archived-lif",
     "decision_adr-task-status-ready-doing",

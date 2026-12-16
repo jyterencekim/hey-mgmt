@@ -19,8 +19,8 @@ Use this repo as a shared markdown system, not an app platform.
 ```bash
 git pull --rebase origin main
 ./hey connector status --json                 # Catch up any stale connectors if needed
-./hey db build
-./hey db query "SELECT id, title, priority, owner FROM items WHERE type='task' AND status='ready' ORDER BY updated_at DESC"
+./hey index build
+./hey query items "SELECT id, title, priority, owner FROM items WHERE type='task' AND status='ready' ORDER BY updated_at DESC"
 ```
 
 ### 2) Do work
@@ -95,28 +95,28 @@ This writes `x_acknowledged.by`, `x_acknowledged.at`, and optional `x_acknowledg
 Ready tasks:
 
 ```bash
-./hey db query "SELECT id, title, priority, owner FROM items WHERE type='task' AND status='ready' AND area='Core' ORDER BY updated_at DESC"
+./hey query items "SELECT id, title, priority, owner FROM items WHERE type='task' AND status='ready' AND area='Core' ORDER BY updated_at DESC"
 ```
 
 Doing tasks:
 
 ```bash
-./hey db query "SELECT id, title, priority, owner FROM items WHERE type='task' AND status='doing' AND area='Core' ORDER BY updated_at DESC"
+./hey query items "SELECT id, title, priority, owner FROM items WHERE type='task' AND status='doing' AND area='Core' ORDER BY updated_at DESC"
 ```
 
 Query external knowledge (Slack, Confluence, Drive, GitHub context):
 
 ```bash
-./hey db query "SELECT id, source, title, date FROM knowledge WHERE status IN ('indexed','linked') AND (title LIKE '%bridge%' OR summary LIKE '%bridge%') ORDER BY date DESC LIMIT 20"
+./hey query items "SELECT id, source, title, date FROM knowledge WHERE status IN ('indexed','linked') AND (title LIKE '%bridge%' OR summary LIKE '%bridge%') ORDER BY date DESC LIMIT 20"
 ```
 
-To investigate cross-component dependencies before making changes, inspect `content/notes/dependencies/`, `./hey deps list`, `./hey deps show <id>`, and `./hey graph rules` rather than relying on programmatic matching. Contracts are KB-wide: any content artifact tagged `ChangeImpact` with `x_change_contract` enters the pool, not just `content/notes/dependencies/`. See [`decision_adr-kb-wide-change-contracts`](../content/decisions/decision_adr-kb-wide-change-contracts.md) and [`decision_adr-retire-text-search-and-dep-matching`](../content/decisions/decision_adr-retire-text-search-and-dep-matching.md).
+To investigate cross-component dependencies before making changes, inspect `content/notes/dependencies/`, `./hey deps list`, `./hey deps show <id>`, rather than relying on programmatic matching. Contracts are KB-wide: any content artifact tagged `ChangeImpact` with `x_change_contract` enters the pool, not just `content/notes/dependencies/`. See [`decision_adr-kb-wide-change-contracts`](../content/decisions/decision_adr-kb-wide-change-contracts.md) and [`decision_adr-retire-text-search-and-dep-matching`](../content/decisions/decision_adr-retire-text-search-and-dep-matching.md).
 
 Blocked tasks:
 
 ```bash
-./hey db build
-./hey db query "SELECT id,title,owner FROM items WHERE type='task' AND status='blocked' ORDER BY updated_at DESC;"
+./hey index build
+./hey query items "SELECT id,title,owner FROM items WHERE type='task' AND status='blocked' ORDER BY updated_at DESC;"
 ```
 
 Decision prep pack:
@@ -251,8 +251,8 @@ When a workspace artifact becomes team-relevant:
 ./hey task ack --task task_<slug> --note "Acknowledged"
 ./hey index build
 ./hey index watch
-./hey db build
-./hey db query "SELECT COUNT(*) FROM items;"
-./hey graph search "oracle"
+./hey index build
+./hey query items "SELECT COUNT(*) FROM items;"
+./hey query items --contains "oracle"
 ./hey context compile --mode decide --intent "Update roadmap" --area Core
 ```
