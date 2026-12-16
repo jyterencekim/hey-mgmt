@@ -16,7 +16,7 @@ Run automatically as part of Definition of Done whenever code, schemas, APIs, or
 2. **Mgmt links & notes:** Verify `workspace/` and `content/notes/` pointers match current endpoints, commands, and topology (investigate via `./hey deps list` and `content/notes/dependencies/`).
 3. **Playbook freshness:** Check if any referenced playbook has stale versions or commands and update it.
 4. **Deprecation hygiene:** Mark superseded notes/docs clearly as deprecated and point to the canonical replacement instead of deleting context silently.
-5. **KG freshness:** Whenever playbooks, accepted ADRs, owned skills, or dependency/`x_change_contract` notes change, rebuild/validate via `./hey graph build && ./hey validate --with-kg` (and stamp `index/kg-encoded/*.yml` if used).
+5. **KG freshness:** Whenever playbooks, accepted ADRs, owned skills, or dependency/`x_change_contract` notes change, rebuild/validate via `./hey graph build && ./hey validate`.
 
 ## 2. External-Exposure Sanitization (Hard Gate)
 

@@ -43,8 +43,8 @@ Live passive capture can be skipped during complex debugging turns. Compensate a
 ## 3. Distill & Propagate — Guideline vs `deterministic-guard` Boundary
 
 1. **`personal` (`--graduation rule`):** Personal workflow/tone preference — append to personal agent rules (`~/.gemini/GEMINI.md` or `~/.agents/skills/`); do NOT mandate on peers.
-2. **`know-how` (`--graduation skill`):** Reusable craft — publish `.agents/skills/<slug>/SKILL.md` (`owner`, `≤25w` description, `≤12w` `applies_to`) + `.claude/skills/<slug>` relative symlink, then run `./hey graph scaffold <id>` + `./hey graph stamp <path>` (or delegate KG sync if configured).
-3. **`team-standard` (`--graduation adr`):** Minimum team protocol — promote with `--scaffold-decision` (or playbook PR) + `./hey inbox send` to peers, and update KG encoding once accepted.
+2. **`know-how` (`--graduation skill`):** Reusable craft — publish `.agents/skills/<slug>/SKILL.md` (`owner`, `≤25w` description, `≤12w` `applies_to`) + `.claude/skills/<slug>` relative symlink, then run `./hey validate`.
+3. **`team-standard` (`--graduation adr`):** Minimum team protocol — promote with `--scaffold-decision` (or playbook PR) + `./hey inbox send` to peers, and run `./hey validate`.
 4. **Structural Guard (`--graduation deterministic-guard`):** Graduate **only** zero-ambiguity mechanical invariants (skill frontmatter word caps, secret/internal-file exposure, missing symlinks, schema/unit checks) into `./hey validate`, tests, or CI.
    - **HARD BOUNDARY:** Natural-language rhetoric, prose tone, and copy taste — specifically avoiding `"is A, not B"` / `"not A but B"` phrasing — MUST stay as **guidelines (`rule` / `skill`), NEVER regex lints**.
 
