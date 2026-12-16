@@ -119,18 +119,11 @@
     "decision_adr-task-watchers-field",
     "decision_adr-three-layer-task-timeline"
   ],
-  "decision_adr-qmd-local-retrieval-backen": [
-    "decision_adr-kb-wide-change-contracts",
-    "decision_adr-repo-wide-capability-upgra"
-  ],
   "playbook_codex-agent-compliance-guide": [
     "playbook_retrieval-protocol"
   ],
   "decision_adr-display-task-titles-not-id": [
     "decision_adr-initiative-timeline-dates"
-  ],
-  "decision_adr-qmd-local-retrieval-backend": [
-    "decision_adr-kb-wide-change-contracts"
   ],
   "decision_adr-retire-letter-grade-audit": [
     "decision_adr-narrow-staleness-to-tasks",
@@ -176,6 +169,7 @@
     "initiative_team-workspace-onboarding"
   ],
   "decision_adr-kb-wide-change-contracts": [
+    "decision_adr-retire-text-search-and-dep-matching",
     "note_frontmatter-schema-change-contract"
   ],
   "initiative_team-workspace-onboarding": [

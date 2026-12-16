@@ -54,13 +54,11 @@ Before submitting or committing any artifact, verify all seven Golden Principles
 
 ---
 
-## 4. QMD Semantic Recall & Change-Contract Dependency Checks
+## 4. Change-Contract Dependency Checks
 
-Per `decision_adr-kb-wide-change-contracts` and `decision_adr-qmd-local-retrieval-backend`:
+Per `decision_adr-kb-wide-change-contracts`:
 
-- **Mandatory Pre-Flight Gate**: Run `./hey deps check "<intent>"` before proposing or executing any change-intent work (e.g. `update`, `deploy`, `migrate`, `rename`, `remove`, `integrate`, `refactor`, and Korean equivalents).
-- **QMD Semantic Retrieval**: QMD (`@tobilu/qmd`) provides on-device hybrid (BM25 + vector + reranking) semantic search behind `./hey search` and `./hey deps check`.
-- **Degraded Recall Protocol**: If QMD is unavailable or unindexed, `deps check` falls back to structured + lexical matching and emits a stderr degraded-recall notice. Agents and engineers **MUST explicitly surface this notice** alongside results rather than presenting lexical output as complete coverage.
+- **Mandatory Pre-Flight Investigation**: Investigate whether cross-component dependencies or `ChangeImpact` contracts apply (`./hey deps list`, `./hey deps show <id>`, `content/notes/dependencies/`, `./hey graph rules`) before proposing or executing any change-intent work (e.g. `update`, `deploy`, `migrate`, `rename`, `remove`, `integrate`, `refactor`, and Korean equivalents).
 - **KB-Wide Change Contracts**: Any non-workspace content artifact tagged `ChangeImpact` with `x_change_contract` frontmatter binds obligations. Check and fulfill matching obligations, verification commands, and non-trigger constraints.
 
 ---

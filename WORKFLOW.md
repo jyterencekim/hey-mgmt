@@ -53,7 +53,7 @@ You are working on task `{{ task.id }}`: **{{ task.title }}**
 
 ## Instructions
 
-1. Read relevant context using `./hey search` and `./hey graph context {{ task.id }}`.
+1. Read relevant context using `./hey db query`, `./hey context compile`, and `./hey graph context {{ task.id }}`.
 2. Work on the task deliverables.
 3. Update the task file (`{{ task.path }}`) with progress notes and findings.
 4. When all Definition of Done criteria are met, update `status: done` in the task frontmatter.

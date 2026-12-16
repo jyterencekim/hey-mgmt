@@ -72,7 +72,7 @@ it in backticks after the title.**
 
 ### Does NOT apply to
 
-- Mechanical machine output: `./hey db query` JSON, `./hey search` raw
+- Mechanical machine output: `./hey db query` JSON, `./hey graph` raw
   JSON, validator errors, test logs. These naturally key on `id`.
 - Cross-artifact references inside committed files where the `id` is the
   link target (frontmatter `relations:`, `depends_on:`, inline
@@ -106,7 +106,7 @@ it in backticks after the title.**
    is rarely useful on a first scan. Putting it in parens after the
    title is the right default.
 2. **Display title only, never id** — breaks navigation. You can't
-   `./hey search` for a task you only know the title of without
+   `./hey db query` for a task you only know the title of without
    round-tripping through fuzzy search. Rejected.
 3. **Leave it to per-command discretion** — status quo, which is how
    we ended up with id-first displays everywhere. Rejected: needs a

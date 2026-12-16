@@ -6,7 +6,7 @@ import { stdin as input, stdout as output } from 'node:process';
 import { Command } from 'commander';
 import chokidar from 'chokidar';
 import { buildIndexes, loadManifest, manifestNeedsBuild, validateRepository } from './lib/indexer.mjs';
-import { compileContextPack, searchRepositoryAdaptive, searchUnified } from './lib/retrieval.mjs';
+import { compileContextPack } from './lib/context-pack.mjs';
 import { scaffoldTaskFile, scaffoldArtifact } from './lib/scaffold.mjs';
 import { MarkdownTracker } from './lib/tracker.mjs';
 import { WorkflowLoader } from './lib/workflow-loader.mjs';
@@ -193,7 +193,7 @@ program
   .description('Bring this checkout up to spec (idempotent, repo-wide). Auto-applies core capabilities; prompts before optional ones.')
   .option('--check', 'Report status only; make no changes (doctor mode)')
   .option('--yes', 'Non-interactive: auto-apply core, skip optional')
-  .option('--with-optional', 'Also apply optional capabilities (e.g. semantic search) without prompting')
+  .option('--with-optional', 'Also apply optional capabilities (e.g. knowledge graph) without prompting')
   .option('--changelog', 'Print the capability changelog and exit')
   .option('--from-upstream', 'Sync engine-managed paths (scripts, skills, hooks, docs, apps) from upstream template without touching content/ or workspace/')
   .option('--upstream <remote>', 'Upstream remote name for --from-upstream', 'upstream')
@@ -365,25 +365,9 @@ const index = program.command('index').description('Derived index operations');
 index
   .command('build')
   .description('Build index/* from content/*')
-  .option('--qmd', 'Install (first run) and (re)build the optional local qmd semantic index under .hey/qmd/')
-  .action(async (options) => {
+  .action(async () => {
     const built = buildIndexes(repoRoot);
     console.log(`Indexed ${built.manifest.length} artifact(s).`);
-    // Keep the optional qmd index fresh. Explicit --qmd installs+builds. Otherwise
-    // opportunistically refresh ONLY when qmd is already installed+built AND stale —
-    // so every command that runs `index build` (morning/sync/standup/...) keeps qmd
-    // current, with no install or surprise downloads on machines that don't use it.
-    const { isQmdAvailable, isQmdIndexFresh, buildQmdIndex } = await import('./lib/qmd-backend.mjs');
-    const opportunistic = !options.qmd && isQmdAvailable(repoRoot) && !isQmdIndexFresh(repoRoot);
-    if (options.qmd || opportunistic) {
-      try {
-        const r = await buildQmdIndex(repoRoot);
-        console.log(`qmd index: ${r.chunks_embedded} chunk(s) embedded over [${r.collections.join(', ')}] at ${r.index_path}`);
-      } catch (error) {
-        console.error(`qmd index ${options.qmd ? 'build' : 'refresh'} failed (lexical index is unaffected): ${error.message}`);
-        if (options.qmd) process.exitCode = 1;
-      }
-    }
   });
 
 index
@@ -476,143 +460,7 @@ db
     rl.close();
   });
 
-program
-  .command('search')
-  .description('Search indexed artifacts with optional filters')
-  .argument('<query>', 'Search query')
-  .option('--type <type>')
-  .option('--area <area>')
-  .option('--status <status>')
-  .option('--owner <owner>')
-  .option('--author <author>')
-  .option('--entity <entity>')
-  .option('--limit <limit>', 'Result limit', '20')
-  .option('--mode <mode>', 'explore|decide', 'explore')
-  .option('--backend <backend>', 'auto|lexical|qmd (auto uses the local qmd index when present)', 'auto')
-  .option('--include-knowledge', 'Include external knowledge (Slack, Confluence, Drive, GitHub context)')
-  .option('--knowledge-owner <owner>', 'Filter knowledge by workspace owner ("*" for all)')
-  .action(async (query, options) => {
-    if (options.includeKnowledge) {
-      const results = await searchUnified(
-        query,
-        {
-          type: options.type,
-          area: options.area,
-          status: options.status,
-          owner: options.knowledgeOwner ?? '*',
-          author: options.author,
-          entity: options.entity,
-        },
-        {
-          repoRoot,
-          limit: Number(options.limit),
-          mode: options.mode,
-          backend: options.backend,
-        }
-      );
-      console.log(JSON.stringify(results, null, 2));
-    } else {
-      const results = await searchRepositoryAdaptive(
-        query,
-        {
-          type: options.type,
-          area: options.area,
-          status: options.status,
-          owner: options.owner,
-          author: options.author,
-          entity: options.entity
-        },
-        {
-          repoRoot,
-          limit: Number(options.limit),
-          mode: options.mode,
-          backend: options.backend,
-        }
-      );
-      console.log(JSON.stringify(results, null, 2));
-    }
-    // Recommend qmd to members who run real queries without it installed.
-    if (query && String(query).trim()) {
-      try {
-        const { recommendQmdInstall } = await import('./lib/qmd-backend.mjs');
-        recommendQmdInstall(repoRoot);
-      } catch { /* never let a hint break search */ }
-    }
-  });
-
-const deps = program.command('deps').description('Dependency knowledge-base retrieval');
-
-deps
-  .command('check')
-  .description('Surface dependency obligations for an intended change')
-  .argument('<intent>', 'Free-text change intent')
-  .option('--repos <repos>', 'Comma-separated repo hints')
-  .option('--paths <paths>', 'Comma-separated path hints')
-  .option('--area <area>', 'Area hint')
-  .option('--entities <entities>', 'Comma-separated entity hints')
-  .option('--limit <limit>', 'Result limit', '10')
-  .option('--json', 'Output raw JSON')
-  .action(async (intent, options) => {
-    buildIndexes(repoRoot);
-    // qmd semantic recall is the PRIMARY recall channel for the deps gate
-    // (decision_adr-kb-wide-change-contracts): it surfaces contracts whose
-    // trigger terms don't lexically overlap the intent. Still per-machine
-    // optional — absent/failed degrades to structured + lexical, but loudly.
-    let semanticById;
-    try {
-      const { ensureFreshIndex, searchQmdHybrid } = await import('./lib/qmd-backend.mjs');
-      if (await ensureFreshIndex(repoRoot)) {
-        const hits = await searchQmdHybrid(repoRoot, intent, { limit: 50 });
-        semanticById = new Map(hits.map((h) => [h.id, h.score]));
-      }
-    } catch { /* qmd failed — fall back to structured + lexical */ }
-    if (!semanticById) {
-      console.error('deps check: semantic recall unavailable (qmd not installed or failed) — structured + lexical only; recall is degraded.');
-      console.error('  Enable: ./hey index build --qmd   (decision_adr-kb-wide-change-contracts)');
-    }
-    const { checkDependencies } = await import('./lib/deps.mjs');
-    const result = checkDependencies({
-      repoRoot,
-      intent,
-      repos: options.repos ?? '',
-      paths: options.paths ?? '',
-      area: options.area ?? null,
-      entities: options.entities ?? '',
-      limit: Number(options.limit),
-      semanticById
-    });
-
-    if (options.json) {
-      console.log(JSON.stringify(result, null, 2));
-      return;
-    }
-
-    if (result.matches.length === 0) {
-      console.log(`No dependency matches found for: ${intent}`);
-      return;
-    }
-
-    console.log(`Dependency matches for: ${intent}\n`);
-    for (const [index, match] of result.matches.entries()) {
-      console.log(`${index + 1}. ${match.id} — ${match.title} [score ${match.score.toFixed(2)}]`);
-      if (match.reasons.length > 0) {
-        console.log(`   Why: ${match.reasons.join('; ')}`);
-      }
-      for (const obligation of match.obligations) {
-        console.log(`   [${obligation.severity}] ${obligation.title}`);
-        for (const action of obligation.actions) {
-          console.log(`   - ${action}`);
-        }
-      }
-      if (match.verification.length > 0) {
-        console.log(`   Verification: ${match.verification.join('; ')}`);
-      }
-      if (match.related_artifacts.length > 0) {
-        console.log(`   Related context: ${match.related_artifacts.map((item) => item.id).join(', ')}`);
-      }
-      console.log('');
-    }
-  });
+const deps = program.command('deps').description('Structured change-impact dependency catalog (inspect contracts; agents investigate applicability)');
 
 deps
   .command('list')

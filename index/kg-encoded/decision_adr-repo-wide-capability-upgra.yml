@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: mgmt:decision_adr-repo-wide-capability-upgra
 source_path: content/decisions/decision_adr-repo-wide-capability-upgra.md
-source_sha256: sha256:c11012a2ef7ecf1d7c69502d7bb1eaa31684898ad49a3cba9dbdd9d0e4c889cc
+source_sha256: sha256:49f92ee1916bf08570eb412019b1a0153b9556db0b81e82682c29dff66ed3e6a
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: Introduces ./hey upgrade as an idempotent desired-state command backed by a capability registry in scripts/lib/capabilities.mjs, separating ongoing checkout capability maintenance from one-time interactive /setup.

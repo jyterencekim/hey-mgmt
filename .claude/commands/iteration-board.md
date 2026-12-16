@@ -15,13 +15,9 @@ Run these steps in order:
 
    **a) Tasks for this iteration:**
    ```bash
-   ./hey search "" --type task --status ready
-   ./hey search "" --type task --status doing
-   ./hey search "" --type task --status blocked
-   ./hey search "" --type task --status done
-   ./hey search "" --type task --status plan
+   ./hey db query "SELECT id, title, status, owner, priority, area, iteration FROM items WHERE type='task' AND status IN ('ready','doing','blocked','done','plan') ORDER BY updated_at DESC"
    ```
-   Read each task file and filter to those with `iteration: YYYY-WNN` matching the target. Collect: id, title, status, owner, priority, project.
+   Filter to those with `iteration: YYYY-WNN` matching the target (or read each task file). Collect: id, title, status, owner, priority, project.
 
    **b) Iteration log** (if it exists):
    ```

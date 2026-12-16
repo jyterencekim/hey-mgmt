@@ -60,16 +60,16 @@ Run before the standup:
 
 ```bash
 # What's ready to claim?
-./hey search "" --type task --status ready --project Core
+./hey db query "SELECT id, title, priority, owner FROM items WHERE type='task' AND status='ready' AND area='Core'"
 
 # What's doing (in progress)?
-./hey search "" --type task --status doing --project Core
+./hey db query "SELECT id, title, priority, owner FROM items WHERE type='task' AND status='doing' AND area='Core'"
 
 # What's blocked?
-./hey search "" --type task --status blocked
+./hey db query "SELECT id, title, priority, owner FROM items WHERE type='task' AND status='blocked'"
 
 # What got done recently?
-./hey search "" --type task --status done
+./hey db query "SELECT id, title, owner, updated_at FROM items WHERE type='task' AND status='done' ORDER BY updated_at DESC LIMIT 20"
 ```
 
 Share in standup:
@@ -96,7 +96,7 @@ Run `/iteration-close` to process the current iteration log. This generates the 
 
 ```bash
 # Active plans (roadmaps)
-./hey search "" --status plan
+./hey db query "SELECT id, title, owner FROM items WHERE status='plan'"
 
 # Stale items
 ./hey validate
@@ -173,16 +173,16 @@ Rules:
 
 | What you want | Command |
 |---------------|---------|
-| Find active plans | `./hey search "" --status plan` |
-| Find ready tasks | `./hey search "" --type task --status ready` |
-| Find doing tasks | `./hey search "" --type task --status doing` |
-| Find blocked tasks | `./hey search "" --type task --status blocked` |
+| Find active plans | `./hey db query "SELECT id, title, owner FROM items WHERE status='plan'"` |
+| Find ready tasks | `./hey db query "SELECT id, title, owner FROM items WHERE type='task' AND status='ready'"` |
+| Find doing tasks | `./hey db query "SELECT id, title, owner FROM items WHERE type='task' AND status='doing'"` |
+| Find blocked tasks | `./hey db query "SELECT id, title, owner FROM items WHERE type='task' AND status='blocked'"` |
 | Acknowledge an assigned task | `./hey task ack --task <task_id>` |
 | Show log volume | `./hey log stats` |
 | Compact workspace logs | `./hey log compact --all` |
 | Validate everything | `./hey validate` |
-| Build/refresh local semantic index | `./hey index build --qmd` |
-| Force semantic search backend | `./hey search "..." --backend qmd` |
+| Build/refresh derived indexes | `./hey index build` |
+| Search Knowledge Graph | `./hey graph search "<term>"` |
 | Create meeting note | `./hey new --type meeting --title "..."` |
 | Record a decision | `./hey new --type decision --title "ADR: ..."` |
 | Iteration kanban board | `/iteration-board` |

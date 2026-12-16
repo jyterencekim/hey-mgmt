@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: mgmt:decision_adr-goal-as-seventh-type
 source_path: content/decisions/decision_adr-goal-as-seventh-type.md
-source_sha256: sha256:488f6beb0621a12f312f173dd650e211ded70aec82da6a6b379c1123d35b8037
+source_sha256: sha256:5aa2a7f0522e9cf2da3ddb3e98c16211a8bc3073db4862467e1b51e7bb6249ec
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: Adds goal as the 7th artifact type at content/goals/goal_*.md with a narrow schema, linked from initiatives via contributes_to, strictly human-authored only, and with financial current values sourced live rather than hardcoded.

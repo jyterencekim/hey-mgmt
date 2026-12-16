@@ -13,7 +13,7 @@ Run these steps in order:
 
 2. Check if an iteration log already exists for this week:
    ```bash
-   ./hey search "iteration-log" --type note
+   ./hey db query "SELECT id, title, status FROM items WHERE type='note' AND id LIKE 'note_iteration-log-%' ORDER BY updated_at DESC"
    ```
    Also glob for the file directly:
    ```
@@ -31,9 +31,7 @@ Run these steps in order:
 
 4. Gather planned work for this iteration:
    ```bash
-   ./hey search "" --type task --status ready
-   ./hey search "" --type task --status blocked
-   ./hey search "" --type task --status doing
+   ./hey db query "SELECT id, title, status, owner, priority, iteration FROM items WHERE type='task' AND status IN ('ready','blocked','doing') ORDER BY updated_at DESC"
    ```
    Filter to tasks whose `iteration` field matches the current `YYYY-WNN`. Group by owner.
 

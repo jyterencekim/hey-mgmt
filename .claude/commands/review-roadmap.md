@@ -11,7 +11,7 @@ Review all active roadmaps/plans and their progress.
 
 2. Find all plan artifacts:
    ```bash
-   ./hey search "" --status plan
+   ./hey db query "SELECT id, title, owner, area, status FROM items WHERE status='plan' ORDER BY updated_at DESC"
    ```
 
 3. For each plan artifact found:

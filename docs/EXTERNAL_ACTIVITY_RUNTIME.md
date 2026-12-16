@@ -60,7 +60,7 @@ Because external ingestion relies on an **LLM agent turn** (`./hey activity prep
 | Responsibility | Owner |
 | --- | --- |
 | Scheduled polling + LLM classification & reflection | Team's shared AI agent host (`./hey activity poll`, `prepare-candidates`, `finalize-reflections`) |
-| Optional chat Q&A or digest delivery | Team's own chat bot calling `./hey search --include-knowledge` / `./hey loop digest` |
+| Optional chat Q&A or digest delivery | Team's own chat bot calling `./hey db query` / `./hey loop digest` |
 | Canonical mutations | `node scripts/hey.mjs activity *` |
 
 #### Shared AI Agent Host Recipes (Basic vs. Advanced)
@@ -80,7 +80,7 @@ Because external ingestion relies on an **LLM agent turn** (`./hey activity prep
 | --- | --- | --- |
 | **Offline / Sleep Recovery** | **No data loss within 7 days.** Collectors use a 7-day lookback window (`initial_lookback_hours: 168` for Slack/Confluence; `lookback_days: 7` for Drive/GitHub) plus saved cursors, catching up when the laptop wakes. | Continuous near-real-time polling even when all member laptops are closed. |
 | **Inbox Notifications** | Delivered via Git in `workspace/<member>/inbox/open/` (surfaced on `git pull` via `.githooks/post-merge` and at session start). | Same Git inbox, plus optional chat-bot notifications if your team connects one (`inbox-slack.mjs notify`). |
-| **Knowledge Search & Q&A** | Local AI agent + `./hey search "<query>" --include-knowledge`. | Same CLI search, plus any custom chat integration your team builds around it. |
+| **Knowledge Queries & Q&A** | Local AI agent + `./hey db query` against `.hey/catalog.sqlite` `knowledge` table. | Same SQLite catalog query, plus any custom chat integration your team builds around it. |
 | **Slack Image Attachment OCR** | macOS runs Swift Vision OCR automatically; Linux gracefully skips image OCR and keeps text/file attachments and message metadata. | Same (macOS host runs Swift Vision OCR; Linux VM skips image OCR). |
 
 ---

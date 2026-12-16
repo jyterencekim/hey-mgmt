@@ -3,7 +3,7 @@ id: decision_adr-repo-wide-capability-upgra
 type: decision
 title: 'ADR: Repo-wide capability upgrade command (desired-state, not migrations)'
 created_at: '2026-06-08'
-updated_at: '2026-06-08'
+updated_at: '2026-12-16'
 area: Team
 owner: team
 owners:
@@ -15,8 +15,6 @@ tags:
   - Infrastructure
   - Operations
 sources:
-  - ref: content/decisions/decision_adr-qmd-local-retrieval-backend.md
-    title: 'ADR: qmd local retrieval backend — the motivating optional capability'
   - ref: scripts/lib/capabilities.mjs
     title: Capability registry implementing this decision
   - ref: .claude/commands/upgrade.md
@@ -27,15 +25,12 @@ sources:
 
 A checkout of this repo needs several capabilities to be fully functional: Node
 dependencies, shared git hooks (`core.hooksPath=.githooks`), the derived index +
-catalog DB, and — newly — optional local semantic search (qmd, see
-[`decision_adr-qmd-local-retrieval-backend`](decision_adr-qmd-local-retrieval-backend.md)).
+catalog DB, and optional per-developer capabilities (such as the Knowledge Graph).
 
 `/setup` covers first-clone onboarding, but it is interactive and run-once
 (member identity, language, profile scaffolding). There was no convenient,
 re-runnable way to (a) verify a checkout is up to spec or (b) adopt a capability
-that shipped *after* a member onboarded. qmd is the motivating case: it is
-opt-in and per-developer, and enabling it required knowing to run `./hey index
-build --qmd` — so members never discovered it.
+that shipped *after* a member onboarded.
 
 ## Decision
 
@@ -57,15 +52,15 @@ that brings a checkout up to spec, idempotently, safe to re-run anytime.
 ## Alternatives considered
 
 - **Versioned migration ledger** — numbered steps run once, recorded in
-  `.hey/`. Rejected: developer environments are not monotonic. Clearing
-  `~/.cache/qmd` or deleting `.hey/` would leave the ledger claiming a feature is
-  installed while it is gone. Desired-state self-heals; a ledger cannot.
+  `.hey/`. Rejected: developer environments are not monotonic. Deleting `.hey/`
+  would leave the ledger claiming a feature is installed while it is gone.
+  Desired-state self-heals; a ledger cannot.
 - **Fold everything into `/setup`.** Rejected: setup has interactive, run-once
   concerns (member identity) that are not idempotent capabilities. Conflating the
   two muddies both; keep onboarding and capability-maintenance separate.
-- **Auto-install optional features.** Rejected for expensive ones (qmd: ~318MB
-  model + Homebrew sqlite + native build): silent installs surprise members.
-  Prompt instead; default to skip without a TTY.
+- **Auto-install optional features.** Rejected for expensive or per-developer
+  ones: silent installs surprise members. Prompt instead; default to skip without
+  a TTY.
 
 ## Consequences
 
@@ -83,7 +78,7 @@ that brings a checkout up to spec, idempotently, safe to re-run anytime.
 
 Two layers upgrade differently, and the registry reflects both:
 
-- **Machine-side capabilities** (qmd runtime, deps, index, hooks-config) need
+- **Machine-side capabilities** (deps, index, catalog DB, hooks-config, KG) need
   install/build — that is what `apply()` is for.
 - **Repo-versioned assets** — the `hey` CLI code, the Claude skills/commands in
   `.claude/commands/`, and the hooks — arrive via `git pull`; there is no install.
@@ -111,5 +106,4 @@ diagnostic (never auto-pulls), because a pull can collide with local work. Bump
    'diagnostic'` with a `hint` for interactive fixes.
 4. Bump `CAPABILITIES_VERSION` and add a `CHANGELOG` entry.
 
-Refs: [`decision_adr-qmd-local-retrieval-backend`](decision_adr-qmd-local-retrieval-backend.md),
-`scripts/lib/capabilities.mjs`, `.claude/commands/upgrade.md`.
+Refs: `scripts/lib/capabilities.mjs`, `.claude/commands/upgrade.md`.

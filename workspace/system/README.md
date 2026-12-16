@@ -35,7 +35,7 @@ In step 4, `finalizeReflectionDecisions()` routes each decision through the refl
 | --- | --- | --- | --- |
 | Observations | `workspace/system/observations/YYYY-MM-DD.md` | Yes | Daily staging area. Human-browsable, deletable. |
 | Durable index | `workspace/system/knowledge/YYYY-MM.jsonl` | Yes | Append-only pointer entries written after reflection. |
-| Search cache | `.hey/catalog.sqlite` `knowledge` table | No | Rebuilt by `./hey db build`; `./hey search --include-knowledge` rebuilds when tracked knowledge is newer. |
+| Search cache | `.hey/catalog.sqlite` `knowledge` table | No | Rebuilt by `./hey db build`; queryable via `./hey db query`. |
 
 ### Compaction
 
@@ -55,7 +55,7 @@ Or run the threshold-gated check:
 ### Search
 
 ```bash
-./hey search "webhook retry" --include-knowledge
-./hey search "bridge accounting" --source slack --include-knowledge
+./hey db query "SELECT title, url, date FROM knowledge WHERE status IN ('indexed','linked') AND (title LIKE '%webhook%' OR summary LIKE '%webhook%') ORDER BY date DESC LIMIT 20"
+./hey db query "SELECT title, url, date FROM knowledge WHERE source='slack' AND (title LIKE '%accounting%' OR summary LIKE '%accounting%') ORDER BY date DESC LIMIT 20"
 ./hey activity status
 ```

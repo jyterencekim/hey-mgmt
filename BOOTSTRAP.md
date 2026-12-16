@@ -30,7 +30,7 @@ Use `https://github.com/jyterencekim/hey-mgmt` as the canonical upstream templat
 
 0. **W0 — Plain-Language Mode for Git Novices (Default for Non-Developers):**
    - Detect the user's comfort level from their prompt. When they are non-technical, new to Git, or ask in everyday words, run the wizard in **`plain` mode**; use concise technical labels (`developer` mode) when they use Git/CLI terms (`clone`, `origin`, `PR`, `repo`).
-   - **Git always backs the workspace.** In `plain` mode, the AI agent runs every Git command silently under the hood and translates user-facing Stage tables into plain everyday terms—never displaying `clone`, `origin`, `upstream`, `pushurl=DISABLED`, `rehome`, `IANA`, `fixture`, `prune`, `qmd`, `agent-mcp`, `api-token`, `cron`, or `topology`.
+   - **Git always backs the workspace.** In `plain` mode, the AI agent runs every Git command silently under the hood and translates user-facing Stage tables into plain everyday terms—never displaying `clone`, `origin`, `upstream`, `pushurl=DISABLED`, `rehome`, `IANA`, `fixture`, `prune`, `agent-mcp`, `api-token`, `cron`, or `topology`.
 1. **W1 — Fixed Stage Card Format (One Stage Per Turn):** Present **exactly one stage per turn** using the standardized card layout below (or native structured `ask_question` UI preserving the same fields and defaults). Accept `"기본값"` / `"default"` as a one-word confirmation of all detected defaults:
    ```markdown
    ### [Stage N/5] <Stage Title (use plain_title_ko/en in plain mode)>
@@ -110,9 +110,9 @@ Present the `[Stage 2/5]` card (`plain_fields` in `plain` mode; `fields` in `dev
 
 ---
 
-## Stage 3/5 — Semantic Search & External Tool Connections (Optional)
+## Stage 3/5 — External Tool Connections (Optional)
 
-Run `./hey connector status --json` and inspect active host MCP/plugins, then present `[Stage 3/5]` (default: skip both and start quickly):
+Run `./hey connector status --json` and inspect active host MCP/plugins, then present `[Stage 3/5]` (default: skip and start quickly):
 1. **External work tools:** Skip for now (default), or choose from **Slack**, **Google Drive**, **Notion**, **Gmail**, **Confluence**, and **GitHub**. In `plain` mode, describe `--mode agent-mcp` as *"이미 AI 앱에 연결된 계정 그대로 쓰기"* and `--mode api-token` as *"연결 키로 직접 연결하기"*.
    - **Track A (`--mode agent-mcp`, recommended when host plugin exists):** `./hey connector configure <source> --mode agent-mcp --enable ... --json` → `./hey connector test <source> --json`.
    - **Track B (`--mode api-token`, Out-of-Band Local Web UI):**
@@ -120,8 +120,7 @@ Run `./hey connector status --json` and inspect active host MCP/plugins, then pr
      - **Slack / Notion / Confluence / Drive:** run `./hey connector secret <source> --web --json` so a guided local browser card opens (`127.0.0.1`, including 1-click Slack Manifest JSON copy for Slack and clear questions per field). Show the returned `url` in chat as a fallback link, wait for the user to click Save & reply `"완료"` / `"done"`, then confirm `credentials_ready: true` via `./hey connector secret <source> --check --json` → `discover <source>` → `configure <source> --mode api-token ...` → `test <source>`.
      - **Gmail:** run `./hey connector secret gmail --web --json` so the user enters `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET` in the browser card, then run `./hey connector oauth-url gmail --json` → `./hey connector oauth-exchange gmail --code "<code>" --json` → `test gmail`.
      - *(Headless/SSH fallback without a browser: `./hey connector secret <source>` in user's own terminal or editing `.env` directly.)*
-2. **Long-doc meaning search (`qmd`):** `Skip for now (default)` vs `Enable now` (`./hey upgrade --with-optional`). In `plain` mode, describe simply as *"긴 문서를 단어가 달라도 뜻으로 찾아주는 기능 (필요할 때 나중에 켜기 가능)"*.
-3. Advance wizard state: run `./hey setup wizard --complete-stage 3 --json` (or `--skip-stage 3 --json` when skipped).
+2. Advance wizard state: run `./hey setup wizard --complete-stage 3 --json` (or `--skip-stage 3 --json` when skipped).
 
 ---
 

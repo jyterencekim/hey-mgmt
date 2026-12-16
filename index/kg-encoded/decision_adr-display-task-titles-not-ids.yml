@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: mgmt:decision_adr-display-task-titles-not-ids
 source_path: content/decisions/decision_adr-display-task-titles-not-ids.md
-source_sha256: sha256:19f28d592673f14f271f3ed3005497d284bece6e5960a1f8216ef72b2579980b
+source_sha256: sha256:2ba4d2573b1f2884c141402f219d79ee5a927b4999cf64a81e8c0dd12abeb992
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: Requires all member-facing surfaces (daily plans, ceremonies, search summaries, inbox listings, chat replies) to lead with the human-readable task title and place the slug id in backticks afterward when needed for disambiguation or navigation.

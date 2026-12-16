@@ -4,7 +4,6 @@ import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { readArtifacts, writeArtifact } from './content-io.mjs';
 import { buildIndexes, loadManifest, validateRepository } from './indexer.mjs';
-import { searchRepository } from './retrieval.mjs';
 import { writeCandidate, listCandidates, appendKnowledgeEntry, buildKnowledgeEntry, updateKnowledgeEntryStatus, collectActivitySignatureSets, markActivitySignatures } from './activity-state.mjs';
 import { materializeDistillCandidate, readRawSourceText } from './activity-distill.mjs';
 import { processReflectionDecisions, classifyReflection } from './activity-reflection.mjs';
@@ -436,6 +435,28 @@ export function rejectContentUpdateCandidate({ repoRoot, config, candidateId }) 
 
 // ── Agent-oriented pipeline: prepare (exact match) + finalize (agent decisions) ──
 
+function matchManifestCandidates(manifest, query, limit = 8) {
+  const norm = (s) => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const qNorm = norm(query);
+  if (!qNorm) return [];
+  const hasCjk = /[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+  const qTokens = [...new Set(qNorm.split(' ').filter((t) => t.length >= 3 || (t.length >= 2 && hasCjk.test(t))))];
+  if (!qTokens.length) return [];
+
+  return manifest
+    .map((m) => {
+      const hay = norm([m.id, m.title, m.area ?? '', ...(m.tags ?? []), ...(m.entities ?? []).map((e) => e.canonical)].join(' '));
+      const hayTokens = hay.split(' ').filter(Boolean);
+      const hits = qTokens.filter((t) => hayTokens.some((h) => h === t || (t.length >= 4 && (h.startsWith(t) || t.startsWith(h))))).length;
+      const score = hits > 0 ? Number((hits / qTokens.length).toFixed(4)) : 0;
+      return { item: m, score };
+    })
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score || String(b.item.updated_at ?? '').localeCompare(String(a.item.updated_at ?? '')))
+    .slice(0, limit)
+    .map(({ item, score }) => ({ id: item.id, title: item.title, type: item.type, area: item.area, status: item.status, owner: item.owner, score }));
+}
+
 // All events are sent to the Hermes agent for classification.
 // No code-level exact matching or rule-based filtering — the LLM decides everything.
 export function prepareCandidatesForAgent({ repoRoot, config, events }) {
@@ -460,7 +481,7 @@ export function prepareCandidatesForAgent({ repoRoot, config, events }) {
 
     let searchCandidates = [];
     if (searchIndexReady) {
-      const keywordResults = searchRepository(query, {}, { repoRoot, limit: 8, mode: 'explore' });
+      const keywordResults = matchManifestCandidates(manifest, query, 8);
       const keywordIds = new Set(keywordResults.map((r) => r.id));
       const kgCandidates = readKgNeighbors({
         repoRoot,

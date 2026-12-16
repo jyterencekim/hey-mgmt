@@ -36,7 +36,7 @@ SOUL.md               # Agent identity
 
 ## Optional Periphery (Removable Without Breaking Core)
 
-These modules add convenience or automation on top of the portable core. Removing any of them leaves `./hey validate`, `./hey new`, `./hey search`, and all markdown workflows fully functional:
+These modules add convenience or automation on top of the portable core. Removing any of them leaves `./hey validate`, `./hey new`, `./hey db query`, and all markdown workflows fully functional:
 
 | Module | Path | Purpose | How to Remove |
 |--------|------|---------|---------------|
@@ -46,7 +46,8 @@ These modules add convenience or automation on top of the portable core. Removin
 | External Activity Runtime | `workspace/system/` | Collectors for Slack, Notion, Google Drive, Gmail, Confluence, GitHub | `rm -rf workspace/system` |
 | Domain Skills | `skills/`, `.agents/skills/`, `.claude/skills` | Specialized & passive workflows across agents | Delete unused skill folders |
 | Local SQLite Catalog | `.hey/catalog.sqlite` | SQL queries over manifest | `rm -rf .hey/` |
-| Local Semantic Index | `.hey/qmd/` | On-device hybrid vector + BM25 search via qmd | `rm -rf .hey/qmd` |
+
+Note: `hey-mgmt` intentionally omits local RAG/text-search optimization (`qmd`, `hey search`) and programmatic dependency matching (`hey deps check`), because frontier LLM models already perform text search and context retrieval effectively over clean document hierarchy and structured indexes (`content/decisions/decision_adr-retire-text-search-and-dep-matching.md`).
 
 ## Design Rules for New Features
 

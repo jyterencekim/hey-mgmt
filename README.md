@@ -50,8 +50,8 @@ All tasks, initiatives, goals, decisions, meetings, playbooks, and notes live as
 1. **Plain Markdown + Git is the System of Record** (`OP1`) — No proprietary database or SaaS lock-in. Clone the repo and you have the entire organizational memory, task tracker, and decision graph.
 2. **7 Artifact Types, Zero Ontology Bloat** (`ARCH1`) — `task`, `decision`, `meeting`, `playbook`, `note`, `initiative`, `goal`. Everything fits one of these 7 types.
 3. **Principles Enforced at Write Time** (`GP1–GP7`) — `./hey validate` checks frontmatter schemas, controlled vocabularies (`content/vocab/`), bidirectional relation targets, source attribution policies (`content/policies/governance.yml`), and product initiative kickoff gates.
-4. **Built for Any AI Agent Desk (No Slash-Command Lock-In)** — Canonical cross-agent skills under [`skills/`](skills/README.md) (mirrored in `.agents/skills/` and `.claude/skills`), a universal [`BOOTSTRAP.md`](BOOTSTRAP.md) setup wizard, deterministic `./hey setup` / `./hey connector` / `./hey cron` CLI surfaces, inbox notifications (`./hey inbox`), change-impact checks (`./hey deps check`), and Knowledge Graph context packs (`./hey graph context`).
-5. **Removable Periphery** (`ARCHITECTURE.md`) — Includes an optional Astro + React management board (`apps/board`), local mutation API (`apps/api`), local SQLite catalog (`.hey/catalog.sqlite`), on-device semantic search (`qmd`), and external activity collectors (`workspace/system/`). Delete any of them and the core CLI + Markdown workflow keeps working.
+4. **Built for Any AI Agent Desk (No Slash-Command Lock-In)** — Canonical cross-agent skills under [`skills/`](skills/README.md) (mirrored in `.agents/skills/` and `.claude/skills`), a universal [`BOOTSTRAP.md`](BOOTSTRAP.md) setup wizard, deterministic `./hey setup` / `./hey connector` / `./hey cron` CLI surfaces, inbox notifications (`./hey inbox`), structured change-impact contracts (`./hey deps list`), and Knowledge Graph context packs (`./hey graph context`).
+5. **Removable Periphery** (`ARCHITECTURE.md`) — Includes an optional Astro + React management board (`apps/board`), local mutation API (`apps/api`), local SQLite catalog (`.hey/catalog.sqlite`), and external activity collectors (`workspace/system/`). Delete any of them and the core CLI + Markdown workflow keeps working.
 
 ---
 
@@ -113,11 +113,11 @@ See [`docs/CROSS_REPO_BRIDGE.md`](docs/CROSS_REPO_BRIDGE.md) for the Hard Rules 
 ./hey task list --status ready
 ./hey task plan task_complete-team-onboarding --date today
 
-# Search, Repo Routing & Self-Contained Knowledge Graph (v3.1)
-./hey search "onboarding"
+# Query, Repo Routing & Self-Contained Knowledge Graph (v3.1)
+./hey db query "SELECT id, title, status FROM items WHERE title LIKE '%onboarding%'"
 ./hey repos list
 ./hey repos resolve "metrics audit"
-./hey deps check "change frontmatter schema"
+./hey deps list
 ./hey graph build                 # alias: ./hey kg build
 ./hey kg search "onboarding"
 ./hey graph context task_complete-team-onboarding

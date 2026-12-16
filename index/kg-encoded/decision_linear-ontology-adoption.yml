@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: mgmt:decision_linear-ontology-adoption
 source_path: content/decisions/decision_linear-ontology-adoption.md
-source_sha256: sha256:ad451731ed1d4b2160ea381319733566f375447a01da17056e30b1f8aad89725
+source_sha256: sha256:ccdb876109d19f2676068cf9b6c1f5d4bd49142941a3dd664086f8c44ffab559
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: Adopts a two-tier work model by adding initiative as the 6th artifact type (with required definition_of_done and forbidden iteration/due_date) and parent_of/child_of relations linking tasks directly to initiatives.

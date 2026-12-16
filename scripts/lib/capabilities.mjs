@@ -2,9 +2,8 @@
 //
 // `hey upgrade` ensures each capability is present and current. This is NOT a
 // migration ledger: every capability's state is read from the machine via its
-// check(), so capabilities self-heal if their artifacts are removed (clear
-// ~/.cache/qmd → next upgrade re-offers semantic search). Version labels are
-// human-facing changelog markers, not run-once gates.
+// check(), so capabilities self-heal if their artifacts are removed. Version
+// labels are human-facing changelog markers, not run-once gates.
 //
 // Scope is repo-wide, not hey-internal: a capability may touch dependencies,
 // git config, derived indexes, optional backends, frontends, etc.
@@ -13,7 +12,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { isQmdInstalled, isQmdIndexBuilt, preflightQmd, buildQmdIndex } from './qmd-backend.mjs';
 import { scanEncodedStatus } from './intelligence/lib/encoded-schema.mjs';
 
 // Bump when a new capability ships. Each capability carries its own `version`
@@ -23,10 +21,10 @@ export const CAPABILITIES_VERSION = 5;
 // Human-facing "what's new", newest last. Printed by `hey upgrade --changelog`.
 export const CHANGELOG = [
   { version: 1, items: ['Core checkout: Node dependencies, shared git hooks, derived index + catalog DB.'] },
-  { version: 2, items: ['Local semantic search (qmd) — optional, prompted on upgrade.'] },
+  { version: 2, items: ['Local semantic search — retired.'] },
   { version: 3, items: ['Tooling-currency check: compares local hey CLI + skills versions against origin/main and nudges to pull.'] },
   { version: 4, items: ['Knowledge graph — integrated into mgmt; builds local SQLite projection (.kg/graph.sqlite); powers hey graph and procedure checks.'] },
-  { version: 5, items: ['Self-contained mgmt Knowledge Graph v3 over artifacts, skills, vocab, questions, tacit, memories, and system activity; integrated into hey validate, index build, retrieval, deps, and board /graph.'] },
+  { version: 5, items: ['Self-contained mgmt Knowledge Graph v3 over artifacts, skills, vocab, questions, tacit, memories, and system activity; integrated into hey validate, index build, deps, and board /graph.'] },
 ];
 
 // Each capability:
@@ -168,24 +166,6 @@ export const CAPABILITIES = [
       const txt = readFileSync(p, 'utf8');
       const ok = /^\s*MEMBER\s*=\s*\S+/m.test(txt) && !/^\s*MEMBER\s*=\s*your-name\s*$/m.test(txt);
       return ok ? { ok: true, detail: 'MEMBER set' } : { ok: false, detail: 'MEMBER not set' };
-    },
-  },
-  {
-    id: 'semantic-search',
-    title: 'Local semantic search (qmd) — recommended for natural-language search & deps check',
-    version: 2,
-    kind: 'optional',
-    prompt: 'Enable local semantic search (qmd)? Recommended for natural-language search and deps check. One-time ~318MB model download + (macOS) `brew install sqlite`.',
-    hint: 'enable later with `./hey index build --qmd` or `./hey upgrade --with-optional`',
-    check(repoRoot) {
-      return isQmdInstalled(repoRoot) && isQmdIndexBuilt(repoRoot)
-        ? { ok: true, detail: 'enabled' }
-        : { ok: false, detail: 'not enabled (search falls back to lexical)' };
-    },
-    async apply(repoRoot, { log }) {
-      const pf = preflightQmd();
-      if (!pf.ok) throw new Error(`cannot enable semantic search:\n        - ${pf.problems.join('\n        - ')}`);
-      await buildQmdIndex(repoRoot, { log });
     },
   },
   {

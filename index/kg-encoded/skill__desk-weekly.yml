@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: skill:desk-weekly
 source_path: skills/desk-weekly/SKILL.md
-source_sha256: sha256:1989a318e2b536206e4477917f09b836d48bb698acacac78c93ca8561508c31a
+source_sha256: sha256:570bb007c25b4ce3559d039862e4fef4c29ea2319e605c4f9d8db0eeb8c2f118
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: Weekly desk cadence for iteration sync/rotation, roadmap and initiative assessment, and backlog hygiene cleanup.

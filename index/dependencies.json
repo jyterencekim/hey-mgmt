@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T02:49:37.401Z",
+  "generated_at": "2026-12-16T04:05:05.648Z",
   "dependencies": [
     {
       "id": "note_frontmatter-schema-change-contract",
@@ -129,52 +129,7 @@
         "Board",
         "management-board",
         "apps/board"
-      ],
-      "search_terms": [
-        "Frontmatter Schema & Indexer Change Contract",
-        "## Overview\n\nAny change to canonical frontmatter fields, artifact types, or controlled vocabularies (`content/vocab/`) affects the portable core (`scripts/lib/frontmatter-schema.mjs`, `scripts/lib/validate.mjs`, `scripts/lib/indexer.mjs`) as well as the optional SQLite catalog (`scripts/lib/catalog-db.mjs`) and web board (`apps/board/`).",
-        "update",
-        "change",
-        "migrate",
-        "rename",
-        "frontmatter",
-        "schema",
-        "manifest",
-        "vocab",
-        "scripts/lib/frontmatter-schema.mjs",
-        "scripts/lib/validate.mjs",
-        "scripts/lib/indexer.mjs",
-        "content/vocab/",
-        "scripts lib frontmatter schema mjs",
-        "scripts",
-        "lib",
-        "schema.mjs",
-        "scripts lib validate mjs",
-        "validate.mjs",
-        "scripts lib indexer mjs",
-        "indexer.mjs",
-        "content vocab",
-        "content",
-        "Team",
-        "hey-mgmt",
-        "hey",
-        "mgmt",
-        "your-org/hey-mgmt",
-        "your-org hey-mgmt",
-        "your-org",
-        "your",
-        "org",
-        "HeyMgmt",
-        "TeamOS",
-        "Board",
-        "management-board",
-        "apps/board",
-        "Synchronize frontmatter schema, indexer, catalog DB, and board types",
-        "Update scripts/lib/frontmatter-schema.mjs and scripts/lib/validate.mjs together.",
-        "Rebuild derived state via ./hey index build and ./hey db build.",
-        "Verify apps/board data loaders and unit tests pass if manifest fields changed."
-      ],
-      "body_text": "## Overview\n\nAny change to canonical frontmatter fields, artifact types, or controlled vocabularies (`content/vocab/`) affects the portable core (`scripts/lib/frontmatter-schema.mjs`, `scripts/lib/validate.mjs`, `scripts/lib/indexer.mjs`) as well as the optional SQLite catalog (`scripts/lib/catalog-db.mjs`) and web board (`apps/board/`)."
+      ]
     }
   ]
 }

@@ -51,7 +51,7 @@ relations:
 
 ## Tracking
 
-Use `./hey search --status plan` to find active plans.
+Use `./hey db query "SELECT id, title, owner FROM items WHERE status='plan'"` to find active plans.
 Use relations to navigate from plan → child tasks → authorizing decisions.
 
 ## Guidelines

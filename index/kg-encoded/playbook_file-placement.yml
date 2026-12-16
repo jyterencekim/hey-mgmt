@@ -1,14 +1,14 @@
 schema: kg-encoded/v1
 source_id: mgmt:playbook_file-placement
 source_path: content/playbooks/playbook_file-placement.md
-source_sha256: sha256:eb071b754b5ea86fb1a1b297d3820cd1c9e5f7994b4afd4d94dc3c5256c4895e
+source_sha256: sha256:2fa2eb8e91209565088bf14109a9af0e492315d71313f5c318693da555ee2f82
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: "Canonical routing policy for file placement: classify information as personal or shared, route shared items to tasks, decisions, notes, or playbooks under content/, route personal drafts/intake/logs to workspace/{name}/, keep derived state out of hand-editing, and follow Codex Space Mirror and promotion rules."
 propositions:
   - id: prop_policy_then_explore
     kind: rule
-    statement: Consult the placement routing policy first to determine the artifact class, then explore the repo dynamically via `./hey search` or `./hey context compile` for precedent and relations.
+    statement: Consult the placement routing policy first to determine the artifact class, then explore the repo dynamically via `./hey db query`, `./hey graph search`, or `./hey context compile` for precedent and relations.
     when: Deciding where to write new information or creating a new artifact.
     must_not: Create a new top-level knowledge directory or hand-maintain giant directory indexes.
     verify: Confirm target path matches the Routing Table and links existing artifacts via `relations`.
@@ -73,11 +73,11 @@ procedure:
     - src: route_personal
       rel: leads_to
       dst: search_and_link
-      guidance: Check `./hey search` or `./hey context compile` for existing work before writing.
+      guidance: Check `./hey db query`, `./hey graph search`, or `./hey context compile` for existing work before writing.
     - src: route_shared
       rel: leads_to
       dst: search_and_link
-      guidance: Run `./hey search` and check `content/vocab/` so new artifacts link via `relations` instead of duplicating content.
+      guidance: Run `./hey db query` / `./hey graph search` and check `content/vocab/` so new artifacts link via `relations` instead of duplicating content.
     - src: search_and_link
       rel: leads_to
       dst: space_mirror_and_hook

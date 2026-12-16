@@ -55,8 +55,8 @@ Before changing files, Codex MUST:
 
 1. Read `AGENTS.md` for repo rules.
 2. Read the English or Korean style guide that matches the output language.
-3. Run `./hey deps check "<intent>"` for change-intent work.
-4. Run `./hey search "<topic>"` before creating a new artifact.
+3. Investigate whether cross-component dependencies or `ChangeImpact` contracts apply (`./hey deps list`, `./hey deps show <id>`, `content/notes/dependencies/`, `./hey graph rules`) for change-intent work.
+4. Check existing artifacts via `./hey db query`, `./hey graph search`, or `rg` before creating a new artifact.
 5. Use `./hey new --type <type> --title "..."` for new artifacts unless there is a clear reason to hand-write one.
 6. Check `content/vocab/` before using owners, tags, projects, or entities.
 
@@ -121,8 +121,8 @@ Use this at the top of Codex sessions when strict compliance matters:
 
 ```text
 Follow content/playbooks/playbook_codex-agent-compliance-guide.md exactly.
-Before change-intent work, run ./hey deps check "<intent>" and surface obligations.
-Before creating artifacts, run ./hey search "<topic>".
+Before change-intent work, investigate dependencies/ChangeImpact contracts (./hey deps list, content/notes/dependencies/, ./hey graph rules) and surface obligations.
+Before creating artifacts, check existing ones via `./hey db query`, `./hey graph search`, or `rg`.
 For retrieval-intent requests, follow content/playbooks/playbook_retrieval-protocol.md and show compressed Retrieval Proof.
 After artifact changes, run principles review and ./hey validate.
 Preserve user work during git operations.
@@ -130,7 +130,7 @@ Preserve user work during git operations.
 
 ## Common Failures
 
-- Skipping `./hey deps check` before change-intent work.
+- Skipping dependency investigation before change-intent work.
 - Creating an artifact without checking for an existing one.
 - Answering a retrieval request from one plausible hit without RP5
   disconfirmation.

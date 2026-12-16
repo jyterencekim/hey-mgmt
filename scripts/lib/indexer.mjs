@@ -2,13 +2,12 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, statSy
 import { resolve, dirname, join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { validateArtifacts } from './validate.mjs';
-import { flattenGoalOutcomeText, normalizeGoalOutcome } from './goal-dod.mjs';
+import { normalizeGoalOutcome } from './goal-dod.mjs';
 import { loadRepositoryArtifacts } from './repository-artifacts.mjs';
 import {
   buildDependencyRecord,
   buildEntityRegistry,
   buildRepoRegistry,
-  flattenDependencyText,
 } from './dependency-utils.mjs';
 import { scanStagedSecrets } from './secret-guard.mjs';
 
@@ -323,37 +322,6 @@ export function buildIndexes(repoRoot) {
     .map((artifact) => buildDependencyRecord(artifact, { repoRegistry, entityLookup: entityRegistry }))
     .filter(Boolean)
     .sort((a, b) => (a.updated_at === b.updated_at ? a.id.localeCompare(b.id) : a.updated_at.localeCompare(b.updated_at)));
-  const dependencyById = new Map(dependencyRecords.map((record) => [record.id, record]));
-  const searchDocuments = manifest.map((entry) => ({
-    id: entry.id,
-    title: entry.title,
-    path: entry.path,
-    type: entry.type,
-    area: entry.area,
-    status: entry.status,
-    owner: entry.owner,
-    author: entry.author,
-    text: [
-      entry.id,
-      entry.title,
-      entry.path,
-      entry.type,
-      entry.area ?? '',
-      entry.status ?? '',
-      entry.phase ?? '',
-      entry.owner ?? '',
-      entry.author ?? '',
-      entry.tags.join(' '),
-      entry.entities.map((entity) => entity.canonical).join(' '),
-      entry.relations_out.map((relation) => relation.target).join(' '),
-      (entry.sources ?? []).map((s) => `${s.kind}:${s.ref}`).join(' '),
-      dependencyById.has(entry.id) ? flattenDependencyText(dependencyById.get(entry.id)) : '',
-      entry.goal_outcome ? flattenGoalOutcomeText(entry.goal_outcome) : '',
-      artifactById.get(entry.id)?.body ?? ''
-    ]
-      .filter(Boolean)
-      .join(' ')
-  }));
 
   ensureDir(indexDir);
   writeJsonl(resolve(indexDir, 'manifest.jsonl'), manifest);
@@ -368,10 +336,6 @@ export function buildIndexes(repoRoot) {
   writeJson(resolve(indexDir, 'dependencies.json'), {
     generated_at: new Date().toISOString(),
     dependencies: dependencyRecords
-  });
-  writeJson(resolve(indexDir, 'search.flex.json'), {
-    generated_at: new Date().toISOString(),
-    documents: searchDocuments
   });
 
   return {

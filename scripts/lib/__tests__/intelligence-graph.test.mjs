@@ -11,8 +11,8 @@ import { exportFromDb } from '../intelligence/lib/sanitize.mjs';
 import { computeSourceSha256, discoverEncodingTargets, scanEncodedStatus, validateEncodedDoc, validatePredicateAtomicity, validateConceptSlug } from '../intelligence/lib/encoded-schema.mjs';
 import { freshnessOf } from '../intelligence/lib/freshness.mjs';
 import { buildIndexes } from '../indexer.mjs';
-import { compileContextPack } from '../retrieval.mjs';
-import { checkDependencies } from '../deps.mjs';
+import { compileContextPack } from '../context-pack.mjs';
+import { showDependency } from '../deps.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HAS_LEDGERS = existsSync(resolve(HERE, '../questions.mjs')) && existsSync(resolve(HERE, '../tacit.mjs'));
@@ -210,7 +210,7 @@ test('sanitized public export excludes private namespaces and external_dep with 
   }
 });
 
-test('consumers: compileContextPack & checkDependencies use KG typed edges, skills, and open questions', () => {
+test('consumers: compileContextPack & showDependency use KG typed edges, skills, and open questions', () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'kg-v3-consumers-'));
   const mgmt = join(dir, 'mgmt');
   const dbPath = join(mgmt, '.kg', 'graph.sqlite');
@@ -293,10 +293,10 @@ x_change_contract:
       assert.ok(pack.candidates.some((c) => c.id === 'skill:core-check'));
     }
 
-    const depRes = checkDependencies({ repoRoot: mgmt, intent: 'update core-service' });
-    assert.equal(depRes.matches.length, 1);
+    const shown = showDependency({ repoRoot: mgmt, id: 'note_contract' });
+    assert.ok(shown);
     if (HAS_LEDGERS) {
-      assert.ok(depRes.matches[0].related_artifacts.some((r) => r.id === 'task_one' && r.context === 'supports'));
+      assert.ok(shown.related_artifacts.some((r) => r.id === 'task_one' && r.context === 'supports'));
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -441,13 +441,6 @@ procedure:
     assert.equal(g.steps.length, 3);
     assert.equal(g.transitions.length, 2);
     assert.ok(g.text.includes('Never skip dry-run'));
-
-    mkdirSync(join(mgmt, 'index'), { recursive: true });
-    writeFileSync(join(mgmt, 'index/dependencies.json'), JSON.stringify({ generated_at: new Date().toISOString(), dependencies: [] }));
-    const depRes = checkDependencies({ repoRoot: mgmt, intent: 'deploy core-service for VaultJPY' });
-    if (Array.isArray(depRes.encoded_rules)) {
-      assert.ok(depRes.encoded_rules.some((r) => r.id === 'rule:decision_core-invariant/dry_run_first'));
-    }
 
     const pub = exportFromDb(db, { scope: 'public', mgmtRoot: mgmt });
     assert.ok(pub.nodes.some((n) => n.id === 'rule:decision_core-invariant/dry_run_first'));

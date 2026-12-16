@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: mgmt:playbook_delivery-practices
 source_path: content/playbooks/playbook_delivery-practices.md
-source_sha256: sha256:471eca7c8c802de79f0ad1e5c6b09da47c3cba5a76a5447fdf774fea7cbccd1e
+source_sha256: sha256:271f671ab76a0493e32476c33ad66cd2f3153fb367f73f1371f9484c732a2d30
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: "Evidence-backed delivery practices: visualize work in the repo with optional `x_phase` handoff states, cap WIP at 7 active tasks per person per 1-week iteration, use staged prioritization rather than a single score, keep ceremonies focused on unblocking, and measure DORA flow metrics."

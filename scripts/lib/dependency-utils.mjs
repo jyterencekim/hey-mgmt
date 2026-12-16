@@ -58,19 +58,6 @@ function entitySearchTerms(entityName, entityLookup) {
   return entityLookup.termsByCanonical.get(canonical) ?? uniqueStrings([entityName]);
 }
 
-function expandPathTerms(paths) {
-  const terms = [];
-
-  for (const path of normalizeStringArray(paths)) {
-    terms.push(path);
-    terms.push(path.replace(/[*?[\]{}]/g, ' '));
-    terms.push(path.replace(/[/.\\_-]+/g, ' '));
-    terms.push(...splitDelimitedTerms(path));
-  }
-
-  return uniqueStrings(terms);
-}
-
 export function buildRepoRegistry(vocabRepos = {}) {
   const registry = new Map();
 
@@ -163,25 +150,6 @@ export function buildDependencyRecord(artifact, { repoRegistry, entityLookup }) 
   const obligationRepoTerms = contract.obligations.flatMap((entry) => entry.repos.flatMap((repoName) => repoSearchTerms(repoName, repoRegistry)));
   const obligationEntityTerms = contract.obligations.flatMap((entry) => entry.entities.flatMap((entityName) => entitySearchTerms(entityName, entityLookup)));
 
-  const searchTerms = uniqueStrings([
-    artifact.title,
-    artifact.body,
-    ...contract.triggers.intents,
-    ...contract.triggers.terms,
-    ...contract.triggers.paths,
-    ...expandPathTerms(contract.triggers.paths),
-    ...contract.triggers.areas,
-    ...triggerRepoTerms,
-    ...triggerEntityTerms,
-    ...contract.obligations.map((entry) => entry.title),
-    ...contract.obligations.flatMap((entry) => entry.paths),
-    ...expandPathTerms(contract.obligations.flatMap((entry) => entry.paths)),
-    ...contract.obligations.flatMap((entry) => entry.actions),
-    ...obligationRepoTerms,
-    ...obligationEntityTerms,
-    ...contract.verification,
-  ]);
-
   return {
     id: artifact.id,
     title: artifact.title,
@@ -200,11 +168,5 @@ export function buildDependencyRecord(artifact, { repoRegistry, entityLookup }) 
     trigger_entity_terms: uniqueStrings(triggerEntityTerms),
     obligation_repo_terms: uniqueStrings(obligationRepoTerms),
     obligation_entity_terms: uniqueStrings(obligationEntityTerms),
-    search_terms: searchTerms,
-    body_text: artifact.body,
   };
-}
-
-export function flattenDependencyText(record) {
-  return uniqueStrings([record.title, record.body_text, ...record.search_terms]).join(' ');
 }

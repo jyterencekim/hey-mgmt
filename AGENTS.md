@@ -38,8 +38,8 @@ Every artifact requires `id`, `type`, `title`, `created_at`, `updated_at`, `stat
 ./hey validate [--with-kg]                                        # validate artifacts, schemas & KG
 ./hey new --type <type> --title "..." --area Core --owner $MEMBER # create artifact (--workspace $MEMBER for personal)
 ./hey task list [--status ready] [--area Core]                    # list tasks
-./hey search "query" && ./hey repos resolve "query"               # search artifacts & route repos
-./hey deps check "<intent>"                                       # check change-impact contracts
+./hey db query "<sql>" && ./hey repos resolve "query"          # query catalog DB & route repos
+./hey deps list && ./hey deps show <id>                          # inspect change-impact contracts
 ./hey index build && ./hey db build && ./hey graph build          # rebuild indexes, SQLite DB & KG v3.1
 ./hey task <brief|health> [--member $MEMBER]                      # v3 Pull Brief (WIP <= 2, Must-Pull, Next 3, Inbox) & CONWIP health
 ./hey where [--member $MEMBER] [--lang ko|en] [--cause "..." --result "..." | --summary "..."] [--plan-add|--plan-replace|--plan-done "..."] [--snap|--no-snap]
@@ -58,7 +58,7 @@ Every artifact requires `id`, `type`, `title`, `created_at`, `updated_at`, `stat
 ## Core Rules & Session Workflows
 
 1. **Portable Core (`ARCH1–3`, `OP1`):** Keep artifacts as plain markdown + frontmatter + git with no runtime lock-in; prefix custom fields with `x_*`.
-2. **Validation & Principles (`GP1–7`, `OP2–7`):** Use `content/vocab/` values (`GP2`, `GP7`), cite `sources` (`GP1`, `GP6`), `./hey search` before creating (`GP3`), keep 1-week scope (`GP4`, `OP2`), link via `relations` (`GP5`), route raw intake to `inbox/` (`OP3`), and run `./hey validate` after edits (`skills/mgmt-principles/SKILL.md`).
+2. **Validation & Principles (`GP1–7`, `OP2–7`):** Use `content/vocab/` values (`GP2`, `GP7`), cite `sources` (`GP1`, `GP6`), check existing artifacts via `./hey db query` or `./hey graph search` before creating (`GP3`), keep 1-week scope (`GP4`, `OP2`), link via `relations` (`GP5`), route raw intake to `inbox/` (`OP3`), and run `./hey validate` after edits (`skills/mgmt-principles/SKILL.md`).
    - **Public Interface & Case-by-Case Disclosure (`OP7`):** `mgmt` is an always-public team document space without RBAC read walls. Check `workspace/$MEMBER/profile.md` (`## Disclosure Policy`, default `ask-sensitive`); whenever input looks like sensitive personal data, private DMs/prompts, or confidential material, ask first and record only what is explicitly permitted case by case (`--consent`), keeping unpermitted notes in gitignored `workspace/$MEMBER/local/`.
    - **Public-Good Artifacts & Opt-In Lock (`OP7`):** Shared `content/` artifacts are team public goods (`owner` marks accountability, leaving edits open to teammates and agents). Restrict edits only when frontmatter explicitly declares `x_lock: owner-only` or `x_lock: human-only` (alongside human-set `goal`s).
 3. **Task Status & Tree Hygiene:** Keep task/initiative statuses current and walk connected items (`### Task Status Hygiene`).
@@ -78,7 +78,7 @@ Regardless of whether the session runs in **Claude Code**, **Codex**, **Antigrav
 | `update-task-tree` | Task completion, status change, or session closeout | `skills/update-task-tree/SKILL.md` |
 | `initiative-clarity` | Creating, editing, kicking off, or reviewing `initiative_*` | `skills/initiative-clarity/SKILL.md` |
 | `mgmt-principles` | Creating or editing any artifact under `content/` | `skills/mgmt-principles/SKILL.md` · `./hey validate` |
-| `doc-sync-gate` | Code, schema, API, or infra changes (DoD check) | `skills/doc-sync-gate/SKILL.md` · `./hey deps check` |
+| `doc-sync-gate` | Code, schema, API, or infra changes (DoD check) | `skills/doc-sync-gate/SKILL.md` · `./hey deps list` |
 
 ### Session Start
 
@@ -92,7 +92,7 @@ Regardless of whether the session runs in **Claude Code**, **Codex**, **Antigrav
 - **Task Display:** Lead member-facing replies with `title`, not `id` — e.g. `Fix webhook retry backoff (\`task_fix-webhook-retry-backoff\`, \`do\`)`.
 - **Passive Detection (free conversation only):** Offer `/idea`, `/promote`, or `/task` (only with clear commitment + deliverable/deadline) at most once; log doc/skill drift via `./hey inbox flag-gap`, substantive questions via `./hey question log --source agent-passive`, and reusable taste/rules via `./hey tacit capture --source agent-passive` (honoring `#prompt-privacy`). Keep rhetorical taste as guidelines, never regex lints.
 - **Human-Only Goals:** Never create, edit, or `/promote` `content/goals/goal_*.md`.
-- **Cross-Repo & Change Contracts:** Run `./hey repos resolve "<topic>"`, check `../<shared-libs-repo>/INDEX.md` before writing shared helpers (`skills/shared-libs/SKILL.md`), and run `./hey deps check "<intent>"` before cross-component/schema/config changes (warn if `qmd` is unavailable).
+- **Cross-Repo & Change Contracts:** Run `./hey repos resolve "<topic>"`, check `../<shared-libs-repo>/INDEX.md` before writing shared helpers (`skills/shared-libs/SKILL.md`), and before cross-component/schema/config changes investigate whether dependencies or `ChangeImpact` contracts apply (`./hey deps list`, `./hey deps show <id>`, `content/notes/dependencies/`, `./hey graph rules`).
 
 ### Git Worktrees, Commit Hygiene & Codex Closeout
 
@@ -124,4 +124,4 @@ Users interact in natural language across any agent; canonical skills live in [`
 | End of day wrap-up, reflection, push | `skills/desk-daily/SKILL.md` (`close`) · `./hey log scaffold`, `./hey validate` | `/night` |
 | Connect external tools & agent-managed cron | `skills/desk-connectors/SKILL.md` · `./hey connector secret\|configure\|test`, `./hey cron render` (never OS cron) | — |
 | Weekly iteration rotation & hygiene | `skills/desk-weekly/SKILL.md` · `./hey iteration prepackage`, `./hey hygiene`, `./hey assess` | `/sync`, `/clean`, `/review-roadmap` |
-| Create/search/validate artifacts & web board | `./hey new`, `./hey search`, `./hey validate` · `pnpm dev` (`apps/board` + `apps/api`) | `/task`, `/idea`, `/promote`, `/launch-frontend` |
+| Create/query/validate artifacts & web board | `./hey new`, `./hey db query`, `./hey validate` · `pnpm dev` (`apps/board` + `apps/api`) | `/task`, `/idea`, `/promote`, `/launch-frontend` |

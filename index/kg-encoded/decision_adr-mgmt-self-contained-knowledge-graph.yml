@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: mgmt:decision_adr-mgmt-self-contained-knowledge-graph
 source_path: content/decisions/decision_adr-mgmt-self-contained-knowledge-graph.md
-source_sha256: sha256:60c90b64cfd1b3c1915a4b52ce2d3728e953a03e24a03a3e0c03664a893ef88f
+source_sha256: sha256:57c812adc450f4ccaa800db90e662efab106886a79a3a28273aca6538f3984c6
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: "Establishes the self-contained Knowledge Graph (v3): removes external repo coupling and inline x_procedure_graph, projects 12 native namespaces (including AI-encoded rule:* and proc:* from index/kg-encoded/*.yml) into disposable .kg/graph.sqlite, and wires validation and all consumers."

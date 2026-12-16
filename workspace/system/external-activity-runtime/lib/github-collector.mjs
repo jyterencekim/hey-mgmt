@@ -506,7 +506,7 @@ export class GitHubCollector {
           classification: 'distill',
           status: 'indexed',
           linked_artifact: null,
-          agent_reason: `Auto-distilled from a tracked ${repoLabel} knowledge file for System qmd indexing.`,
+          agent_reason: `Auto-distilled from a tracked ${repoLabel} knowledge file for System knowledge indexing.`,
           relevance_score: 0.82,
           signature: activitySignature(['github', objectId, kstDate, nativeChangeId]),
           repository: ownerRepo,

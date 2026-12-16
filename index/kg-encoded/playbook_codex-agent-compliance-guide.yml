@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: mgmt:playbook_codex-agent-compliance-guide
 source_path: content/playbooks/playbook_codex-agent-compliance-guide.md
-source_sha256: sha256:99f151aed158340fc0201a10ead8d989a010a6d8968bf6cdeefe7318c4bdec0f
+source_sha256: sha256:579c38bc0b35731cd2953ca5e29e757339bc585c27f161e7adffb550ee9f7141
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: "Execution checklist aligning Codex agent sessions with AGENTS.md: pre-edit dependency and duplicate checks, RP5 retrieval proof, canonical write boundaries, non-destructive git hygiene, and completion self-review plus validation."
@@ -17,7 +17,7 @@ propositions:
       - vocab:repo:hey-mgmt
   - id: prop_pre_change_checks
     kind: rule
-    statement: Before change-intent work or creating artifacts, run `./hey deps check "<intent>"`, `./hey search "<topic>"`, and verify values against `content/vocab/`.
+    statement: Before change-intent work or creating artifacts, investigate applicable dependencies/ChangeImpact contracts (./hey deps list, content/notes/dependencies/, ./hey graph rules), check existing artifacts via ./hey db query or ./hey graph search, and verify values against content/vocab/.
     when: Handling update, deploy, migrate, rename, remove, integrate, refactor, or artifact-creation requests.
     must_not: Create duplicate artifacts or use owners, tags, projects, or entities outside `content/vocab/`.
     verify: Surface dependency-check obligations in the final response even when none.
@@ -67,7 +67,7 @@ procedure:
     - src: start
       rel: leads_to
       dst: start_checklist
-      guidance: Read `AGENTS.md` and matching style guide; run `./hey deps check` for change-intent and `./hey search` before creating artifacts.
+      guidance: Read `AGENTS.md` and matching style guide; investigate dependencies/ChangeImpact contracts for change-intent and `./hey db query` / `./hey graph search` before creating artifacts.
     - src: start_checklist
       rel: leads_to
       dst: retrieval_check

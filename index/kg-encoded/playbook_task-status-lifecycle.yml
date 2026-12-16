@@ -1,7 +1,7 @@
 schema: kg-encoded/v1
 source_id: mgmt:playbook_task-status-lifecycle
 source_path: content/playbooks/playbook_task-status-lifecycle.md
-source_sha256: sha256:5f838b01314bd86f086cbac939a2da49aea08eb3e2ca6c5f93abff27d50b782c
+source_sha256: sha256:873de5c484fac276abcf3d92586099bda3fb9713f71588ff39926e80cc3a1af5
 encoded_by: member:lead
 encoded_at: 2026-12-08
 summary: Defines the canonical task status lifecycle (plan, ready, blocked, doing, done, archived, cancelled), iteration requirements, and distinction from work_runs status.

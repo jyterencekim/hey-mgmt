@@ -34,8 +34,8 @@ sources:
     ref: scripts/kg.mjs
     title: "KG v3 CLI, staleness auto-rebuild, and validation"
   - kind: code
-    ref: scripts/lib/retrieval.mjs
-    title: "compileContextPack and searchUnified KG integration"
+    ref: scripts/lib/context-pack.mjs
+    title: "compileContextPack KG integration"
 ---
 
 # ADR: Self-Contained hey-mgmt Knowledge Graph (v3)
@@ -46,7 +46,7 @@ Knowledge Graph v2 (`decision_adr-kg-v2-operating-decisions`, `decision_adr-cons
 
 1. **External coupling went stale:** Static JSONL imports from external repos drifted without automatic refresh, and sibling-repo lookups depended on local checkout state.
 2. **Procedure graphs were unmaintained:** Inline `x_procedure_graph` + `proposals/*.yml` (`hey procedure check|gate`) saw no sustained adoption while playbooks accumulated schema drift. Meanwhile, team tacit knowledge and doc/skill drift moved to `workspace/<member>/tacit/` and `./hey inbox flag-gap`.
-3. **Internal mgmt stores were unjoined and consumers were unwired:** `skills/`, `content/vocab/{entities,repos,external-dependencies}.yml`, `workspace/<member>/questions/`, and `workspace/<member>/tacit/` were not projected into `.kg/graph.sqlite`, and `hey validate`, `compileContextPack`, `deps check`, `hey search`, and `apps/board /graph` did not consume the graph.
+3. **Internal mgmt stores were unjoined and consumers were unwired:** `skills/`, `content/vocab/{entities,repos,external-dependencies}.yml`, `workspace/<member>/questions/`, and `workspace/<member>/tacit/` were not projected into `.kg/graph.sqlite`, and `hey validate`, `compileContextPack`, `deps check`, and `apps/board /graph` did not consume the graph.
 
 ## Decisions
 
@@ -79,7 +79,7 @@ Canonical design: `content/notes/2026/12/note_kg-propositional-procedural-encodi
 ### 4. Enforce Validation & Wire All Consumers
 - `./hey validate` validates the KG and `index/kg-encoded/*.yml` by default (`--skip-kg` escape hatch).
 - `./hey index build`, `./hey db build`, and `./hey upgrade` rebuild `.kg/graph.sqlite` automatically.
-- `compileContextPack` (`hey context compile`), `searchUnified` (`hey search --graph`), `checkDependencies` / `showDependency` (`hey deps`), `hey graph guidance|rules|frames|analogues|analogy`, `activity-candidates.mjs`, and `apps/board` `/graph` all read `.kg/graph.sqlite` directly.
+- `compileContextPack` (`hey context compile`), `showDependency` (`hey deps show`), `hey graph search|guidance|rules|frames|analogues|analogy`, `activity-candidates.mjs`, and `apps/board` `/graph` all read `.kg/graph.sqlite` directly.
 - `hey graph path` skips intermediate `vocab:` hub nodes by default (`--via-vocab` opt-in), and `hey graph node|neighborhood|backlinks|children|path|guidance|rules` accept bare IDs (`task_...`).
 - Ongoing `Markdown → index/kg-encoded/*.yml` maintenance is tool-agnostic and agent-assisted: normal `./hey validate` emits non-blocking warnings for `missing`/`stale`/`orphan` targets while `./hey graph validate --strict` enforces full completeness.
 - Web exploration exposes two synchronized surfaces backed by `.kg/graph.sqlite`: `/graph/` (`Frames`, `has_arg` role edges, `facets`, `analogues`) and the standalone 3D relationship observatory at `/graph/cosmos/` (`./hey graph cosmos [--port 4390]`).

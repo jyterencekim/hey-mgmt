@@ -20,6 +20,6 @@ This document describes the architecture of the built-in external activity colle
 
 Teams that choose to run an always-on AI agent host (such as the built-in Hermes adapter; see [`docs/recipes/README.md`](../../docs/recipes/README.md)) can invoke:
 - `./hey activity poll <source>` + `prepare-candidates` + `finalize-reflections`
-- `./hey search "<query>" --include-knowledge`
+- `./hey db query "SELECT id, source, title, date FROM knowledge WHERE status IN ('indexed','linked') ORDER BY date DESC LIMIT 20"`
 - `./hey activity auto-compact-knowledge`
 - `node workspace/system/external-activity-runtime/inbox-slack.mjs notify` (optional Slack Block Kit inbox notifications)

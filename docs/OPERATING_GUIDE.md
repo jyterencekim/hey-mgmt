@@ -19,8 +19,8 @@ Use this repo as a shared markdown system, not an app platform.
 ```bash
 git pull --rebase origin main
 ./hey connector status --json                 # Catch up any stale connectors if needed
-./hey index build
-./hey search "" --type task --status ready     # Ready tasks
+./hey db build
+./hey db query "SELECT id, title, priority, owner FROM items WHERE type='task' AND status='ready' ORDER BY updated_at DESC"
 ```
 
 ### 2) Do work
@@ -95,63 +95,22 @@ This writes `x_acknowledged.by`, `x_acknowledged.at`, and optional `x_acknowledg
 Ready tasks:
 
 ```bash
-./hey search "" --type task --status ready --area Core
+./hey db query "SELECT id, title, priority, owner FROM items WHERE type='task' AND status='ready' AND area='Core' ORDER BY updated_at DESC"
 ```
 
 Doing tasks:
 
 ```bash
-./hey search "" --type task --status doing --area Core
+./hey db query "SELECT id, title, priority, owner FROM items WHERE type='task' AND status='doing' AND area='Core' ORDER BY updated_at DESC"
 ```
 
-Include external knowledge (Slack, Confluence, Drive, GitHub context):
+Query external knowledge (Slack, Confluence, Drive, GitHub context):
 
 ```bash
-./hey search "bridge accounting" --include-knowledge
+./hey db query "SELECT id, source, title, date FROM knowledge WHERE status IN ('indexed','linked') AND (title LIKE '%bridge%' OR summary LIKE '%bridge%') ORDER BY date DESC LIMIT 20"
 ```
 
-### Semantic search (optional, local qmd)
-
-`./hey search "<query>"` auto-uses a local semantic backend (qmd: BM25 +
-vector, RRF-fused) whenever qmd is installed. If the index is stale it is
-**refreshed in place first** (incremental, ~2–5 s) and qmd still serves the
-result — semantic search is prioritized over a fast-but-worse lexical answer.
-Lexical is used only when qmd isn't installed (or a build/query errors).
-Empty-query listings (`./hey search "" --type task ...`) are deterministic
-filters and **always** use lexical — qmd is never invoked.
-
-```bash
-./hey index build --qmd                 # Build/refresh the local semantic index
-./hey search "how do we handle oracle fallback"   # Auto: qmd if fresh, else lexical
-./hey search "oracle fallback" --backend lexical  # Force lexical
-./hey search "oracle fallback" --backend qmd      # Force semantic
-```
-
-`--backend auto|lexical|qmd` overrides auto-detect (`auto` is the default).
-
-Once enabled, plain `./hey index build` (run by `/morning`, `/sync`, `/standup`,
-`/night`, etc.) **auto-refreshes the qmd index when it is stale** — so it stays
-current without remembering `--qmd`. Machines that never ran `--qmd` are
-unaffected (no install, no download).
-
-For `./hey deps check "<intent>"`, qmd is the **primary recall channel**
-([`decision_adr-kb-wide-change-contracts`](../content/decisions/decision_adr-kb-wide-change-contracts.md)):
-it surfaces change contracts whose trigger terms don't lexically overlap your
-intent, which is what lets contracts skip hand-enumerated `terms[]` lists.
-Structured matches (path/repo/entity) still rank first. Without qmd the gate
-degrades to structured + lexical and prints a degraded-recall notice to stderr.
-Contracts are KB-wide: any content artifact tagged `ChangeImpact` with
-`x_change_contract` enters the pool, not just `content/notes/dependencies/`.
-
-It is **per-developer and opt-in** — building the index is the opt-in signal.
-Prerequisites: Node ≥22 and, on macOS, `brew install sqlite`. The first
-`./hey index build --qmd` does a one-time ~318 MB embedding-model download to
-`~/.cache/qmd/` (machine-global, shared across repos). The index lives in
-`.hey/qmd/` (gitignored); the repo behaves identically when qmd is absent. To
-uninstall, remove `.hey/qmd/`.
-
-See [`decision_adr-qmd-local-retrieval-backend`](../content/decisions/decision_adr-qmd-local-retrieval-backend.md)
-for rationale.
+To investigate cross-component dependencies before making changes, inspect `content/notes/dependencies/`, `./hey deps list`, `./hey deps show <id>`, and `./hey graph rules` rather than relying on programmatic matching. Contracts are KB-wide: any content artifact tagged `ChangeImpact` with `x_change_contract` enters the pool, not just `content/notes/dependencies/`. See [`decision_adr-kb-wide-change-contracts`](../content/decisions/decision_adr-kb-wide-change-contracts.md) and [`decision_adr-retire-text-search-and-dep-matching`](../content/decisions/decision_adr-retire-text-search-and-dep-matching.md).
 
 Blocked tasks:
 
@@ -255,7 +214,7 @@ Inbox statuses are:
 
 ### Daily Log Design
 
-Daily logs are not indexed artifacts. They intentionally have no frontmatter `type`, so they stay out of `./hey search`, `./hey context compile`, and the manifest graph. The agent routines (`/morning`, `/check`, `/snap`, `/night`) read them directly by file path and only for narrow continuity windows such as yesterday or today.
+Daily logs are not indexed artifacts. They intentionally have no frontmatter `type`, so they stay out of `index/manifest.jsonl`, `./hey context compile`, and the manifest graph. The agent routines (`/morning`, `/check`, `/snap`, `/night`) read them directly by file path and only for narrow continuity windows such as yesterday or today.
 
 Keep raw daily logs as the system of record for personal continuity. If history grows large, compact by adding summary files alongside them rather than deleting, rewriting, or moving the raw files. Dense summaries help historical lookups; raw logs preserve provenance.
 
@@ -294,6 +253,6 @@ When a workspace artifact becomes team-relevant:
 ./hey index watch
 ./hey db build
 ./hey db query "SELECT COUNT(*) FROM items;"
-./hey search "oracle" --area Core --mode decide
+./hey graph search "oracle"
 ./hey context compile --mode decide --intent "Update roadmap" --area Core
 ```

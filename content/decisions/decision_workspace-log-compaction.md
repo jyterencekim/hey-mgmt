@@ -20,8 +20,8 @@ sources:
     title: Architecture directory map and workspace/logs role
   - url: scripts/lib/repository-artifacts.mjs
     title: Workspace artifact loading excludes logs without artifact types
-  - url: scripts/lib/retrieval.mjs
-    title: Search and context compile operate on the manifest index only
+  - url: scripts/lib/context-pack.mjs
+    title: Context compile operates on the manifest index only
   - url: .claude/commands/morning.md
     title: Morning routine reads yesterday's daily log directly
   - url: .claude/commands/check.md
@@ -39,7 +39,7 @@ Workspace daily logs are accumulating steadily under `workspace/{member}/logs/`.
 The current design is more efficient than it looks:
 
 - Daily logs are plain markdown files without artifact frontmatter, so they are not loaded into the indexed manifest.
-- `./hey search` and `./hey context compile` rank only indexed artifacts, not raw daily logs.
+- `index/manifest.jsonl` and `./hey context compile` include only indexed artifacts, not raw daily logs.
 - The default agent ceremonies read logs directly by file path and only in narrow windows: `/morning` reads yesterday, `/check` reads today, `/night` reads today, and `/snap` updates today.
 
 So the immediate problem is not "default agent context is clogged by all historical logs." The real problem is historical lookup efficiency and maintainability when a human or agent needs longer-range continuity.

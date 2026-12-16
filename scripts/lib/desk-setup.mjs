@@ -937,22 +937,19 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
       },
       {
         stage: 3,
-        id: 'search-and-connectors',
-        title: 'Semantic Search (qmd) & External Ingestion Connectors',
+        id: 'connectors',
+        title: 'External Ingestion Connectors',
         plain_title_ko: '평소 쓰는 업무 도구 연결 (선택)',
         plain_title_en: 'Connect Everyday Work Tools (Optional)',
         fields: [
-          { key: 'enable_qmd', default: false, note: 'Optional ~318MB one-time embedding model' },
           { key: 'connectors', default: 'skip', note: 'GitHub, Slack, Drive, Notion, Gmail, Confluence (agent-mcp or api-token)' },
         ],
         plain_fields: [
           { key: 'connectors', label_ko: '연결할 업무 도구', default_ko: '지금은 건너뛰기 (언제든 추가 가능)', options_ko: 'Slack · Google Drive · Notion · Gmail · Confluence' },
-          { key: 'enable_qmd', label_ko: '긴 문서 의미 검색 켜기', default_ko: '나중에 필요할 때 켜기', options_ko: '지금 켜기 (문서가 많아졌을 때 뜻으로 검색)' },
         ],
         commands: [
           './hey connector status --json',
           './hey connector secret <source> --web --json',
-          './hey upgrade --with-optional',
           './hey setup wizard --complete-stage 3 --json   # or --skip-stage 3 --json',
         ],
       },
@@ -1071,7 +1068,6 @@ export function buildSetupWizardSpec(repoRoot, options = {}) {
         'IANA',
         'fixture',
         'prune',
-        'qmd',
         'agent-mcp',
         'api-token',
         'cron',

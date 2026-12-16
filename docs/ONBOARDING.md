@@ -67,7 +67,6 @@ The agent will clone into `<team>-mgmt`, re-home `origin` (`./hey setup rehome` 
 Prerequisites:
 - **Node.js** `>= 22.5` & **pnpm** `>= 10`
 - **Git** (and `gh` CLI optional for GitHub repo creation/sync)
-- (macOS) `brew install sqlite` (optional, for local semantic search `qmd`)
 
 ```bash
 git clone https://github.com/jyterencekim/hey-mgmt.git my-team-mgmt

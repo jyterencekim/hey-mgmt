@@ -188,7 +188,7 @@ To prevent bad states from day one:
 - The team's top-line objectives get a home: `content/goals/`, with stable ids, owners, and horizons — no longer stranded in an archived task body.
 - Initiatives can declare what outcome they serve via `contributes_to`, and multiple efforts can point at one goal.
 - The board rolls work up to outcomes: `task` → `initiative` → `goal` is a real traversal, so a strategy review can ask "what is moving the TVL goal?" and get an answer from the graph.
-- `./hey search --type goal` becomes a valid query.
+- `./hey db query "SELECT id, title FROM items WHERE type='goal'"` becomes a valid query.
 - Financial goal progress stays real-time and lineage-backed via the auditor MCP, while the target stays human-owned and durable.
 - Graph contract enforced from day one — no `goal` → `goal` nesting, no direct `task` → `goal` shortcuts.
 

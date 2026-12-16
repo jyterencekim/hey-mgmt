@@ -56,6 +56,6 @@ Register two jobs in `hermes cron` (`deliver: local`, `cwd: /srv/<team>-mgmt`):
 
 ## 5. Optional Basic Slack Q&A
 
-Bind allowlisted Slack channels (`groupPolicy: allowlist`, e.g. `C0123456789`) to the `/srv/<team>-mgmt` Hermes agent for read-only search using `./hey search "<query>" --include-knowledge`.
+Bind allowlisted Slack channels (`groupPolicy: allowlist`, e.g. `C0123456789`) to the `/srv/<team>-mgmt` Hermes agent for read-only queries using `./hey db query` against `.hey/catalog.sqlite`.
 
 > **Ready for interactive Slack inbox buttons (`Ack`/`Discard`), DM vs. channel write governance, and scheduled daily scaffolds?** Continue to [`hermes-advanced.md`](hermes-advanced.md).

@@ -33,7 +33,7 @@ Decisions require at minimum 2 sources (enforced by the validator). This command
 
 6. Check for related tasks that should link to this decision:
    ```bash
-   ./hey search "<topic keywords>" --type task
+   ./hey db query "SELECT id, title, status, owner FROM items WHERE type='task' AND (title LIKE '%<keyword>%' OR id LIKE '%<keyword>%') ORDER BY updated_at DESC LIMIT 20"
    ```
    → Offer to add `implements` or `informed_by` relations to related tasks.
 

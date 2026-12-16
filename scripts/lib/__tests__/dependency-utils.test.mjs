@@ -67,12 +67,10 @@ describe('KB-wide dependency pool membership', () => {
   });
 });
 
-describe('terms-free contracts stay retrievable', () => {
-  // terms[]/intents[] are optional precision boosters now that qmd is the
-  // primary recall channel: a contract with no hand-authored terms must still
-  // produce lexical search_terms from its title/body/paths so non-qmd machines
-  // degrade to body-text matching instead of losing the record.
-  it('builds a record with search terms derived from title/body/paths', () => {
+describe('terms-free contracts normalize cleanly', () => {
+  // terms[]/intents[] are optional precision boosters: a contract with no
+  // hand-authored terms must still normalize structured triggers and obligations.
+  it('builds a structured dependency record without requiring terms[]', () => {
     const record = buildDependencyRecord(makeArtifact(), {
       repoRegistry: buildRepoRegistry({ repos: [] }),
       entityLookup: buildEntityRegistry({ entities: [] })
@@ -80,8 +78,7 @@ describe('terms-free contracts stay retrievable', () => {
 
     assert.ok(record, 'contract-bearing decision must index');
     assert.equal(record.contract.triggers.terms.length, 0);
-    assert.ok(record.search_terms.includes('Example decision carrying a change contract'));
-    assert.ok(record.search_terms.includes('config/strategies/*.json'));
-    assert.equal(record.body_text, 'Changing the strategy config requires a frontend portfolio follow-up.');
+    assert.deepEqual(record.contract.triggers.paths, ['config/strategies/*.json']);
+    assert.equal(record.contract.obligations.length, 1);
   });
 });

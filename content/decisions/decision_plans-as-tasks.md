@@ -39,7 +39,7 @@ Plans are `task` artifacts with `status: plan`. They:
 - Link to authorizing decisions via `relations: [{type: implements, target: decision_...}]`
 - Track progress in the artifact body under `## Progress Log`
 
-Discovery: `./hey search --status plan` lists all active plans.
+Discovery: `./hey db query "SELECT id, title, owner FROM items WHERE status='plan'"` lists all active plans.
 
 ## Consequences
 

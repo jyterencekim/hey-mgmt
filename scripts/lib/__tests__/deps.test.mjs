@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { checkDependencies, listDependencies, showDependency } from '../deps.mjs';
+import { listDependencies, showDependency } from '../deps.mjs';
 
 let tmpRoot;
 
@@ -121,46 +121,15 @@ function setupTmpRepo() {
         trigger_repo_terms: ['core-admin', 'strategy admin'],
         trigger_entity_terms: [],
         obligation_repo_terms: [],
-        obligation_entity_terms: [],
-        search_terms: [
-          'strategy config',
-          'strategy admin',
-          'portfolio logic',
-          'frontend portfolio logic',
-          '포트폴리오 로직',
-          'ethereum json'
-        ],
-        body_text: 'Use this when strategy config changes drive frontend portfolio logic updates.'
+        obligation_entity_terms: []
       }
     ]
   });
 }
 
-describe('dependency retrieval', () => {
+describe('dependency catalog', () => {
   beforeEach(setupTmpRepo);
   afterEach(() => rmSync(tmpRoot, { recursive: true, force: true }));
-
-  it('matches high-recall fuzzy intent queries', () => {
-    const result = checkDependencies({
-      repoRoot: tmpRoot,
-      intent: 'stratgey confg update',
-    });
-
-    assert.equal(result.matches.length, 1);
-    assert.equal(result.matches[0].id, 'note_strategy-config-frontend-impact');
-    assert.ok(result.obligations.some((entry) => entry.title.includes('frontend portfolio logic')));
-  });
-
-  it('matches bilingual terms and exact path globs', () => {
-    const result = checkDependencies({
-      repoRoot: tmpRoot,
-      intent: 'strategy config 기반 포트폴리오 로직 업데이트',
-      paths: 'config/strategies/ethereum.json'
-    });
-
-    assert.equal(result.matches.length, 1);
-    assert.ok(result.matches[0].reasons.some((reason) => reason.includes('path match')));
-  });
 
   it('lists and shows dependency notes', () => {
     const listed = listDependencies({ repoRoot: tmpRoot, area: 'TeamOSApp' });
@@ -169,23 +138,6 @@ describe('dependency retrieval', () => {
     const shown = showDependency({ repoRoot: tmpRoot, id: 'note_strategy-config-frontend-impact' });
     assert.equal(shown.id, 'note_strategy-config-frontend-impact');
     assert.ok(shown.related_artifacts.some((entry) => entry.id === 'task_frontend-portfolio-logic-update'));
-  });
-
-  it('returns empty results for empty or whitespace-only intent', () => {
-    for (const intent of ['', '   ', null, undefined]) {
-      const result = checkDependencies({ repoRoot: tmpRoot, intent });
-      assert.equal(result.matches.length, 0, `expected no matches for intent=${JSON.stringify(intent)}`);
-    }
-  });
-
-  it('matches Korean-only intent', () => {
-    const result = checkDependencies({
-      repoRoot: tmpRoot,
-      intent: '포트폴리오 로직 업데이트',
-    });
-
-    assert.equal(result.matches.length, 1);
-    assert.equal(result.matches[0].id, 'note_strategy-config-frontend-impact');
   });
 
   it('returns null for showDependency with unknown id', () => {
@@ -213,34 +165,8 @@ describe('dependency retrieval', () => {
     payload.dependencies.push(null, { noId: true }, 'garbage', { id: 123, title: 'bad id type' });
     writeJson(depPath, payload);
 
-    const result = checkDependencies({ repoRoot: tmpRoot, intent: 'strategy config update' });
-    // Should still find the valid record without throwing
-    assert.equal(result.matches.length, 1);
-    assert.equal(result.matches[0].id, 'note_strategy-config-frontend-impact');
-  });
-
-  it('globToRegex handles **/prefix patterns correctly', () => {
-    // Add a **/ glob pattern to the fixture
-    const depPath = resolve(tmpRoot, 'index/dependencies.json');
-    const payload = JSON.parse(readFileSync(depPath, 'utf8'));
-    payload.dependencies[0].contract.triggers.paths.push('**/strategies/*.json');
-    writeJson(depPath, payload);
-
-    // Deep path should match via **/strategies/*.json
-    const matched = checkDependencies({
-      repoRoot: tmpRoot,
-      intent: 'update config',
-      paths: 'some/deep/path/strategies/ethereum.json',
-    });
-    assert.equal(matched.matches.length, 1);
-    assert.ok(matched.matches[0].reasons.some((r) => r.includes('path match')));
-
-    // Should NOT match a path without the /strategies/ directory boundary
-    const noMatch = checkDependencies({
-      repoRoot: tmpRoot,
-      intent: 'something',
-      paths: 'foolstrategies/ethereum.json',
-    });
-    assert.equal(noMatch.matches.length, 0);
+    const listed = listDependencies({ repoRoot: tmpRoot, area: 'TeamOSApp' });
+    assert.equal(listed.length, 1);
+    assert.equal(listed[0].id, 'note_strategy-config-frontend-impact');
   });
 });

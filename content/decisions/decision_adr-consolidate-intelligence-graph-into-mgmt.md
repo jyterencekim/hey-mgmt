@@ -36,7 +36,7 @@ sources:
 On 2026-09-14, Decision 1 of `decision_adr-kg-v2-operating-decisions` placed the unified knowledge graph projection in a sibling repository, `hey-mgmt-intelligence`. While intended to protect `hey-mgmt`'s core portable boundary, running the projection in a separate repository introduced significant friction:
 
 1. **Repo-switching overhead:** Humans and agents operating inside `hey-mgmt` had to navigate to `../hey-mgmt-intelligence` to execute `kg` CLI queries, run builds, or validate proposals, then return to `mgmt` to gate them.
-2. **Interface fragmentation:** `hey` CLI in `mgmt` and `kg` CLI in `intelligence` were disjoint; `./hey search` and `./hey context compile` could not query the unified projection.
+2. **Interface fragmentation:** `hey` CLI in `mgmt` and `kg` CLI in `intelligence` were disjoint; `./hey context compile` and `./hey deps show` could not query the unified projection.
 3. **Export requirement:** External consumers, downstream LLM agents, and partner dashboards need an exported knowledge graph. Since `mgmt` is already the primary repository for organizational intelligence (tasks, decisions, playbooks, procedures), hosting the export pipeline directly where knowledge is authored is far cleaner and more maintainable than bridging across multiple repositories.
 
 ## Decisions

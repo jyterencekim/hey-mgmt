@@ -15,7 +15,7 @@
 #   - `./hey repos list`                  lists orgs, repos, access boundaries, and local clone status
 #   - `./hey repos situations`            lists all situational repo mappings
 #   - `./hey repos resolve "<query>"`     resolves which repos, entrypoints, and playbooks apply to a task
-#   - `./hey deps check "<intent>"`       indexes repo names, remotes, local_dir, and aliases for change contracts
+#   - `./hey deps list`                   lists ChangeImpact dependency contracts across repos and areas
 #   - `scripts/gh-survey.sh` & System `github-collector`
 #
 # Per-member local clone path overrides live in gitignored `workspace/$MEMBER/repos.yml` (see `scripts/repos.example.yml`).
@@ -116,7 +116,7 @@ situations:
       - playbook_delivery-practices
       - playbook_agent-session-conventions
       - playbook_agent-commit-and-shell-hygiene
-    guardrails: "Run `./hey deps check` before changing shared schemas or API contracts, and use an isolated git worktree per target repo."
+    guardrails: "Investigate ChangeImpact dependencies (`./hey deps list`, `content/notes/dependencies/`) before changing shared schemas or API contracts, and use an isolated git worktree per target repo."
 
   - id: metrics-and-audit-verification
     title: Business/financial metrics, lineage, and telemetry verification

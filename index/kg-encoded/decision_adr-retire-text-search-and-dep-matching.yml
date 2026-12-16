@@ -1,0 +1,26 @@
+schema: kg-encoded/v1
+source_id: mgmt:decision_adr-retire-text-search-and-dep-matching
+source_path: content/decisions/decision_adr-retire-text-search-and-dep-matching.md
+source_sha256: sha256:20c1bad6b2b0bd2142bd4a470ec4a2d1ad2d21a901c6b1f3b0bde899c9ac6ad0
+encoded_by: agent:antigravity
+encoded_at: 2026-12-16
+summary: Retire local text-search optimization (qmd, hey search, search.flex.json) and programmatic dependency matching (hey deps check) in favor of frontier-LLM native retrieval over structured indexes and agentic dependency investigation.
+propositions:
+  - id: retire_text_search_optimization
+    kind: rule
+    statement: Do not maintain custom local RAG/text-search optimization (qmd, hey search, search.flex.json) because frontier LLM models already perform text search and context retrieval effectively over clean document hierarchy and structured indexes.
+    when: Designing or maintaining repository retrieval and CLI commands
+    must_not: Reintroduce local embedding pipelines, search.flex.json, or word-level search optimization harnesses
+    verify: ./hey index build produces manifest/facet/dependency indexes without search.flex.json or .hey/qmd
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt
+  - id: agentic_dependency_investigation
+    kind: rule
+    statement: Before planning or running cross-component, contract, schema, manifest, config, or deploy changes, agents must investigate whether dependencies or ChangeImpact contracts apply via ./hey deps list, ./hey deps show, content/notes/dependencies/, and ./hey graph rules rather than relying on programmatic matching.
+    when: Planning or executing cross-component, contract, schema, manifest, config, or deploy changes
+    must_not: Rely on removed programmatic word-matching (hey deps check) or skip dependency investigation
+    verify: ./hey deps list and ./hey deps show <id> remain functional for structured contract inspection
+    severity: required
+    governs:
+      - vocab:repo:hey-mgmt

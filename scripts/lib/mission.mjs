@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { checkDependencies } from './deps.mjs';
+import { listDependencies } from './deps.mjs';
 import { loadManifest } from './indexer.mjs';
 import { currentIteration } from './iteration.mjs';
 import { parseArtifact } from './content-io.mjs';
@@ -51,7 +51,7 @@ function inferRuntimeTargets(task, body, ownerProfile) {
   };
 }
 
-function deriveEvidenceChecklist(task, dependencyResult) {
+function deriveEvidenceChecklist(task, areaDependencies) {
   const evidence = [
     './hey validate result for hey-mgmt artifact changes',
     'changed files list',
@@ -64,22 +64,22 @@ function deriveEvidenceChecklist(task, dependencyResult) {
   if (task.area === 'Core' || task.area === 'Product') {
     evidence.push('domain test or dry-run evidence');
   }
-  if ((dependencyResult?.matches ?? []).length > 0) {
-    evidence.push('dependency obligations reviewed and either applied or ruled out');
+  if ((areaDependencies ?? []).length > 0) {
+    evidence.push('dependency obligations investigated and either applied or ruled out');
   }
 
   return unique(evidence);
 }
 
-function deriveEscalationRules(task, dependencyResult) {
+function deriveEscalationRules(task, areaDependencies) {
   const rules = [
     'Ask before using production credentials or mutating live systems.',
     'Ask when external API contracts, billing/accounting/risk semantics, permissions, or legal wording change.',
     'Ask when validation fails for reasons unrelated to the scoped task.',
   ];
 
-  if ((dependencyResult?.matches ?? []).length > 0) {
-    rules.push('Escalate if any matched dependency obligation is relevant but cannot be satisfied in the current run.');
+  if ((areaDependencies ?? []).length > 0) {
+    rules.push('Escalate if any applicable dependency obligation is relevant but cannot be satisfied in the current run.');
   }
   if (task.owner && task.owner !== 'agent') {
     rules.push(`Escalate unresolved product or domain judgment to ${task.owner}.`);
@@ -126,21 +126,18 @@ export function compileMissionBrief(repoRoot, options = {}) {
   const taskArtifact = parseArtifact(taskPath, resolve(root, 'content'));
   const ownerProfilePath = profilePath(root, task.owner);
   const ownerProfile = ownerProfilePath ? readTextIfExists(ownerProfilePath) : '';
-  const intent = `${task.title}\n${taskArtifact.body}`;
-  const dependencyResult = checkDependencies({
+  const areaDependencies = listDependencies({
     repoRoot: root,
-    intent,
     area: task.area ?? null,
-    limit: Number(options.dependencyLimit ?? 5),
-  });
+  }).slice(0, Number(options.dependencyLimit ?? 10));
   const runtimeTargets = taskArtifact.frontmatter.x_runtime_targets
     ?? inferRuntimeTargets(task, taskArtifact.body, ownerProfile);
   const evidenceChecklist = [
-    ...deriveEvidenceChecklist(task, dependencyResult),
+    ...deriveEvidenceChecklist(task, areaDependencies),
     ...asArray(taskArtifact.frontmatter.x_required_evidence),
   ];
   const escalationRules = [
-    ...deriveEscalationRules(task, dependencyResult),
+    ...deriveEscalationRules(task, areaDependencies),
     ...asArray(taskArtifact.frontmatter.x_escalation),
   ];
 
@@ -179,9 +176,8 @@ export function compileMissionBrief(repoRoot, options = {}) {
         }
       : null,
     dependencies: {
-      matches: dependencyResult.matches,
-      obligations: dependencyResult.obligations,
-      verification: dependencyResult.verification,
+      instruction: 'Investigate whether cross-component dependencies or ChangeImpact contracts apply before making changes (check content/notes/dependencies/, ./hey deps list, ./hey deps show <id>, and ./hey graph rules).',
+      area_candidates: areaDependencies,
     },
     approval_boundary: {
       human_approval_required_for: [
@@ -225,15 +221,17 @@ export function renderMissionMarkdown(mission) {
     '',
     ...mission.derived.escalation_rules.map((item) => `- ${item}`),
     '',
-    '## Dependency Matches',
+    '## Dependency Investigation',
+    '',
+    mission.dependencies.instruction,
     '',
   ];
 
-  if (mission.dependencies.matches.length === 0) {
-    lines.push('- None');
+  if (mission.dependencies.area_candidates.length === 0) {
+    lines.push('- None in task area — still inspect `./hey deps list` and `content/notes/dependencies/`');
   } else {
-    for (const match of mission.dependencies.matches) {
-      lines.push(`- ${match.id}: ${match.title}`);
+    for (const dep of mission.dependencies.area_candidates) {
+      lines.push(`- ${dep.id}: ${dep.title}`);
     }
   }
 

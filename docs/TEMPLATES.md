@@ -168,7 +168,7 @@ sources: []
 
 ### note — dependency / change-impact variant
 
-Use this for authoritative "if X changes, also do Y" knowledge. Standalone dependency notes live under `content/notes/dependencies/`, but the contract is **not** tied to that path: any content artifact (decision, playbook, note, task) can bind obligations by adding the `ChangeImpact` tag + `x_change_contract` frontmatter — prefer that over authoring a parallel note when the knowledge already lives in an existing artifact. Terminal-status artifacts (`done`/`archived`/`cancelled`) drop out of the deps pool. `triggers.terms[]` and `intents[]` are optional precision boosters — recall comes from qmd semantic search plus title/body lexical matching; at least one trigger signal of any kind is required. See [`decision_adr-kb-wide-change-contracts`](../content/decisions/decision_adr-kb-wide-change-contracts.md).
+Use this for authoritative "if X changes, also do Y" knowledge. Standalone dependency notes live under `content/notes/dependencies/`, but the contract is **not** tied to that path: any content artifact (decision, playbook, note, task) can bind obligations by adding the `ChangeImpact` tag + `x_change_contract` frontmatter — prefer that over authoring a parallel note when the knowledge already lives in an existing artifact. Terminal-status artifacts (`done`/`archived`/`cancelled`) drop out of the deps pool. `triggers.terms[]` and `intents[]` are optional structured metadata — agents investigate applicability directly against the catalog (`./hey deps list`, `./hey deps show <id>`, `content/notes/dependencies/`); at least one trigger signal of any kind is required. See [`decision_adr-kb-wide-change-contracts`](../content/decisions/decision_adr-kb-wide-change-contracts.md) and [`decision_adr-retire-text-search-and-dep-matching`](../content/decisions/decision_adr-retire-text-search-and-dep-matching.md).
 
 ```yaml
 ---
@@ -196,7 +196,7 @@ x_change_contract:
     areas: []
     entities: []
     intents: []
-    terms: []                     # optional precision boosters; qmd + body text carry recall
+    terms: []                     # optional structured metadata; agents investigate applicability directly
   obligations:
     - title: "<follow-up obligation>"
       severity: required

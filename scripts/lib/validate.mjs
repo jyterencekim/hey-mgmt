@@ -258,8 +258,8 @@ function validateDependencyNote(artifact, vocab, issues) {
 
   // Contract rules: apply to ANY content artifact carrying x_change_contract
   // (the pool is KB-wide — see decision_adr-kb-wide-change-contracts).
-  // terms[]/intents[] are optional precision boosters: recall comes from qmd
-  // semantic search plus full title/body lexical matching, so at least one
+  // terms[]/intents[] are optional precision boosters: recall comes from
+  // structured triggers plus full title/body lexical matching, so at least one
   // trigger signal of any kind is enough.
   if (!hasContract || artifact._workspaceMember) return;
 

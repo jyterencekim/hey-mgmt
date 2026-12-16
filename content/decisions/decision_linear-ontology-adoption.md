@@ -43,7 +43,7 @@ Three specific gaps drive this decision:
 
 1. No grouping construct between `project` (product area, too coarse) and individual tasks (too fine).
 2. `parent_of` / `child_of` are not in `RELATION_TYPES`, so hierarchy cannot be expressed via validated relations.
-3. `./hey search --type initiative` is not available; agents cannot enumerate strategic efforts natively.
+3. `./hey db query "SELECT ... FROM items WHERE type='initiative'"` is not available; agents cannot enumerate strategic efforts natively.
 
 Linear's ontology (Initiatives > Projects > Issues) offered a reference model. After investigation, the team adopted a simplified two-tier version: initiatives and tasks. The three-tier model (initiative > project > issue) was rejected as unnecessary for a 4-person team — the mid-level "project" layer created a contradictory hybrid where `status: plan` tasks served as de facto types without schema enforcement.
 
@@ -227,7 +227,7 @@ No existing files need their `type` field changed.
 - New directory: `content/initiatives/YYYY/MM/`
 - AGENTS.md type table grows from 5 to 6 rows
 - `RELATION_TYPES` set expanded with `parent_of` and `child_of`
-- `./hey search --type initiative` becomes a valid query
+- `./hey db query "SELECT id, title FROM items WHERE type='initiative'"` becomes a valid query
 - Existing task clusters will be reorganized under initiatives incrementally
 - Graph contract enforced from day one — no deferred safety
 

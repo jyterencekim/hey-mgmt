@@ -215,7 +215,7 @@ describe('validateArtifacts()', () => {
     assert.ok(report.issues.some((issue) => issue.message.includes('obligations[]')));
     assert.ok(report.issues.some((issue) => issue.message.includes('unknown-repo')));
     // terms[] is an optional precision booster (decision_adr-kb-wide-change-contracts):
-    // recall comes from qmd + title/body matching, so empty terms alone is NOT an error.
+    // recall comes from structured triggers + title/body matching, so empty terms alone is NOT an error.
     assert.ok(!report.issues.some((issue) => issue.message.includes('terms[]')));
   });
 
